@@ -1,31 +1,55 @@
 # The last two-colour rule-set does not solve rendezvous
 
 **Verdict: the algorithm is WRONG.** There are two independent, explicit, fair,
-gather-free infinite ASYNC executions. The first needs neither regular lights nor
-non-rigid motion — it holds under **atomic lights and rigid motion, for every
-`delta > 0`** — and its only unusual ingredient is one Look per period that
-catches the other robot *in flight*, at a strictly interior point of its path.
-The second needs no in-flight observation at all, only regular lights and **one**
-partial move. Between them they close the question from both sides: whichever of
-the two disputable modelling conventions a referee rejects, the other refutation
-still stands.
+gather-free infinite ASYNC executions. The first (Theorem 1) needs neither
+regular lights nor non-rigid motion — it holds under **atomic lights and rigid
+motion, for every `delta > 0`** — and its only unusual ingredient is one Look
+per period that catches the other robot *in flight*, at a strictly interior
+point of its path. The second (Theorem 2) needs no in-flight observation at all,
+only regular lights and **one** partial move. Between them they close the
+question from both sides: whichever of the two disputable modelling conventions
+a referee rejects, the other refutation still stands. A third, much shorter
+argument (Theorem 3, §8.4) composes fifteen events with Theorem 1 and settles
+every same-colour start with span `> delta` at once.
 
 The gap the previous write-up identified as the last obstacle —
 *"a permanently unclean schedule combined with in-flight observation"* — is
-**empty**, and that is a theorem (§4.4). But closing it does not save the
-algorithm: each of the two regimes it separates fails on its own, for a different
-reason. The genuine error in the old argument is **Lemma B**, which is false
-(§6).
+**empty**, and that is a theorem (§4.4). But it is empty in a narrow sense: the
+two ingredients cannot occur at the same Look, and that is all. The worry behind
+the question — that the adversary can keep the configuration permanently out of
+reach of Lemmas A and B — was entirely justified, and Theorem 1 is exactly that
+happening. The genuine error in the old argument is **Lemma B**, which is false
+(§6), and the word it turns on is *idle*, not *clean*.
 
-Everything below is verified by `proof/hand_proof_check.py`, a self-contained
-exact-arithmetic harness whose model, algorithm, legality conditions and
-rendezvous predicate are transcribed from the problem statement. It imports
-nothing from the rest of `proof/` except in three places that are meant to be
-dependent: the residue of L1–L4 (from `two_colour_lemmas.py`), and the two
-exercises of the repository's own, independently written `flight_model.py` — the
-replay of both executions through it, and the exhaustions of §9 below. Run it
-with `python3 proof/hand_proof_check.py`; it takes about 9 seconds and prints
-`ALL CHECKS PASSED`.
+After the corrections below, exactly **one** initial configuration is left
+undecided: clean idle `(W,W)` with span `<= delta`, where no counter-example has
+been found and none is excluded (§9, §10.1).
+
+Every execution, audit, closed form and exhaustion quoted below is verified by
+`proof/hand_proof_check.py`, a self-contained exact-arithmetic harness whose
+model, algorithm, legality conditions and rendezvous predicate are transcribed
+from the problem statement. It imports nothing from the rest of `proof/` except
+in three places that are meant to be dependent: the residue of L1–L4 (from
+`two_colour_lemmas.py`), and the two exercises of the repository's own
+`flight_model.py` — the replay of both executions through it, and the
+exhaustions of §9 below. Run it with `python3 proof/hand_proof_check.py`; it
+takes about 9 seconds and prints `ALL CHECKS PASSED`.
+
+The executions are re-verified a second time, in a model written separately from
+that harness (different data structures, choices supplied as an explicit list of
+adversary decisions, legality re-derived from the statement), by
+`proof/audit_independent.py`. That second pass also tests both executions under
+the **strict** rendezvous predicate and under three different conventions for
+the width of the light's ambiguity window; §7.8 records what it found. Theorem 3
+lives in `proof/band_witness.py`, on top of that same second model.
+
+Two things are *not* covered by either harness, and both matter when reading
+what follows. Neither checks the **prose** around the verified objects — one
+arithmetic slip survived the first writing of this document (the limit point in
+§7.4). And neither is a proof assistant: both transcribe the model by hand from
+the problem statement, so a misreading shared by both would go unnoticed. The
+negative controls in each (seven and five, plus a positive control apiece) exist
+to make that less likely, not impossible.
 
 ---
 
@@ -101,13 +125,13 @@ the robots.*
 | claim | status |
 |---|---|
 | Flight–Clean Lemma, and "permanently unclean + in flight" is empty (§4.4) | **proved**; also machine-checked over all phase/colour combinations |
-| Lemma A: clean mixed configurations gather (§5) | **proved**; machine-checked in two restricted models (50 and 25 states) |
+| Lemma A: clean mixed configurations gather (§5) | **proved** by hand; machine-checked in two restricted models (50 and 25 states) |
 | Lemma B (§6) | **FALSE**, with an explicit counter-model |
-| **Theorem 1**: the `(B,B)` start fails, for every span, every `delta > 0`, under atomic lights and rigid motion (§7) | **proved** (symbolically over all `s in (0,1)`, plus affine equivariance); replayed in two independent implementations |
+| **Theorem 1**: the `(B,B)` start fails, for every span, every `delta > 0`, under atomic lights and rigid motion (§7) | **proved**: the one-block step is verified symbolically over all `s in (0,1)` and lifted by affine equivariance; the iteration is a one-line hand induction. Replayed in three implementations |
 | Theorem 1 defeats all 34 survivors of L1–L4 (§7.6) | **machine-checked** (34/34, and 46,656 fillings of the rules it never consults) |
-| **Theorem 2**: the `(W,W)` start with span `> 2*delta` fails, with regular lights and one partial move (§8) | **proved** (closed form for the recurrence); replayed in two independent implementations |
-| `(W,W)` with span `<= delta` gathers (§9) | **machine-checked in a sampled model** (1683 states, 0 fair cycles) — *not* proved: the flight is sampled at 7 points, not exhausted over its continuum |
-| `(W,W)` with `delta < span <= 2*delta` | **open** (§10) |
+| **Theorem 2**: the `(W,W)` start with span `> 2*delta` fails, with regular lights and one partial move and **no** in-flight observation (§8) | **proved**: closed form for the recurrence, plus a one-line induction. Replayed in three implementations |
+| **Theorem 3**: the `(W,W)` start with span `> delta` fails, with regular lights, one partial move and Theorem 1 (§8.4) | **proved**: a 15-event prefix reaching a clean idle `(B,B)` configuration, verified over a grid of 144 `(delta, span, L)` triples and by hand in general |
+| `(W,W)` with span `<= delta` gathers (§9) | **no counter-example found** — machine-checked in a *sampled* model (1683 and 2993 states, 0 fair cycles). This is **not** a proof: the flight is sampled at 7 points, not exhausted over its continuum |
 | "No two-colour algorithm solves rendezvous" (§13) | follows from Theorem 1 **plus** L1–L4, which are *not* re-verified here |
 
 ## 4. Preliminaries
@@ -171,11 +195,19 @@ Machine check: over the 196 consistent (phase, colour, next-colour) combinations
 of the two robots, the number in which a Look catches the other in flight while
 either robot is dirty is **0** (`hand_proof_check.py` §7).
 
-The corollary splits the problem in two, and the rest of this document shows that
-**both halves fail**:
+The corollary splits the adversary's options in two, and each half turns out to
+contain a fair gather-free execution of its own:
 
 * the **clean** regime, where in-flight observation is available — Theorem 1;
 * the **permanently unclean** regime, where it is not — Theorem 2.
+
+Read that as an existence statement on each side, not a universal one. Neither
+half is shown to be *uniformly* bad for the algorithm — from a clean idle mixed
+configuration it provably gathers (§5), and a permanently unclean schedule that
+never spends its ambiguity gets nowhere. What the split buys is only this: the
+worry that motivated the whole exercise, *"in-flight observation might be the
+thing that makes a permanently unclean schedule work"*, was misconceived, and
+neither ingredient needs the other to break the algorithm.
 
 ## 5. Lemma A is true
 
@@ -342,8 +374,15 @@ without ever gathering, which the statement is explicit is *not* success.
 
 With the constant choice `s = 1/2` the whole configuration reproduces itself
 under `z -> -z/4 + 3/4`, i.e. the execution is periodic up to a similarity of
-ratio `-1/4`; the robots converge to `3/5` from the start `S(0,1)` (in general to
-`(1+s)/(3-s)`). Checked exactly for 12 blocks at six values of `delta` from
+ratio `-1/4`; the robots converge to `3/5` from the start `S(0,1)`. In general
+the block is the matrix `[[s/2, 1-s/2], [1/2, 1/2]]` acting on `(x,y)`, whose
+rows sum to `1`, so the limit is the stationary average
+`(x + (2-s) y) / (3-s)` — from `S(0,1)` that is `(2-s)/(3-s)`, which is `3/5` at
+`s = 1/2`. *(An earlier draft of this document wrote the limit as
+`(1+s)/(3-s)`. That is wrong away from `s = 1/2`, where the two formulas happen
+to agree; the limit is not part of the claim and nothing depends on it, but the
+slip is left recorded here because it is the one place where the prose outran
+what the harness checks.)* Checked exactly for 12 blocks at six values of `delta` from
 `10^-6` to `10^6` and for rigid motion, for four other starting pairs `(x,y)`,
 and for 40 blocks with `s` varying from block to block.
 
@@ -402,6 +441,32 @@ The two endpoint readings are precisely the two readings an *atomic-move* model
 offers, and both hand the gather to the algorithm. This kills any argument of the
 shape *"an interior observation is no better for the adversary than an endpoint
 one"*: here the bad set inside the continuum is exactly its two endpoints.
+
+### 7.8 What the block is robust to, checked in a second implementation
+
+`proof/audit_independent.py` re-runs the block in a model written separately
+from `hand_proof_check.py`, and varies the conventions one at a time:
+
+* **the rendezvous predicate.** Run under the *strict* reading — both robots at
+  the same point and *neither* owing any destination at all, even the common
+  point — the block is still gather-free, for six values of `s`, four starting
+  pairs `(x,y)` and four values of `delta`. So Theorem 1 does not live on the
+  generosity of the predicate in either direction.
+* **the width of the ambiguity window.** The block is legal, and gather-free,
+  under the statement's window (`BeginWrite..EndWrite`), under a *wider* one
+  (`Look..EndWrite`: the light is ambiguous from the moment a flip is decided)
+  and under a *narrower* one (the write is atomic, so the light never lies).
+  Every colour a Look reads in the block is the observed robot's **true current**
+  colour, so widening the window only adds an option the adversary declines.
+  This matters because events 2 and 12 read a robot that has decided to flip and
+  not yet begun writing; nothing in the block turns on how that sub-interval is
+  modelled.
+* **the reading of a flier's position.** Under the contrary reading (R1') — a
+  robot in flight counts as still at its take-off point — event 10 becomes a
+  co-located Look and the block's postcondition fails, exactly as §12 says. The
+  independent run confirms the collapse rather than papering over it.
+
+What the block does still rest on is (R1) and (R2); that is §12.
 
 ## 8. Theorem 2 — the `(W,W)` start with span `> 2*delta` fails
 
@@ -505,54 +570,185 @@ midpoint, and `span = 233*delta`.
 permanently unclean after the start, which is exactly why — by the Corollary of
 §4.4 — it can use no in-flight observation, and it does not.
 
+### 8.4 Theorem 3 — the `(W,W)` start fails for **every** span `> delta`
+
+Theorem 2 needs span `> 2*delta`, because it needs the *first* `ToHalf`, of
+length span/2, to be stoppable. That left the band `delta < span <= 2*delta`
+open. It is not open: it falls to a much shorter argument, which also re-proves
+Theorem 2's regime.
+
+The observation is that Theorem 1 runs from **any** clean idle `(B,B)`
+configuration with the robots apart — any span, any `delta`, complete moves
+only. So the whole question is the finite one: *can the adversary steer a clean
+idle `(W,W)` configuration to a clean idle `(B,B)` one?* It can, in fifteen
+events, as soon as span `> delta`.
+
+> **Theorem 3.** For every `delta > 0`, every span `> delta` and every landing
+> point `L` with `0 < L < span/2` and `L <= span - delta`, there is a legal
+> 15-event prefix `P(span, L)` from the clean idle `(W,W)` configuration at `0`
+> and `span` to the clean idle `(B,B)` configuration at `span/2` and `L/2`, in
+> which the two robots never once occupy the same point. Composing it with
+> Theorem 1 gives a fair gather-free infinite execution.
+
+The prefix, with `r1` at `0` and `r2` at `span`:
+
+| # | event | why it is legal | effect |
+|---|---|---|---|
+| 1 | `r1.Look` | `r2` idle at `span`, light truthful `W` | `(W,W) -> ToHalf span/2`, decide `B` |
+| 2 | `r1.BW` | — | `r1`'s light is now flipping `W -> B` |
+| 3 | `r2.Look` | `r1` is mid-write, so its light may be read either way: the adversary shows **`B`**. The write precedes the move, so `r1` is standing at `0` | `(W,B) -> ToOther 0`, keep `W` |
+| 4–5 | `r2.BW`, `r2.EW` | — | `r2` re-publishes `W`; **not** a flip, so no ambiguity is created |
+| 6 | `r2.BM` | the commanded move `span -> 0` has length span `> delta`, so it may stop short: it lands at `L`, and `span - L >= delta` | `r2` stops at `L` |
+| 7 | `r2.EM` | — | `r2` at `L`, and `L > 0`, so the two are still apart |
+| 8 | `r2.Look` | `r1` is **still** mid-write — it has not reached its `EndWrite` — so the adversary may now show **`W`** instead | `(W,W) -> ToHalf L/2`, decide `B` |
+| 9 | `r1.EW` | — | `r1` publishes `B` |
+| 10–11 | `r1.BM`, `r1.EM` | full move | `r1` lands at `span/2` |
+| 12–13 | `r2.BW`, `r2.EW` | — | `r2` publishes `B` |
+| 14–15 | `r2.BM`, `r2.EM` | full move | `r2` lands at `L/2` |
+
+Exit: `r1` at `span/2`, `r2` at `L/2`, both `B`, both idle, and
+`span/2 != L/2` because `L < span`. The four recorded position pairs are
+`(0, span)`, `(0, L)`, `(span/2, L)`, `(span/2, L/2)`, and none of them has the
+two robots at the same point: that needs `L = 0`, `L = span/2` or `L = span`,
+all three excluded. The admissible window for `L` — `0 < L < span/2` together
+with `L <= span - delta` — is non-empty **exactly** when span `> delta`: if
+span `< 2*delta` it is `(0, span-delta]`, and otherwise it is `(0, span/2)`.
+
+Cost: **one** partial move, **two** Looks using the regular-light ambiguity,
+**zero** in-flight observations, **zero** co-located Looks. The two ambiguous
+reads are the same write window of `r1`, read once as `B` and once as `W` — which
+is precisely what "regular" lights permit and "atomic" ones do not.
+
+**Where the condition span `> delta` bites.** Below it the prefix is
+unavailable, and not by accident: the only move in the algorithm that can be
+longer than the span is `ToOther`, of length exactly the span, so span `<= delta`
+forces every move to complete, `L` would have to be `0`, and event 8 would be a
+co-located Look. That is the same wall the `(W,W)`, span `<= delta` exhaustion
+runs into from the other side (§9).
+
+Verified in `proof/band_witness.py`: the prefix is first *rediscovered* by
+breadth-first search from the clean idle `(W,W)` start (shortest such prefix: 15
+events, at each of span `= 1.1, 1.5, 2` with `delta = 1`), and the control at
+span `= delta` confirms that no clean idle `(B,B)` configuration with the robots
+apart is reachable at all. The parametric family is then replayed, with every
+adversary choice validated and under the strict rendezvous predicate, over
+**144** triples `(delta, span, L)` — six values of `delta` from `10^-3` to
+`10^3`, eight span/delta ratios from `1.01` to `233`, three landing points each
+— each followed by five Theorem-1 blocks: **0** failures.
+
+Theorem 3 does not retire Theorem 2. Theorem 3 leans on Theorem 1 and therefore
+on in-flight observation; Theorem 2 is still the one refutation that survives a
+referee who rejects (R1).
+
 ## 9. The positive counterpart
 
-The two refutations do **not** say the algorithm always fails. From a clean idle
-initial configuration:
+The three refutations do **not** say the algorithm always fails. From a clean
+idle initial configuration:
 
 | initial configuration | verdict |
 |---|---|
-| mixed `(W,B)` | **gathers** — Lemma A (proved); 50-state and 25-state exhaustions |
+| mixed `(W,B)` | **gathers** — Lemma A (proved by hand); 50- and 25-state exhaustions agree |
 | `(B,B)`, any span, any `delta > 0` | **fails** — Theorem 1 (rigid motion and atomic lights suffice) |
-| `(W,W)`, span `> 2*delta` | **fails** — Theorem 2 |
-| `(W,W)`, span `<= delta` | **gathers** — machine-checked, see below |
-| `(W,W)`, `delta < span <= 2*delta` | **open** |
+| `(W,W)`, span `> delta` | **fails** — Theorem 3; and for span `> 2*delta` also Theorem 2, which needs no in-flight observation |
+| `(W,W)`, span `<= delta` | **no counter-example found** — see below; this is the one row that is not settled |
 
-The fourth row: exhausting the **full** flight model — regular lights *and*
+Exactly one row is therefore undecided, and it is a positive one.
+
+The last row: exhausting the **full** flight model — regular lights *and*
 in-flight observation — from the clean idle `(W,W)` start under rigid motion
-(which is exactly the regime span `<= delta`, since the hull never grows) gives
-**1683** reachable states modulo translation and scaling and **0** fair
-gather-free cycles, so every infinite execution there gathers. The same
-exhaustion from the mixed start gives 25 states and 0 cycles; from the `(B,B)`
-start it runs past 150,000 states, as it must, since Theorem 1 puts a fair cycle
-in it.
+(which covers the regime span `<= delta`, since the hull never grows and every
+move is then forced to complete) gives **1683** reachable states modulo
+translation and scaling and **0** fair gather-free cycles. Independently,
+`proof/band_search.py` explores the same start at span `= delta` with `delta`
+fixed and only translation quotiented out — so partial moves are offered and
+nothing is identified across scales — and closes at **2993** states, again with
+no fair gather-free cycle. The same exhaustion from the mixed start gives 25
+states and 0 cycles. From the `(B,B)` start it does not close under a cap of
+150,000 states; that on its own proves nothing (Theorem 1's `s = 1/2` execution
+is periodic up to similarity and *would* close into a cycle under the
+scale-quotient), but Theorem 1 independently exhibits the fair cycle that must
+be in there.
 
-Two honest caveats about that row. It is *not* a proof: `flight_model.py` samples
-each flight at 7 fractions rather than exhausting its continuum, and sampling is
-sound for **finding** a livelock, never for excluding one. And the natural hand
-argument for it is **wrong** — one is tempted to say "both robots read `W`, both
-compute the same midpoint, both are forced to arrive, so they gather", but the
-first robot to land can Look again before the second has moved, read `(B,B)`, and
-commit a fresh ToOther. That is Lemma B's error once more, and it is why this row
-is only machine-checked.
+What that row does **not** say. Zero fair cycles in these searches is not a proof
+that the algorithm gathers, for two separate reasons.
+
+1. `flight_model.py` samples each flight at 7 fractions rather than exhausting
+   its continuum. Sampling is sound for **finding** a livelock and never for
+   excluding one — and §7.7 is a standing warning that the interesting
+   observation points are interior, so a sample can miss them.
+2. Both searches prune at the *generous* rendezvous predicate, which in a
+   **positive** claim cuts the wrong way: a state the search calls "gathered"
+   and stops at might, under the strict predicate, have continued. That
+   particular hole is closed — `audit_independent.py` checks over all 100
+   phase/colour combinations that from a generously-gathered state every legal
+   continuation keeps both robots at the common point, so those states really
+   are absorbing and reach a strict rendezvous — but it had to be checked, and
+   it is the kind of thing a sampled exhaustion does not check for you.
+
+And the natural hand argument for the row is **wrong** — one is tempted to say
+"both robots read `W`, both compute the same midpoint, both are forced to
+arrive, so they gather", but the first robot to land can Look again before the
+second has moved, read `(B,B)`, and commit a fresh ToOther. That is Lemma B's
+error once more, and it is why this row is only machine-checked, in a sampled
+model.
 
 ## 10. What remains open
 
-1. `(W,W)` with `delta < span <= 2*delta`: is there a livelock? Theorem 2 needs
-   the first ToHalf, of length span/2, to be stoppable, i.e. span `> 2*delta`.
-2. Turning the `(W,W)`, span `<= delta` row into a theorem, i.e. replacing the
-   7-point flight sample by a symbolic treatment of the continuum. The symbolic
-   machinery of §7.2 (affine forms with universally quantified comparisons) is
-   the right tool; the obstacle is that the reachable set then carries one free
-   parameter per in-flight Look.
-3. Whether non-rigid motion **alone** — atomic lights, atomic moves — suffices to
-   break the algorithm. Theorem 2 uses regular lights as well; the exhaustions of
-   `forced_regime.py` (209 states, atomic lights) and `forced_regular.py` (436
-   states, regular lights) rule out the rigid-motion, atomic-move case from clean
-   idle starts, so a third refutation would have to use partial moves and
-   truthful lights only.
+1. **The `(W,W)`, span `<= delta` row** — the only initial configuration whose
+   fate is unsettled, and the only one where the algorithm might still be
+   right. Turning it into a theorem means replacing the 7-point flight sample by
+   a symbolic treatment of the continuum. The machinery of §7.2 (affine forms
+   with universally quantified comparisons) is the right tool; the obstacle is
+   that the reachable set then carries one free parameter per in-flight Look, so
+   the states are polytopes rather than points and the exploration needs an
+   exact feasibility test (`proof/exact_lp.py` exists for that).
+2. Whether non-rigid motion **alone** — atomic (truthful) lights, atomic moves —
+   suffices to break the algorithm. All three refutations here use something
+   else: Theorems 2 and 3 use regular lights, Theorem 1 uses in-flight
+   observation. Two things are known about this question.
+   * *A reduction.* Under atomic moves, an execution **all of whose moves are
+     complete** is affine-equivariant (§7.3), hence a run of the `delta`-free
+     rigid model, which the exhaustions of `forced_regime.py` (209 states,
+     atomic lights) and `forced_regular.py` (436 states, regular lights) close
+     out **from clean idle starts**. So a third refutation must either use
+     infinitely many partial moves, or have a tail that is a rigid run started
+     from a configuration that is *not* clean idle. Closing the second case
+     means exhausting the rigid atomic-move model from arbitrary states modulo
+     similarity, which nobody has done.
+   * *A search that found nothing.* `proof/atomic_search.py` explores that model
+     directly — truthful lights, a flier seen at its take-off point, partial
+     landings sampled at `pos + k*delta` — from all four clean idle starts at
+     four spans. The two **mixed** starts close (55 to 785 states) with no fair
+     gather-free cycle, as Lemma A predicts. Every same-colour start exceeds the
+     300,000-state cap without closing, so the question stays open; nothing was
+     found, and nothing is excluded.
+3. Everything outside the stated model: two dimensions, more than two robots,
+   more than two colours, and the L1–L4 reduction itself (§15.1).
 
 None of these affects the verdict: the algorithm is already refuted.
+
+**A warning about "searches that found nothing".** The earlier campaign reported
+empty livelock searches above `delta` — partial moves, regular lights, spans 2
+to 10, all four starting colour pairs. Theorem 2 lives squarely inside the
+search space of `proof/above_delta.py` (regular lights, no in-flight
+observation, a first landing at exactly `pos + delta`, span `4*delta`, a `(W,W)`
+start), and that search still reported nothing. The reason is in that file's own
+docstring: it looks for a state that repeats *exactly, up to translation*, on
+the stated ground that "`delta` fixes the scale, so a livelock needs a cycle that
+repeats exactly". That ground is false: Theorem 2's execution never repeats any
+state at all — its gap decays like `2^{-k/2}` — so no search depth whatever
+would have found it. `proof/why_searches_missed.py` replays Theorem 2 through
+`regular_model.py`, the very model `above_delta.py` explores, and confirms that
+every transition it needs is offered there.
+
+The sister search `flight_search.py` missed Theorem 1 for a different and more
+excusable reason: it samples the flight at seven fractions, one of which
+(`1/2`) *is* on the livelock, but it deepens only to length 16–20 and the
+period, modulo the scale quotient, is 40 events. That one is a depth limit.
+
+Any future "nothing found" in this project should say what shape of witness it
+was able to see. Neither counter-example here repeats a state in the sense the
+searches were looking for; one of them was inside the haystack the whole time.
 
 ## 11. What this means for `fast_check`'s `MISS` abstraction
 
@@ -577,22 +773,35 @@ both reach it), and a move from `FAR` *never* completes (which is a partial
 move). Both are exactly the places where a counter-example could have been
 spurious, and the whole point of this exercise was to decide whether they were.
 
-**They were not.** Theorem 2 realises exactly the shape of that lasso — not
-necessarily its interleaving event for event, but its mechanism: it starts at
-span `4*delta` (`FAR`), spends exactly one partial move, and from then on every
-commanded move is stale in precisely the `MISS` sense, for ever.
-Theorem 1 shows more than the checker claimed: the same abstract phenomenon is
-realisable with **no** partial move and **no** light ambiguity at all, through a
-mechanism the abstraction does not even model — a Look catching a robot in
-flight. So for this rule-set the verdict `fail` is correct, and correct twice
-over.
+**The verdict was right.** That much is settled, and settled without reference
+to the abstraction at all: Theorems 1, 2 and 3 refute the rule-set directly in
+the real model, so `fail` is the correct answer for it, three times over.
+Theorem 2 realises the *mechanism* of that lasso — it starts at span `4*delta`
+(`FAR`), spends exactly one partial move, and from then on every commanded move
+is stale in precisely the `MISS` sense, for ever. Theorem 1 realises the same
+abstract phenomenon with **no** partial move and **no** light ambiguity at all,
+through a mechanism the abstraction does not even model — a Look catching a
+robot in flight.
 
-What is *not* established is the general claim that every `MISS` trace is
-realisable; that remains false in general (the "wrong turn" recorded in the old
-README — two robots computing the same midpoint do gather — is exactly a trace
-the abstraction would have allowed to miss). The useful conclusion is narrower
-and still worth having: on the one rule-set where the whole conjecture hung on
-the abstraction, the abstraction told the truth.
+Three things must be kept apart here, and only the first is established.
+
+1. *The verdict* `fail` is correct. Proved, in the real model.
+2. *The mechanism* the lasso relies on — an unbounded sequence of stale moves
+   that never gathers, entered through one partial move from a large span — is
+   realisable. Demonstrated by Theorem 2.
+3. *The printed lasso itself*, event for event, is a real execution. **Not
+   established.** It was not replayed in the real model, and nothing here says
+   it can be: Theorem 2 matches its shape, not its interleaving. In particular
+   no claim is made that either of the two over-approximations is individually
+   sound, only that neither of them invented this counter-example out of
+   nothing.
+
+And the general claim that every `MISS` trace is realisable remains **false**
+(the "wrong turn" recorded in the old README — two robots computing the same
+midpoint do gather — is exactly a trace the abstraction would have allowed to
+miss). The useful conclusion is narrow and still worth having: on the one
+rule-set where the whole conjecture hung on the abstraction, the abstraction
+reached the right verdict.
 
 ## 12. The two modelling conventions, stated plainly
 
@@ -607,24 +816,44 @@ co-located Look, the block would derail into a clean mixed configuration, and
 Theorem 1 would collapse. Theorem 2 is untouched by this, since it never observes
 a robot in flight.
 
-Both theorems rest on **(R2)**, the statement's own definition of rendezvous, and
-in particular on its explicit exclusion of transient coincidences. Theorem 1 uses
-the clause "co-located while one still carries a destination fixed earlier";
-Theorem 2 uses "robots passing through each other". Under the contrary reading —
-*any* coincidence of positions counts as success — Theorem 1 would end at its
-event 8 and Theorem 2 at its first crossing. That reading cannot be the intended
-one (it would make a robot that walks past another one "gather" with it, and it
-would make gathering non-absorbing), but it should be recorded as the hinge it is.
+All three theorems rest on **(R2)**, the statement's own definition of
+rendezvous, and in particular on its explicit exclusion of transient
+coincidences. Theorem 1 uses the clause "co-located while one still carries a
+destination fixed earlier"; Theorem 2 uses "robots passing through each other";
+Theorem 3's prefix uses neither — its four recorded configurations are pairwise
+apart, and it inherits Theorem 1's reliance only through the tail. Under the
+contrary reading — *any* coincidence of positions counts as success — Theorem 1
+would end at its event 8 and Theorem 2 at its first crossing. That reading
+cannot be the intended one (it would make a robot that walks past another one
+"gather" with it, and it would make gathering non-absorbing), but it should be
+recorded as the hinge it is.
 
-Nothing else is disputable: no step of either execution uses adversary freedom
-the statement does not grant, and both were replayed through an independently
-written model (§9 of the harness, driving `proof/flight_model.py`, which was
-written before this document and not by its author): 60 and 2007 events
-respectively, **0** transitions that model does not offer, **0** states it calls
-gathered. Incidentally that replay reports exactly **one** successor at 57 of
-Theorem 1's 60 events — the three exceptions being the in-flight Looks — which is
-an independent confirmation that no light ambiguity and no non-rigid slack is
-used anywhere in it.
+One convention that turns out **not** to be a hinge is the width of the light's
+ambiguity window: §7.8 checks that Theorem 1's block reads the true current
+colour at every Look, so it is legal whether the window is
+`BeginWrite..EndWrite`, the wider `Look..EndWrite`, or empty. Theorems 2 and 3
+do depend on the window being non-empty — they are regular-light arguments — but
+only on its containing the interval between a flipping `BeginWrite` and its
+`EndWrite`, which is the statement's own wording.
+
+No step of any of the three executions uses adversary freedom the statement does
+not grant. Each has been replayed in two further implementations besides the
+hand argument:
+
+* through `proof/flight_model.py` (§9 of `hand_proof_check.py`), a model written
+  earlier in this project for a different purpose — 60 and 2007 events, **0**
+  transitions it does not offer, **0** states it calls gathered. That replay
+  reports exactly **one** successor at 57 of Theorem 1's 60 events — the three
+  exceptions being the in-flight Looks — confirming that no light ambiguity and
+  no non-rigid slack is used anywhere in it. Note that `flight_model.py` samples
+  a flight at 7 fractions, so this replay exercises the concrete block `B(1/2)`,
+  not the symbolic family; and "independently written" here means *written at a
+  different time for a different purpose in the same project*, not by an
+  unrelated party.
+* through `proof/audit_independent.py`, written for this audit from the problem
+  statement, with a different representation (an explicit list of adversary
+  decisions), its own re-derivation of every legality condition, its own
+  negative controls, and the variations of §7.8.
 
 ## 13. Consequence for the conjecture
 
@@ -653,19 +882,43 @@ Two corrections to the record while we are here:
   span `<= delta` and never gathers. The correct statement of those exhaustions is
   the one in §9: *from a clean idle start, in a model without in-flight
   observation and with rigid motion, the algorithm gathers.*
-* Lemma B is false, Lemma A is true, and the "remaining gap" was empty. The
-  useful residue of the old attempt is the Flight–Clean Lemma (§4.4), which is a
-  real theorem — it just closes a door the adversary was never going to use.
+* Lemma B is false, Lemma A is true, and the "remaining gap" was empty *as
+  posed* — the two ingredients it named are mutually exclusive (§4.4). But that
+  is a narrower result than it sounds, and it should not be read as "the worry
+  was groundless". The substance of the worry — that the adversary can keep the
+  configuration out of the reach of Lemmas A and B for ever — is exactly what
+  Theorem 1 does. It just does it without ever needing the configuration to be
+  unclean: its blocks pass through clean `(W,W)` and clean `(B,B)` instants and
+  never through a clean **mixed** one, which is the case Lemma A covers. The old
+  argument's fatal word was *idle*, not *clean*.
+* The old reports that livelock searches above `delta` "found nothing" are
+  sound as statements about those searches and worthless as evidence about the
+  algorithm; §10 shows Theorem 2 sitting inside one of those search spaces,
+  unreported.
 
 ## 14. Reproduction
 
 ```bash
 cd /Users/tixeuil/src/spin/synth-light
 
-python3 proof/hand_proof_check.py        # everything in this document, ~9 s
+python3 proof/hand_proof_check.py        # Theorems 1 and 2, and the exhaustions, ~9 s
 python3 proof/hand_proof_check.py -v     # ... with the full event traces
 
-# the prior, independently written artefacts, all still passing
+# written for the completeness audit, in a model independent of the above
+python3 proof/audit_independent.py       # both executions re-verified from scratch:
+                                         #   strict rendezvous predicate, three
+                                         #   ambiguity-window conventions, the (R1')
+                                         #   reading, and the absorption check (§9)
+python3 proof/band_witness.py            # Theorem 3: the 15-event prefix, rediscovered
+                                         #   by BFS and verified over 144 (delta,span,L)
+python3 proof/band_search.py             # the clean idle (W,W) state space at, and
+                                         #   above, delta  (2993 states at span = delta)
+python3 proof/atomic_search.py           # the open question of §10.2: atomic lights,
+                                         #   atomic moves, non-rigid motion  (slow)
+python3 proof/why_searches_missed.py     # Theorem 2 replayed inside above_delta.py's
+                                         #   own model: it was in the haystack
+
+# the prior artefacts, all still passing
 python3 proof/flight_livelock.py         # Theorem 1's block, 20 events, s = 1/2
 python3 proof/flight_livelock_check.py   # ... replayed in flight_model, and the
                                          #     46,656 fillings and the 34 survivors
@@ -673,10 +926,19 @@ python3 proof/symbolic_livelock_hunt.py  # ... derived again, symbolically in s
 python3 proof/verify_counterexample.py   # a longer, independently found variant
 python3 proof/blind_counterexample.py    # Theorem 2, from scratch
 python3 proof/blind_crosscheck.py        # ... replayed in flight_model
-python3 proof/lemma_check.py             # Lemma A: 50 states, 0 fair cycles
+python3 proof/lemma_check.py             # Lemma A: 50 states, 0 fair cycles -- and
+                                         #   its Lemma B half does not close, which is
+                                         #   the machine's own hint that Lemma B is false
 python3 proof/forced_regime.py           # 209 states, 0 fair cycles (atomic lights)
 python3 proof/forced_regular.py          # 436 states, 0 fair cycles (regular lights)
 ```
+
+Two notes on that list. `lemma_check.py` used to *crash* in its Lemma B half
+(`TypeError` on a `None` state space); it now reports the non-closure instead —
+that is the only change made to a prior artefact, and it changes no verdict.
+`forced_regime.py` and `forced_regular.py` still print
+`=> GATHERS in this regime`, which is the claim §13 corrects: read it as *from a
+clean idle start, with atomic moves and rigid motion*.
 
 `proof/hand_proof_check.py` is organised as: §1 the model, with every adversary
 choice validated rather than granted; §2 seven negative controls, each of which
@@ -695,15 +957,33 @@ exhaustions of §9 of this document.
    realisable — is taken on trust. The unconditional statement proved here is
    about the 34 survivors, not about all 1,679,616 algorithms.
 2. **The `(W,W)`, span `<= delta` row of §9 is machine-checked in a sampled
-   model, not proved**, and the `delta < span <= 2*delta` band is untouched.
+   model, not proved.** It is now the *only* unsettled initial configuration,
+   and it is the one where the algorithm might still be right. Two independent
+   searches agree that nothing is there; neither can exclude anything, because
+   both sample the flight at finitely many points, and §7.7 shows that in the
+   one case we can analyse the useful observation points are interior.
 3. The infinite executions are established by the Invariance Lemma plus an
-   induction (Theorem 1) and by a closed-form recurrence (Theorem 2). Both
-   inductions are one line, but they are hand inductions; what is machine-checked
-   is the one-block step, the closed form, and finitely many iterations (60 to
-   2007 events).
-4. Theorem 1 needs a same-colour `(B,B)` start and Theorem 2 a same-colour
-   `(W,W)` start with a large span. The problem allows arbitrary initial colours,
-   so the refutation stands, but the algorithm is **not** refuted from a clean
-   idle mixed start — from there it provably gathers.
-5. No claim is made about two dimensions, about more than two robots, or about
+   induction (Theorem 1), by a closed-form recurrence (Theorem 2), and by
+   composing a verified finite prefix with Theorem 1 (Theorem 3). The inductions
+   are one line each, but they are hand inductions; what is machine-checked is
+   the one-block step, the closed form, the prefix, and finitely many iterations
+   (60 to 2007 events).
+4. **Every refutation here needs a same-colour start.** Theorem 1 needs `(B,B)`,
+   Theorems 2 and 3 need `(W,W)` with span `> delta`. The problem allows
+   arbitrary initial colours, so the refutation of *this algorithm* stands
+   without qualification; but from a clean idle **mixed** start the algorithm
+   provably gathers, and that is not a gap in the argument, it is a fact about
+   the algorithm.
+5. **The status word "proved" in §3 means a hand argument every step of which is
+   separately machine-checked, not a formal proof.** Nothing here is mechanised
+   in a proof assistant. The model, the legality conditions and the rendezvous
+   predicate are transcribed by hand into two harnesses from the problem
+   statement; if that transcription is wrong in the same way twice, the checks
+   would not catch it. The negative controls in both harnesses exist to make
+   that less likely, not to make it impossible.
+6. **The prose is not verified.** The harnesses check executions, audits, closed
+   forms and exhaustions. Sentences around them — including the arithmetic in
+   §7.4, which was wrong in the first draft — are not. Claims in this document
+   should be traced to the section that runs them.
+7. No claim is made about two dimensions, about more than two robots, or about
    more than two colours.

@@ -78,5 +78,11 @@ if __name__ == '__main__':
           + ("   => always gathers" if not fair_cycle(o,e) else "   => FAILS"))
     print("Lemma B -- clean agreements, stopping at a clean mixed configuration")
     o,e = explore([mk(0,0), mk(1,1)], True)
-    print(f"   {len(o)} states, {len(fair_cycle(o,e))} fair gather-free cycles"
-          + ("   => gathers or reaches clean mixed" if not fair_cycle(o,e) else "   => FAILS"))
+    if o is None:
+        print("   the exploration does NOT close (> 400000 states)")
+        print("   => Lemma B is not checkable this way -- and it is in fact FALSE:")
+        print("      see HAND_PROOF.md section 6 and Theorem 1, whose blocks live")
+        print("      in this very state space and never reach a clean mixed state.")
+    else:
+        print(f"   {len(o)} states, {len(fair_cycle(o,e))} fair gather-free cycles"
+              + ("   => gathers or reaches clean mixed" if not fair_cycle(o,e) else "   => FAILS"))

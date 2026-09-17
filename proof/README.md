@@ -344,10 +344,14 @@ the adversary's escape was to keep it permanently *unclean* — the total-blindn
 schedule of L3, in which every Look of each robot falls inside the other's write
 window, so both robots flip for ever and a clean configuration never occurs.
 
-The Flight–Clean Lemma above says that suspicion was misdirected: a permanently
-unclean execution cannot use in-flight observation at all, so nothing new can
-come from that combination. The escape is in the *clean* configurations, and it
-is Lemma B, not the uncleanliness, that is wrong. Kept below for the record:
+The Flight–Clean Lemma above says that the *combination* was misdirected: a
+permanently unclean execution cannot use in-flight observation at all, so
+nothing new comes from putting the two together. That is all it says. Both
+regimes turn out to contain an escape of their own — the clean one via Lemma B,
+which is false (the first counter-example), and the permanently unclean one via
+a single partial move (the second). It is Lemma B, not the uncleanliness, that
+was the error in the *argument*; the uncleanliness was a perfectly good escape
+route in its own right. Kept below for the record:
 
 Within the `delta` regime that schedule is covered by the exhaustion above — the
 436-state search includes it and finds no fair cycle. What is not covered is the
@@ -372,10 +376,28 @@ compute the same midpoint, the near one because they are co-located — while
 fail, because the reachable set really is a continuum and the bad set inside it
 is exactly its two endpoints.
 
-The bounded searches deserve a word too. `flight_search.py` samples the flight at
-seven points, one of which (`1/2`) is on the livelock, and `above_delta.py` runs
-to length 20 — but the exact cycle is 40 events long, so both came back empty. A
-bounded search reporting "nothing" says nothing.
+The bounded searches deserve a word too, and the reason they came back empty is
+not the same for both.
+
+* `flight_search.py` samples the flight at seven points, one of which (`1/2`) is
+  on the livelock, and does iterative deepening only to length 16–20 — but the
+  cycle, modulo the scale quotient, is 40 events long. That one is a depth
+  limit, and it is the explanation given here originally.
+* `above_delta.py` is worse, and the original explanation of it was **wrong**.
+  Its search space contains the second refutation (`blind_counterexample.py`,
+  Theorem 2 of `HAND_PROOF.md`) outright: regular lights, no in-flight
+  observation, a first landing at exactly `pos + delta`, span `4*delta`, a
+  `(W,W)` start, all inside its own sweep. It missed it because it looks only
+  for a state that repeats *exactly up to translation*, on the stated ground
+  that "`delta` fixes the scale, so a livelock needs a cycle that repeats
+  exactly". That ground is false: Theorem 2's execution never repeats any state
+  — its gap decays like `2^{-k/2}` — so no depth would have found it.
+  `why_searches_missed.py` replays Theorem 2 through `regular_model.py`, the
+  model `above_delta.py` itself explores, and confirms every transition is
+  offered.
+
+A bounded search reporting "nothing" says nothing — and a search that can only
+see exactly-repeating cycles says nothing even when it is unbounded.
 
 ## Files
 
@@ -408,6 +430,22 @@ bounded search reporting "nothing" says nothing.
 * **`blind_counterexample.py`**, **`blind_crosscheck.py`** — a *second,
   independent* refutation that uses **no in-flight observation at all**: regular
   lights plus a single partial move, from two white robots at span `4*delta`.
+* **`audit_independent.py`** — a second, separately written model (choices given
+  as an explicit list of adversary decisions, legality re-derived from the
+  statement) that re-verifies both executions, under the *strict* rendezvous
+  predicate and under three different widths of the light's ambiguity window.
+* **`band_witness.py`** — Theorem 3: a 15-event prefix taking a clean idle
+  `(W,W)` configuration of span `> delta` to a clean idle `(B,B)` one, after
+  which the first counter-example takes over. This closes the band
+  `delta < span <= 2*delta` that `HAND_PROOF.md` first left open, so the only
+  unsettled initial configuration is now `(W,W)` with span `<= delta`.
+* `band_search.py` — the clean idle `(W,W)` state space at and above `delta`
+  (2993 states at span `= delta`, no fair cycle).
+* `atomic_search.py` — the still-open question: atomic lights, atomic moves,
+  non-rigid motion. Mixed starts close with no cycle; same-colour starts run
+  past the cap.
+* `why_searches_missed.py` — Theorem 2 replayed inside `above_delta.py`'s own
+  model, showing it was in the haystack all along.
 * **`HAND_PROOF.md`**, **`hand_proof_check.py`** — the final write-up and its
   verification harness: both refutations verified event by event from the
   problem statement, the symbolic verification of the block over the whole
