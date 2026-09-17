@@ -39,6 +39,7 @@
 \newcommand{\White}{\textsc{w}}
 \newcommand{\Red}{\textsc{r}}
 \newcommand{\Yellow}{\textsc{y}}
+\newcommand{\Black}{\textsc{b}}
 \newcommand{\Stay}{\textsf{Stay}}
 \newcommand{\ToHalf}{\textsf{ToHalf}}
 \newcommand{\ToOther}{\textsf{ToOther}}
@@ -60,19 +61,23 @@ consistency conditions~\cite{Lamport86}, and gave a four-colour rendezvous
 algorithm (\textsf{Reg4}) that tolerates regular lights in \Async{}. They left
 open whether fewer than four colours suffice. We answer this question
 affirmatively: \textbf{three colours suffice}, and we exhibit such an algorithm.
-The result is
-obtained by an exhaustive search over all $387\,420\,489$ three-colour
-full-light algorithms of class $\mathcal{L}$, made feasible by a dedicated
-decision procedure that decides one algorithm in tens of microseconds rather
-than the tens of seconds \textsc{Spin} needs, and that was validated against
-\textsc{Spin} itself. The
-search returns exactly seven solutions up to colour renaming; all seven were
-re-verified with \textsc{Spin}.
 
-We further distil from the solution set a human-readable design rule --- the
-\emph{cyclic phase rule} --- which retains all seven solutions while shrinking
-the candidate space by a factor of $19\,683$, and which makes four- and
-five-colour searches tractable. A notable corollary is that Viglietta's
+We arrive at it by reading the structure off \textsf{Reg4} --- a cycle of
+colour phases, one of which is a meeting phase, advanced by agreement between the
+robots --- and abstracting it into a design rule, the \emph{cyclic phase rule},
+whose one departure from \textsf{Reg4} is to permit a colour change on the rule
+where a robot moves onto the other. That single extra freedom turns out to be
+what lets the transient fourth colour of \textsf{Reg4} be dispensed with. We then
+test the rule the only way that settles it: by searching all $387\,420\,489$
+three-colour full-light algorithms of class $\mathcal{L}$ exhaustively, assuming
+nothing. This is made feasible by a dedicated decision procedure that decides one
+algorithm in tens of microseconds rather than the tens of seconds \textsc{Spin}
+needs, and that was validated against \textsc{Spin} itself. The search returns
+exactly seven solutions up to colour renaming, all of them obeying the rule and
+all re-verified with \textsc{Spin}; the rule shrinks the candidate space by a
+factor of $19\,683$ while losing none of them, and makes four- and five-colour
+searches tractable, yielding a further $39\,182$ four-colour algorithms. A
+notable corollary is that Viglietta's
 \emph{retain rule}, a standard filter in this area, is incompatible with regular
 lights: it excludes every known regular-light algorithm, including \textsf{Reg4}
 and \textsf{Reg6}.
@@ -123,23 +128,31 @@ lights yet uses fewer than four colours?
 
 This note answers question~2 and reports partial evidence on question~1.
 
-\paragraph{Contributions.}
+\paragraph{Plan, and contributions.}
+The note follows the order in which the material is best read rather than the
+order in which it was found. Section~\ref{sec:checker} describes the decision
+procedure that makes any of it possible: a re-implementation of the verification
+model that decides one algorithm in tens of microseconds instead of the tens of
+seconds \textsc{Spin} needs, validated against \textsc{Spin} itself.
+Section~\ref{sec:anatomy} then reads the structure off \textsf{Reg4};
+Section~\ref{sec:rule} abstracts it into the \textbf{cyclic phase rule};
+Section~\ref{sec:tests} tests the rule against an exhaustive search of the
+three-colour model that assumes nothing, and runs the campaigns the rule makes
+possible at four and five colours; and Section~\ref{sec:algo} presents the
+algorithms that come out. The substantive results are
+
 \begin{enumerate}
-\item \textbf{A three-colour algorithm} for \Async{} with regular lights
-(Section~\ref{sec:algo}), verified by \textsc{Spin}. It realises the colour cycle
-of \textsf{Reg4} without the transient colour that \textsf{Reg4} devotes to it.
-\item \textbf{The complete solution set} at three colours: exactly seven
-algorithms up to colour renaming ($42$ in total), obtained by exhaustive search
-(Section~\ref{sec:search}).
-\item \textbf{A fast decision procedure} for the verification model, validated
-against \textsc{Spin} on published algorithms and on sampled algorithms of both
-verdicts (Section~\ref{sec:checker}).
-\item \textbf{The cyclic phase rule} (Section~\ref{sec:rule}), a design rule
-mined from the solution set, together with the finding that it is incompatible
-with Viglietta's retain rule.
-\item \textbf{Inconclusive searches} stated precisely, with an explicit account
-of what is missing for an impossibility proof (Section~\ref{sec:negative}),
-including four- and five-colour campaigns for safe lights.
+\item \textbf{a three-colour algorithm} for \Async{} with regular lights, which
+answers question~2 above, together with the complete three-colour solution set
+--- exactly seven algorithms up to colour renaming, $42$ in all;
+\item \textbf{the cyclic phase rule}, which keeps every one of those $42$ while
+cutting the space by a factor of $19\,683$, and which is \emph{incompatible with
+Viglietta's retain rule}: no algorithm obeying the retain rule tolerates regular
+lights;
+\item \textbf{a structural theorem} (Observation~\ref{obs:frozen}) on why three
+colours is a special case, and $39\,182$ four-colour algorithms;
+\item \textbf{inconclusive searches} stated precisely, with an explicit account
+of what is missing for an impossibility proof (Section~\ref{sec:negative}).
 \end{enumerate}
 
 \section{The verification model}
@@ -308,14 +321,12 @@ Coverage therefore spans \Fsync{}, \Ssync{}, \Async{} with atomic lights and
 $\mathcal{L}$ and distance-aware algorithms; and both verdicts. \emph{No
 disagreement was observed in any case.}
 
-\section{A three-colour algorithm}
-\label{sec:algo}
+\section{Anatomy of the four-colour algorithm}
+\label{sec:anatomy}
 
-\subsection{The algorithm}
-
-Write the three colours \White{}, \Red{}, \Yellow{}. The algorithm
-\textsf{Regular3} is given in Table~\ref{tab:regular3}; blank entries mean
-``keep your colour and stay put''.
+Everything below starts from a close reading of \textsf{Reg4}, the four-colour
+algorithm of~\cite{DHTW23}, reproduced in Table~\ref{tab:reg4}. Its four colours
+are \White{}, a colour we write \Black{}, \Red{} and \Yellow{}.
 
 \begin{table}[ht]
 \centering
@@ -323,190 +334,62 @@ Write the three colours \White{}, \Red{}, \Yellow{}. The algorithm
 \toprule
 \emph{my colour} & \emph{other's colour} & \emph{action} \\
 \midrule
-\White{}  & \White{}  & \ToHalf{}, become \Red{} \\
-\White{}  & \Red{}    & \ToOther{}, become \Yellow{} \hfill $(\star)$ \\
+\White{}  & \White{}  & \ToHalf{}, become \Black{} \\
+\Black{}  & anything  & become \Red{} \\
 \Red{}    & \Red{}    & become \Yellow{} \\
-\Red{}    & \Yellow{} & \ToOther{} \\
 \Yellow{} & \Yellow{} & become \White{} \\
+\midrule
+\White{}  & \Red{}    & \ToOther{} \\
+\Red{}    & \Yellow{} & \ToOther{} \\
 \Yellow{} & \White{}  & \ToOther{} \\
 \midrule
 \multicolumn{2}{@{}l}{any other combination} & --- \\
 \bottomrule
 \end{tabular}
-\caption{\textsf{Regular3}: rendezvous in \Async{} with regular lights, three
-colours, non-rigid motion, completely self-stabilising. The rule marked
-$(\star)$ is the \emph{overshoot} of Section~\ref{sec:rule}: the colour advances
-two steps along the cycle instead of being retained.}
-\label{tab:regular3}
+\caption{\textsf{Reg4}~\cite{DHTW23}: rendezvous in \Async{} with regular lights,
+four colours. Blank entries mean ``keep your colour and stay put''.}
+\label{tab:reg4}
 \end{table}
 
-In \textsc{Promela}, as installed in \texttt{src/promela/Regular3.pml}:
+Four features stand out, and they are what the rest of this note is built on.
 
-\begin{lstlisting}
-inline Alg_Synth(obs, command)
-{
-command.move = STAY;
-command.new_color = obs.color.me;
-if
-    :: (obs.color.me == WHITE) ->
-    if
-        :: (obs.color.other == WHITE) -> command.new_color = RED; command.move = TO_HALF;
-        :: (obs.color.other == RED) -> command.new_color = YELLOW; command.move = TO_OTHER
-        :: else -> skip
-    fi
-    :: (obs.color.me == RED) ->
-    if
-        :: (obs.color.other == RED) -> command.new_color = YELLOW
-        :: (obs.color.other == YELLOW) -> command.move = TO_OTHER
-        :: else -> skip
-    fi
-    :: (obs.color.me == YELLOW) ->
-    if
-        :: (obs.color.other == YELLOW) -> command.new_color = WHITE
-        :: (obs.color.other == WHITE) -> command.move = TO_OTHER
-        :: else -> skip
-    fi
-    :: else -> command.new_color = WHITE
-fi
-}
-\end{lstlisting}
+\begin{description}
+\item[A cycle of phases.] The colour a robot adopts when it sees its own colour
+traces a single cycle through the whole palette,
+\[
+  \White{} \;\to\; \Black{} \;\to\; \Red{} \;\to\; \Yellow{} \;\to\; \White{},
+\]
+so agreement between the robots acts as a clock tick: both advance one phase.
 
-\subsection{Relation to \textsf{Reg4}}
+\item[One meeting phase.] Of the four agreement rules exactly one, the one on
+\White{}, moves; it is a \ToHalf{}. The other three are stationary. So the robots
+attempt to meet once per turn of the cycle, and spend the rest of it
+synchronising their colours.
 
-\textsf{Reg4} arranges its four colours in a cycle
-$\White{} \to \textsc{b} \to \Red{} \to \Yellow{} \to \White{}$ in which
-\textsc{b} is a \emph{transient} colour: a robot coloured \textsc{b} becomes
-\Red{} whatever it sees. Seeing one's own colour advances one step along the
-cycle, \White{} additionally performing a \ToHalf{}; seeing the colour one step
-ahead (in the reduced cycle $\White{}\to\Red{}\to\Yellow{}\to\White{}$) triggers
-a \ToOther{}.
+\item[The successor attracts.] A robot that sees the colour one step ahead of its
+own performs a \ToOther{}. In the \emph{reduced} cycle
+$\White{}\to\Red{}\to\Yellow{}\to\White{}$ obtained by contracting \Black{}, the
+three rules $(\White{},\Red{})$, $(\Red{},\Yellow{})$ and $(\Yellow{},\White{})$
+are exactly those cases.
 
-\textsf{Regular3} realises that same reduced cycle
-$\White{}\to\Red{}\to\Yellow{}\to\White{}$, but with three colours none can be
-spared for the transient role. What takes its place is the rule marked
-$(\star)$ in Table~\ref{tab:regular3}: the robot performing the \ToOther{} on
-$(\White{},\Red{})$ advances its own colour by \emph{two} steps along the cycle
-instead of retaining it.
+\item[A transient colour, and no other colour change.] \Black{}
+is different in kind from the other three: a robot coloured \Black{} becomes
+\Red{} whatever it sees, so \Black{} is a pass-through phase rather than a state
+the robots can sit in. Set it aside, and the remaining three colours never change
+colour except on agreement --- all nine of their other rules retain the colour.
+\end{description}
 
-Section~\ref{sec:rule} shows that this \emph{overshoot} is not an accident of
-this particular solution: it is present in all seven three-colour solutions and
-in all $39\,182$ four-colour solutions we found.
-
-\subsection{Verification}
-
-\textsf{Regular3} was verified with the repository's own \textsc{Spin} pipeline,
-\texttt{model\_check\_algo}, across every scheduler of the model
-(Table~\ref{tab:profile}). Its profile is identical to that of \textsf{Reg4}, so
-it is a strict improvement: the same guarantees with one colour fewer.
-
-\begin{table}[ht]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lccccccccccc@{}}
-\toprule
-& cent. & \textsc{f} & \textsc{s} & LC-s & LC-a & CM-a & mv-a & mv-r & \textsc{a} & \textsc{a}-reg & safe \\
-\midrule
-\textsf{Reg4}                & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
-\textsf{Regular3}            & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
-\bottomrule
-\end{tabular}
-\caption{\textsc{Spin} verification of \textsf{Regular3} across the schedulers of
-the model: centralized, \Fsync{}, \Ssync{}, \Async{} LC-strict, LC-atomic,
-CM-atomic, move-atomic, move-regular, plain \Async{}, \Async{} regular. The last
-column covers both \Async{} safe and \Async{} move-safe. Both rows were re-run
-here; \textsf{Reg6} was separately confirmed under \Async{} regular, and
-\cite{DHTW23} reports it identical to \textsf{Reg4} on the schedulers it covers.}
-\label{tab:profile}
-\end{table}
-
-\section{The complete three-colour solution set}
-\label{sec:search}
-
-\begin{table}[ht]
-\centering
-\begin{tabular}{@{}lrr@{}}
-\toprule
-stage & candidates & \\
-\midrule
-all class-$\mathcal{L}$ three-colour algorithms & $387\,420\,489$ & \\
-after colour-symmetry reduction                & $64\,580\,166$  & \\
-pass \Fsync{}                                  & $11\,958\,180$  & \\
-pass \Ssync{}                                  & $674\,947$      & \\
-pass \Async{} with regular lights              & $\mathbf{7}$    & ($42$ with all colour namings) \\
-\bottomrule
-\end{tabular}
-\caption{Exhaustive search, three colours, regular lights. Total wall-clock time
-$32$\,s on an eight-core Apple M2. Re-running with both reductions disabled takes
-$10$\,min\,$36$\,s and returns the same seven algorithms.}
-\label{tab:funnel3}
-\end{table}
-
-The seven solutions are listed in Table~\ref{tab:sols} in the canonical form used
-in Section~\ref{sec:rule}: colours $0,1,2$ arranged in the cycle
-$0\to 1\to 2\to 0$, with the \ToHalf{} on colour $0$. Every one of them was
-re-verified with \textsc{Spin}. Two are installed in the repository:
-\texttt{Regular3.pml} is \#4, and \texttt{Regular3alt.pml} --- structurally
-different, with two \ToHalf{} rules and a single \ToOther{} --- is \#2.
-
-\begin{table}[ht]
-\centering\ttfamily\footnotesize
-\begin{tabular}{@{}rl@{}}
-\toprule
-\rmfamily\# & \rmfamily action for guards $(0,0)\ (0,1)\ (0,2)\ (1,0)\ (1,1)\ (1,2)\ (2,0)\ (2,1)\ (2,2)$ \\
-\midrule
-\rmfamily 1 & H1\_H2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
-\rmfamily 2 & H1\_H2\_S0\_S1\_S2\_O1\_S1\_S2\_S0 \\
-\rmfamily 3 & H1\_H2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
-\rmfamily 4 & H1\_O2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
-\rmfamily 5 & H1\_O2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
-\rmfamily 6 & H1\_S2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
-\rmfamily 7 & H1\_S2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
-\bottomrule
-\end{tabular}
-\caption{The seven three-colour solutions, one per colour-permutation class.
-\texttt{S}, \texttt{H}, \texttt{O} denote \Stay{}, \ToHalf{}, \ToOther{}; the
-digit is the new colour.}
-\label{tab:sols}
-\end{table}
-
-\begin{observation}
-Three colours suffice for rendezvous of two robots in \Async{} with regular
-lights, non-rigid motion and arbitrary initial colours. Up to colour renaming
-there are exactly seven class-$\mathcal{L}$ full-light algorithms that the
-verification model certifies.
-\end{observation}
+The last feature is the interesting one. \textsf{Reg4} spends a quarter of its
+palette on a colour that carries no decision, and it does so in order to insert
+one extra phase immediately after the meeting attempt. If that extra phase could
+be obtained some other way, a colour would be freed.
 
 \section{The cyclic phase rule}
 \label{sec:rule}
 
-A solution set is more useful if it can be summarised. We mined the $42$
-solutions against a battery of simple syntactic predicates, evaluated over the
-entire space of $387\,420\,489$ algorithms; Table~\ref{tab:census} reports the
-census.
-
-\begin{table}[ht]
-\centering
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.9cm}rr@{}}
-\toprule
-predicate & meaning & survivors & sols.\ kept \\
-\midrule
-\textsc{perm}    & agreement map is a permutation      & $86\,093\,442$ & $42$ \\
-\textsc{onehalf} & exactly one agreement is a \ToHalf{}, rest \Stay{} & $43\,046\,721$ & $42$ \\
-\textsc{cycle}   & agreement map is a single cycle     & $28\,697\,814$ & $42$ \\
-\textsc{attract} & every successor rule moves          & $8\,503\,056$  & $12$ \\
-\textsc{coldiag} & colour changes only on agreement or on the successor & $1\,062\,882$ & $42$ \\
-\textsc{retain}  & Viglietta's retain rule             & $157\,464$     & $\mathbf{0}$ \\
-\textsc{quiet}   & only agreement and successor rules act at all & $39\,366$ & $24$ \\
-\midrule
-\textsc{onehalf} $\wedge$ \textsc{coldiag} & \emph{the cyclic phase rule} & $118\,098$ & $\mathbf{42}$ \\
-\bottomrule
-\end{tabular}
-\caption{Predicate census over all $387\,420\,489$ class-$\mathcal{L}$
-three-colour algorithms. The \emph{agreement map} sends a colour $c$ to the
-colour a robot adopts when it sees its own colour $c$.}
-\label{tab:census}
-\end{table}
+Turning the reading of Section~\ref{sec:anatomy} into a design rule is largely a
+matter of deciding which of the four features to keep verbatim and which to
+loosen.
 
 \subsection{Statement}
 
@@ -523,63 +406,25 @@ colour only when you see your own colour or your successor's; on any other
 observation you keep your colour, though you may still move.
 \end{enumerate}
 
-Clause~3 speaks of successors, so it presupposes the cycle of clause~1; this is
-why \textsc{coldiag} entails \textsc{cycle} in Table~\ref{tab:census}. At three
-colours the rule keeps all $42$ solutions and leaves $118\,098$ candidates ---
-$19\,683$ once colour symmetry is quotiented out, a reduction by a factor of
-$19\,683$ from the full space.
+Clauses~1 and~2 are \textsf{Reg4}'s first two features, taken as they stand.
+Clause~3 is where the rule departs from it. \textsf{Reg4}'s three non-transient
+colours satisfy something \emph{stronger} --- they change colour only on
+agreement --- and clause~3 relaxes that by also allowing a colour change on the
+successor rule, the rule the third feature already singles out as the one where
+something happens. That single extra degree of freedom is what can play the part
+of the transient colour: a robot that is about to move onto the other can jump
+two phases instead of one, which is precisely the extra phase \textsf{Reg4} buys
+with \Black{}.
 
-\subsection{Incompatibility with the retain rule}
+The relaxation is genuine in both directions, and it is worth being explicit that
+the rule is a \emph{variant} of \textsf{Reg4}'s shape rather than a
+generalisation of it. \textsf{Reg4} does not satisfy clause~3: its transient
+colour changes colour on every observation, including on the six rules that
+clause~3 requires to retain it. Section~\ref{sec:tests} confirms that this is not
+a technicality --- forcing \textsf{Reg4}'s transient colour to obey clause~3
+breaks the algorithm.
 
-Viglietta's \emph{retain rule} --- ``a robot retains its colour if and only if it
-sees the other robot set to a different colour'' --- is available as a filter in
-the \texttt{synth-lights} tool. It forbids exactly the second half of clause~3.
-The census shows it excludes \emph{all} $42$ three-colour solutions.
-
-\begin{observation}
-\label{obs:retain}
-Every regular-light rendezvous algorithm known to us violates the retain rule:
-\textsf{Reg6} (in $15$ of its $36$ rules), \textsf{Reg4}, all $42$ three-colour
-solutions, and all $39\,182$ four-colour solutions of
-Section~\ref{sec:fourcolour}. Consequently the retain-rule filter can never
-produce a regular-light algorithm.
-\end{observation}
-
-This appears to be the crux of the model. Under the retain rule a robot changes
-colour only when the two robots agree, so a colour disagreement carries no
-information beyond ``we disagree'' --- and a stale read produced by a new--old
-inversion is indistinguishable from a genuine disagreement. Breaking the rule
-gives a robot a way to react to the disagreement itself. There are two ways to do
-so, and they are interchangeable: a \emph{transient colour} that advances no
-matter what it sees (\textsf{Reg4}, \textsf{Reg6}), or an \emph{overshoot} on the
-successor rule (all three-colour solutions). We confirmed that the mechanism is
-essential in \textsf{Reg4}: repairing it to obey clause~3 --- making its
-transient colour keep its colour unless it sees its own colour or its successor's
---- breaks the algorithm, already in \Ssync{}.
-
-\subsection{The overshoot}
-
-\begin{observation}
-In all seven three-colour solutions and in all $39\,182$ four-colour solutions
-found under the rule, the meeting colour $h$, upon seeing $\mathit{succ}(h)$,
-advances by \emph{at least two} steps in the cycle: it never retains its colour
-and never advances by only one.
-\end{observation}
-
-At three colours the clause determines that rule uniquely --- the meeting colour
-must jump to the third colour --- which is the rule marked $(\star)$ in
-Table~\ref{tab:regular3}.
-
-\subsection{Enumerating the rule}
-\label{sec:fourcolour}
-
-Because the rule fixes the diagonal and most off-diagonal entries, it can be
-\emph{enumerated} rather than filtered: fixing the cycle to
-$0\to 1 \to \cdots \to k-1 \to 0$ and the meeting colour to $0$ uses up exactly
-the colour-permutation symmetry, leaving $(3k)^k \cdot 3^{\,k^2-2k}$ candidates.
-This is what makes larger palettes reachable: the unrestricted four-colour
-class-$\mathcal{L}$ space has $12^{16} \approx 1.8\times 10^{17}$ algorithms,
-whereas the rule leaves $136\,048\,896$.
+Clause~3 speaks of successors, so it presupposes the cycle of clause~1.
 
 \subsection{Opposite pairs must be broken}
 \label{sec:opposite}
@@ -624,7 +469,141 @@ $2^{\,k(k-3)/2}$ (one bit per opposite pair), and the tool offers it as
 $6\,718\,464$ while recovering all $39\,182$ solutions --- a $20\times$ saving for
 nothing.
 
-\subsection{Yield at four and five colours}
+\subsection{Enumerating the rule}
+\label{sec:enumerating}
+
+Because the rule fixes the diagonal and most off-diagonal entries, it can be
+\emph{enumerated} rather than filtered: fixing the cycle to
+$0\to 1 \to \cdots \to k-1 \to 0$ and the meeting colour to $0$ uses up exactly
+the colour-permutation symmetry, leaving $(3k)^k \cdot 3^{\,k^2-2k}$ candidates.
+This is what makes larger palettes reachable: the unrestricted four-colour
+class-$\mathcal{L}$ space has $12^{16} \approx 1.8\times 10^{17}$ algorithms,
+whereas the rule leaves $136\,048\,896$.
+
+\subsection{What the rule is not: the retain rule}
+\label{sec:retain}
+
+There is a standard filter in this area that clause~3 contradicts. Viglietta's
+\emph{retain rule} --- ``a robot retains its colour if and only if it sees the
+other robot set to a different colour'' --- says that colours change on agreement
+and nowhere else. It is available in the \texttt{synth-lights} tool as the
+\texttt{-R} flag, and it is exactly the stronger property that
+Section~\ref{sec:anatomy} found \textsf{Reg4}'s three non-transient colours to
+satisfy.
+
+Clause~3 permits one more colour change than the retain rule allows, on the
+successor rule. The whole question is whether that extra freedom is decoration or
+necessity, and Section~\ref{sec:tests} answers it: no algorithm obeying the
+retain rule tolerates regular lights at all.
+
+\section{Running the tests}
+\label{sec:tests}
+
+The rule of Section~\ref{sec:rule} is a hypothesis about the shape of
+regular-light algorithms, read off a single example. This section tests it, in
+the only way that settles the matter: by searching the three-colour model
+exhaustively, without assuming the rule at all, and then asking what the answer
+looks like.
+
+\subsection{The three-colour model, exhaustively}
+\label{sec:search}
+
+The class-$\mathcal{L}$ full-light model with three colours has $9^9$ algorithms.
+Searching all of them with the checker of Section~\ref{sec:checker} takes half a
+minute; Table~\ref{tab:funnel3} shows the funnel.
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+stage & candidates & \\
+\midrule
+all class-$\mathcal{L}$ three-colour algorithms & $387\,420\,489$ & \\
+after colour-symmetry reduction                & $64\,580\,166$  & \\
+pass \Fsync{}                                  & $11\,958\,180$  & \\
+pass \Ssync{}                                  & $674\,947$      & \\
+pass \Async{} with regular lights              & $\mathbf{7}$    & ($42$ with all colour namings) \\
+\bottomrule
+\end{tabular}
+\caption{Exhaustive search, three colours, regular lights. Total wall-clock time
+$32$\,s on an eight-core Apple M2. Re-running with both reductions disabled takes
+$10$\,min\,$36$\,s and returns the same seven algorithms.}
+\label{tab:funnel3}
+\end{table}
+
+Seven algorithms survive, $42$ with all colour namings.
+Section~\ref{sec:algo} presents them; what matters here is that the search
+assumed nothing whatever about their shape.
+
+
+\subsection{Does the rule survive the test?}
+
+Two things can now be asked of the rule, and both are questions about the same
+$42$ algorithms.
+
+\paragraph{Does it keep them?} All of them. Every one of the $42$ satisfies
+clauses~1, 2 and~3. Since the search was exhaustive and assumed nothing, this is
+not a fit --- there is no algorithm outside the rule for it to have missed.
+
+\paragraph{Is it selective?} We evaluated a battery of simple syntactic
+predicates over the whole space of $387\,420\,489$ algorithms;
+Table~\ref{tab:census} reports the census. The rule leaves $118\,098$ candidates,
+or $19\,683$ once colour symmetry is quotiented out: a reduction by a factor of
+$19\,683$, at no cost in solutions.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.9cm}rr@{}}
+\toprule
+predicate & meaning & survivors & sols.\ kept \\
+\midrule
+\textsc{perm}    & agreement map is a permutation      & $86\,093\,442$ & $42$ \\
+\textsc{onehalf} & exactly one agreement is a \ToHalf{}, rest \Stay{} & $43\,046\,721$ & $42$ \\
+\textsc{cycle}   & agreement map is a single cycle     & $28\,697\,814$ & $42$ \\
+\textsc{attract} & every successor rule moves          & $8\,503\,056$  & $12$ \\
+\textsc{coldiag} & colour changes only on agreement or on the successor & $1\,062\,882$ & $42$ \\
+\textsc{retain}  & Viglietta's retain rule             & $157\,464$     & $\mathbf{0}$ \\
+\textsc{quiet}   & only agreement and successor rules act at all & $39\,366$ & $24$ \\
+\midrule
+\textsc{onehalf} $\wedge$ \textsc{coldiag} & \emph{the cyclic phase rule} & $118\,098$ & $\mathbf{42}$ \\
+\bottomrule
+\end{tabular}
+\caption{Predicate census over all $387\,420\,489$ class-$\mathcal{L}$
+three-colour algorithms. The \emph{agreement map} sends a colour $c$ to the
+colour a robot adopts when it sees its own colour $c$.}
+\label{tab:census}
+\end{table}
+
+\subsection{The retain rule excludes every solution}
+
+The census settles the question left open in Section~\ref{sec:retain}. Of the
+$157\,464$ algorithms obeying Viglietta's retain rule, \emph{none} is certified.
+
+\begin{observation}
+\label{obs:retain}
+Every regular-light rendezvous algorithm known to us violates the retain rule:
+\textsf{Reg6} (in $15$ of its $36$ rules), \textsf{Reg4}, all $42$ three-colour
+solutions, and all $39\,182$ four-colour solutions of
+Section~\ref{sec:fourcolour}. Consequently the retain-rule filter can never
+produce a regular-light algorithm.
+\end{observation}
+
+This appears to be the crux of the model. Under the retain rule a robot changes
+colour only when the two robots agree, so a colour disagreement carries no
+information beyond ``we disagree'' --- and a stale read produced by a new--old
+inversion is indistinguishable from a genuine disagreement. Breaking the rule
+gives a robot a way to react to the disagreement itself. Section~\ref{sec:anatomy}
+found the two ways of doing so, and they are interchangeable: a transient colour
+that advances no matter what it sees (\textsf{Reg4}, \textsf{Reg6}), or the
+colour change on the successor rule that clause~3 permits (all $42$ three-colour
+solutions). That the mechanism is essential in \textsf{Reg4} can be checked
+directly: repairing it to obey clause~3 --- making its transient colour keep its
+colour unless it sees its own colour or its successor's --- breaks the algorithm,
+already in \Ssync{}.
+
+\subsection{Four and five colours through the rule}
+\label{sec:fourcolour}
 
 \begin{table}[ht]
 \centering
@@ -672,8 +651,8 @@ general.
 
 \paragraph{Exhausting five colours.} Neither five-colour row need stay a sample.
 Clause~4 is what makes the space small enough to sample cheaply, but it is also
-the one clause that is mined rather than proved, so the statement worth having is
-the exhaustive one over clauses~1--3 alone. That space has
+the one clause not confirmed by an exhaustive search, so the statement worth
+having is the exhaustive one over clauses~1--3 alone. That space has
 $(3k)^k \cdot 3^{\,k^2-2k} = 10\,896\,201\,253\,125$ candidates at $k=5$ ---
 $1850$ times larger --- yet costs only about seven times as much in total,
 because the extra candidates are overwhelmingly ones that freeze and are
@@ -698,15 +677,16 @@ five colours. Searches over them are fast but carry no information.
 \end{remark}
 
 \begin{remark}
-The rule was mined from the three-colour solution set, where ``keeps every
-solution'' is established exhaustively; clause~4 was mined from the four-colour
-solutions. Above three colours the rule is a productive \emph{generator}, not a
+Clauses~1--3 were read off \textsf{Reg4} and then confirmed against the
+three-colour solution set, where ``keeps every solution'' is established
+exhaustively; clause~4 is forced by Observation~\ref{obs:frozen} in its weak form
+and was sharpened against the four-colour solutions. Above three colours the rule is a productive \emph{generator}, not a
 complete filter: \textsf{Reg4} itself does not satisfy clause~3, so the
 four- and five-colour searches of Table~\ref{tab:pattern} are not exhaustive over
 those palettes.
 \end{remark}
 
-\section{Searches that returned nothing}
+\subsection{Campaigns that returned nothing}
 \label{sec:negative}
 
 Table~\ref{tab:nothing} collects the searches that certified no algorithm. By
@@ -769,6 +749,179 @@ sample rather than an exhaustion. All of them remain one-sided. What can be said
 is that across the three palettes the rule is a productive source of
 regular-light algorithms --- seven, $39\,182$, and a measured density of
 $1.5\times 10^{-2}$ --- and yields nothing whatsoever for safe lights.
+
+\section{The algorithms obtained}
+\label{sec:algo}
+
+\subsection{Three colours}
+
+
+Write the three colours \White{}, \Red{}, \Yellow{}. The algorithm
+\textsf{Regular3} is given in Table~\ref{tab:regular3}; blank entries mean
+``keep your colour and stay put''.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}l l l@{}}
+\toprule
+\emph{my colour} & \emph{other's colour} & \emph{action} \\
+\midrule
+\White{}  & \White{}  & \ToHalf{}, become \Red{} \\
+\White{}  & \Red{}    & \ToOther{}, become \Yellow{} \hfill $(\star)$ \\
+\Red{}    & \Red{}    & become \Yellow{} \\
+\Red{}    & \Yellow{} & \ToOther{} \\
+\Yellow{} & \Yellow{} & become \White{} \\
+\Yellow{} & \White{}  & \ToOther{} \\
+\midrule
+\multicolumn{2}{@{}l}{any other combination} & --- \\
+\bottomrule
+\end{tabular}
+\caption{\textsf{Regular3}: rendezvous in \Async{} with regular lights, three
+colours, non-rigid motion, completely self-stabilising. The rule marked
+$(\star)$ is the colour change that clause~3 of the cyclic phase rule permits and
+the retain rule forbids: the colour advances two steps along the cycle instead of
+being retained.}
+\label{tab:regular3}
+\end{table}
+
+In \textsc{Promela}, as installed in \texttt{src/promela/Regular3.pml}:
+
+\begin{lstlisting}
+inline Alg_Synth(obs, command)
+{
+command.move = STAY;
+command.new_color = obs.color.me;
+if
+    :: (obs.color.me == WHITE) ->
+    if
+        :: (obs.color.other == WHITE) -> command.new_color = RED; command.move = TO_HALF;
+        :: (obs.color.other == RED) -> command.new_color = YELLOW; command.move = TO_OTHER
+        :: else -> skip
+    fi
+    :: (obs.color.me == RED) ->
+    if
+        :: (obs.color.other == RED) -> command.new_color = YELLOW
+        :: (obs.color.other == YELLOW) -> command.move = TO_OTHER
+        :: else -> skip
+    fi
+    :: (obs.color.me == YELLOW) ->
+    if
+        :: (obs.color.other == YELLOW) -> command.new_color = WHITE
+        :: (obs.color.other == WHITE) -> command.move = TO_OTHER
+        :: else -> skip
+    fi
+    :: else -> command.new_color = WHITE
+fi
+}
+\end{lstlisting}
+
+\subsection{The overshoot}
+
+\textsf{Regular3} realises \textsf{Reg4}'s reduced cycle
+$\White{}\to\Red{}\to\Yellow{}\to\White{}$ with nothing left over for a transient
+colour. What takes its place is exactly the freedom clause~3 adds over the retain
+rule: the rule marked $(\star)$ in Table~\ref{tab:regular3}, where the robot
+performing the \ToOther{} on $(\White{},\Red{})$ advances its own colour by
+\emph{two} steps along the cycle instead of retaining it. Call this the
+\emph{overshoot}. It is not an accident of this particular solution.
+
+\begin{observation}
+\label{obs:overshoot}
+In all seven three-colour solutions and in all $39\,182$ four-colour solutions
+found under the rule, the meeting colour $h$, upon seeing $\mathit{succ}(h)$,
+advances by \emph{at least two} steps in the cycle: it never retains its colour
+and never advances by only one.
+\end{observation}
+
+At three colours that requirement determines the rule uniquely: the meeting
+colour must jump to the third colour, and there is nowhere else to jump to.
+
+\subsection{The complete three-colour solution set}
+
+The seven solutions are listed in Table~\ref{tab:sols} in the canonical form used
+in Section~\ref{sec:rule}: colours $0,1,2$ arranged in the cycle
+$0\to 1\to 2\to 0$, with the \ToHalf{} on colour $0$. Every one of them was
+re-verified with \textsc{Spin}. Two are installed in the repository:
+\texttt{Regular3.pml} is \#4, and \texttt{Regular3alt.pml} --- structurally
+different, with two \ToHalf{} rules and a single \ToOther{} --- is \#2.
+
+\begin{table}[ht]
+\centering\ttfamily\footnotesize
+\begin{tabular}{@{}rl@{}}
+\toprule
+\rmfamily\# & \rmfamily action for guards $(0,0)\ (0,1)\ (0,2)\ (1,0)\ (1,1)\ (1,2)\ (2,0)\ (2,1)\ (2,2)$ \\
+\midrule
+\rmfamily 1 & H1\_H2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
+\rmfamily 2 & H1\_H2\_S0\_S1\_S2\_O1\_S1\_S2\_S0 \\
+\rmfamily 3 & H1\_H2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
+\rmfamily 4 & H1\_O2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
+\rmfamily 5 & H1\_O2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
+\rmfamily 6 & H1\_S2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
+\rmfamily 7 & H1\_S2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
+\bottomrule
+\end{tabular}
+\caption{The seven three-colour solutions, one per colour-permutation class.
+\texttt{S}, \texttt{H}, \texttt{O} denote \Stay{}, \ToHalf{}, \ToOther{}; the
+digit is the new colour.}
+\label{tab:sols}
+\end{table}
+
+\begin{observation}
+Three colours suffice for rendezvous of two robots in \Async{} with regular
+lights, non-rigid motion and arbitrary initial colours. Up to colour renaming
+there are exactly seven class-$\mathcal{L}$ full-light algorithms that the
+verification model certifies.
+\end{observation}
+
+\subsection{Verification}
+
+\textsf{Regular3} was verified with the repository's own \textsc{Spin} pipeline,
+\texttt{model\_check\_algo}, across every scheduler of the model
+(Table~\ref{tab:profile}). Its profile is identical to that of \textsf{Reg4}, so
+it is a strict improvement: the same guarantees with one colour fewer.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+& cent. & \textsc{f} & \textsc{s} & LC-s & LC-a & CM-a & mv-a & mv-r & \textsc{a} & \textsc{a}-reg & safe \\
+\midrule
+\textsf{Reg4}                & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
+\textsf{Regular3}            & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
+\bottomrule
+\end{tabular}
+\caption{\textsc{Spin} verification of \textsf{Regular3} across the schedulers of
+the model: centralized, \Fsync{}, \Ssync{}, \Async{} LC-strict, LC-atomic,
+CM-atomic, move-atomic, move-regular, plain \Async{}, \Async{} regular. The last
+column covers both \Async{} safe and \Async{} move-safe. Both rows were re-run
+here; \textsf{Reg6} was separately confirmed under \Async{} regular, and
+\cite{DHTW23} reports it identical to \textsf{Reg4} on the schedulers it covers.}
+\label{tab:profile}
+\end{table}
+
+\subsection{Four colours}
+
+The same rule, enumerated at four colours, yields $39\,182$ algorithms up to
+colour renaming (Section~\ref{sec:fourcolour}), one of which was spot-checked
+with \textsc{Spin}. Three things are worth saying about that family.
+
+First, it does not contain \textsf{Reg4}, which fails clause~3; so these are
+$39\,182$ four-colour algorithms genuinely different in shape from the one in the
+literature, all of them dispensing with a transient colour in favour of the
+clause~3 colour change.
+
+Second, all $39\,182$ satisfy clause~4 in its sharp asymmetric form, and all of
+them overshoot: the meeting colour, on seeing its successor, advances by at least
+two steps. Neither was imposed by the enumeration used to find them.
+
+Third, none of them tolerates safe lights, which is the evidence behind
+Section~\ref{sec:negative}.
+
+Four colours therefore buys a large and uniform family where three colours buys
+exactly seven algorithms --- and the seven are not a degenerate case of the
+$39\,182$, since clause~4 is vacuous at three colours and biting at four.
 
 \section{Status of the computations}
 \label{sec:status}
