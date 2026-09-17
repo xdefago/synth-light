@@ -1,15 +1,16 @@
-PAPER = regular-lights
+PAPERS = regular-lights two-colour-impossibility
 
-all: $(PAPER).pdf
+all: $(addsuffix .pdf,$(PAPERS))
 
-$(PAPER).pdf: $(PAPER).tex
-	pdflatex -interaction=nonstopmode $(PAPER).tex
-	pdflatex -interaction=nonstopmode $(PAPER).tex
+%.pdf: %.tex
+	pdflatex -interaction=nonstopmode $<
+	pdflatex -interaction=nonstopmode $<
 
 clean:
-	rm -f $(PAPER).aux $(PAPER).log $(PAPER).out $(PAPER).toc
+	rm -f $(addsuffix .aux,$(PAPERS)) $(addsuffix .log,$(PAPERS)) \
+	      $(addsuffix .out,$(PAPERS)) $(addsuffix .toc,$(PAPERS))
 
 distclean: clean
-	rm -f $(PAPER).pdf
+	rm -f $(addsuffix .pdf,$(PAPERS))
 
 .PHONY: all clean distclean

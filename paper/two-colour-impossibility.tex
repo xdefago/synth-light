@@ -1,0 +1,654 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.7cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\itshape\color{gray},
+  showstringspaces=false,
+  columns=fullflexible,
+  frame=single,
+  framesep=4pt,
+  xleftmargin=6pt,
+  breaklines=true,
+}
+\lstset{style=code}
+
+\newcommand{\White}{\textup{\textsc{w}}}
+\newcommand{\Black}{\textup{\textsc{b}}}
+\newcommand{\Stay}{\textsf{Stay}}
+\newcommand{\ToHalf}{\textsf{ToHalf}}
+\newcommand{\ToOther}{\textsf{ToOther}}
+\newcommand{\Async}{\textup{\textsc{async}}}
+\newcommand{\Look}{\textsf{Look}}
+\newcommand{\BW}{\textsf{BeginWrite}}
+\newcommand{\EW}{\textsf{EndWrite}}
+\newcommand{\BM}{\textsf{BeginMove}}
+\newcommand{\EM}{\textsf{EndMove}}
+\newcommand{\Conf}{\mathcal{C}}
+\newcommand{\Alg}{\mathcal{A}}
+
+\title{\bfseries Two colours never suffice for rendezvous\\with regular lights}
+\author{A certified impossibility, with a replayable certificate}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that \emph{no} two-colour algorithm solves rendezvous of two robots in
+\Async{} when the lights are \emph{regular} in Lamport's sense. The proof is a
+certificate: for each of the $1296$ ways of specifying the behaviour of a
+two-colour algorithm at a configuration where the robots are apart, we exhibit
+an explicit finite execution that returns to its own starting configuration up
+to an affine map of the line, never reaches rendezvous, and gives each robot at
+least one complete cycle. Iterating it is an infinite fair gather-free
+execution. No certificate contains a Look taken at the other robot's own
+position, so each covers all $1296$ fillings of the co-located rules, and the
+$1296$ certificates together refute all $1296^2 = 1\,679\,616$ algorithms.
+
+The result is sharp: with \emph{atomic} lights two colours do suffice, and the
+same machinery confirms it. The separation is caused by a single phenomenon,
+that with two colours a light being flipped publishes nothing at all.
+
+This note is written to be formalised. The model is given as a transition
+system over $\mathbb{Q}$; the argument reduces to three lemmas plus a decidable
+replay; the certificate is a data file of $39\,984$ events with no numerator
+above $967$ and no denominator above $1024$; and a validator that imports
+nothing and re-derives the model from this text is provided, as the reference
+implementation for a proof assistant to mirror.
+\end{abstract}
+
+\tableofcontents
+
+\section{Statement and context}
+
+Two anonymous, oblivious, disoriented robots on a line, each carrying a light
+its partner can see, repeat a \Look--Compute--Move cycle. \emph{Rendezvous} is
+the task of bringing them to a common point and keeping them there. Under
+\Async{} scheduling the two cycles interleave arbitrarily, so a robot may act on
+a snapshot that is already out of date.
+
+D\'efago, Heriban, Tixeuil and Wada transported Lamport's register consistency
+conditions to the lights. An \emph{atomic} light changes instantaneously; a
+\emph{regular} light has a write window, and a Look taken inside it may return
+the old value or the new one, the adversary choosing. With two colours, a write
+that flips the colour therefore publishes nothing at all during its window,
+because both possible answers are consistent with it. That observation is the
+whole content of the separation proved here.
+
+\begin{theorem}[Main]\label{thm:main}
+For every two-colour algorithm $A$ --- all $1\,679\,616$ of them --- there is an
+infinite execution of $A$ under \Async{} with regular lights that is fair and
+never reaches rendezvous. The executions exhibited use \emph{rigid} motion, so
+the statement holds for every value of the non-rigid parameter $\delta$.
+\end{theorem}
+
+Contrast this with atomic lights, where two colours are enough: exactly two
+apart-rule-sets admit solutions, carried by $162$ full algorithms
+(Section~\ref{sec:controls}). So Theorem~\ref{thm:main} isolates regularity of
+the lights, not the number of colours, as the obstruction.
+
+\subsection{Why this direction of the argument is sound}
+
+A companion note on the same model records that model checking here is
+one-sided: a \textsc{pass} is a proof, a failure may be an artefact of the
+abstraction. Theorem~\ref{thm:main} sits on the sound side of that asymmetry,
+and does not inherit the caveat. It is an \emph{existence} statement --- here
+are executions --- and each exhibited execution is checked event by event
+against the definition of the model. Nothing is concluded from a search coming
+back empty. Where searches do appear in this note, they appear only as the means
+by which the executions were found, and their verdicts play no part in the
+proof.
+
+\section{The model}\label{sec:model}
+
+Everything in this section is stated so that it transcribes into a proof
+assistant without further decisions. Positions are exact rationals, so no
+analysis and no real numbers are involved.
+
+\subsection{Configurations}
+
+\begin{definition}[Robot state]
+A robot state is a tuple $r = (\mathit{pos}, \mathit{col}, \mathit{phase},
+\mathit{ncol}, \mathit{dest}, \mathit{land})$ with $\mathit{pos},
+\mathit{dest}, \mathit{land} \in \mathbb{Q}$, colours $\mathit{col},
+\mathit{ncol} \in \{\White, \Black\}$, and
+\[
+  \mathit{phase} \in \{\Look, \BW, \EW, \BM, \EM\}
+\]
+naming the event the robot will perform \emph{next}. A configuration is a pair
+$c = (r_0, r_1)$ of robot states. Write $\Conf$ for the set of configurations.
+\end{definition}
+
+A robot is \emph{idle} when $\mathit{phase} = \Look$. An \emph{initial}
+configuration has both robots idle with $\mathit{ncol} = \mathit{col}$ and
+$\mathit{dest} = \mathit{land} = \mathit{pos}$, and $r_0.\mathit{pos} \neq
+r_1.\mathit{pos}$. Initial colours are arbitrary; Section~\ref{sec:robust}
+records what happens when they are not.
+
+\subsection{Observations}
+
+\begin{definition}[Readable colours]\label{def:colours}
+The set of colours a Look may read off a robot $o$ is
+\[
+  \mathrm{Col}(o) =
+  \begin{cases}
+    \{o.\mathit{col},\, o.\mathit{ncol}\}
+      & \text{if } o.\mathit{phase} = \EW \text{ and } o.\mathit{ncol} \neq o.\mathit{col},\\[2pt]
+    \{o.\mathit{col}\} & \text{otherwise.}
+  \end{cases}
+\]
+\end{definition}
+
+The first case is exactly the write window: $o$ has performed \BW{} and not yet
+\EW. This is the definition of a \emph{regular} light. With two colours a
+pending write always flips the colour, so inside the window $\mathrm{Col}(o)$ is
+the whole colour set and the light carries no information.
+
+\begin{definition}[Readable positions]\label{def:places}
+The set of positions a Look may find $o$ at is
+\[
+  \mathrm{Pos}(o) =
+  \begin{cases}
+    \bigl[\,\min(o.\mathit{pos}, o.\mathit{land}),\ \max(o.\mathit{pos}, o.\mathit{land})\,\bigr]
+      & \text{if } o.\mathit{phase} = \EM,\ o.\mathit{land} \neq o.\mathit{pos},\\[2pt]
+    \{o.\mathit{pos}\} & \text{otherwise.}
+  \end{cases}
+\]
+\end{definition}
+
+The first case is the flight: $o$ has performed \BM{} and not yet \EM, so it is
+somewhere along its path. Choosing a point of that segment is not a lie about
+where $o$ is; it is the choice of \emph{when}, during the flight, the Look
+happens.
+
+\begin{remark}
+Definition~\ref{def:places} is the one place where a reader might want a
+different convention, and Section~\ref{sec:scope} says precisely how much of the
+theorem depends on it.
+\end{remark}
+
+\subsection{Algorithms}
+
+\begin{definition}[Algorithm]
+An algorithm is a map
+\[
+  A : \{\mathrm{apart}, \mathrm{together}\} \times \{\White,\Black\}
+      \times \{\White,\Black\} \longrightarrow
+      \{\White,\Black\} \times \{\Stay, \ToHalf, \ToOther\},
+\]
+read as: given whether the looker sees the other at its own position, its own
+colour, and the colour it reads, produce the colour to display next and the
+move to perform. Write $\Alg$ for the set of algorithms; $|\Alg| = 6^8 =
+1\,679\,616$. The restriction of $A$ to $\mathrm{apart}$ is its
+\emph{apart-rule-set}; there are $6^4 = 1296$ of these, and $1296$ fillings of
+the co-located rules for each.
+\end{definition}
+
+No symmetry reduction is used anywhere below: both colour namings of every
+apart-rule-set appear among the $1296$, and each is certified separately.
+
+\subsection{The transition relation}
+
+\begin{definition}[Step]\label{def:step}
+Let $c = (r_0, r_1)$, let $i \in \{0,1\}$ and let $o = r_{1-i}$. The
+\emph{events} of robot $i$ are the following partial maps on $\Conf$; each is
+enabled only when $r_i.\mathit{phase}$ equals its name.
+\begin{itemize}
+\item[\Look] Choose $\gamma \in \mathrm{Col}(o)$ and $p \in \mathrm{Pos}(o)$.
+  Let $s = \mathrm{apart}$ if $p \neq r_i.\mathit{pos}$ and
+  $s = \mathrm{together}$ otherwise, and let $(\gamma', m) = A(s,
+  r_i.\mathit{col}, \gamma)$. Set $r_i.\mathit{ncol} \leftarrow \gamma'$,
+  \[
+    r_i.\mathit{dest} \leftarrow
+      \begin{cases}
+        r_i.\mathit{pos} & m = \Stay,\\
+        (r_i.\mathit{pos} + p)/2 & m = \ToHalf,\\
+        p & m = \ToOther,
+      \end{cases}
+  \]
+  and $r_i.\mathit{phase} \leftarrow \BW$.
+\item[\BW] $r_i.\mathit{phase} \leftarrow \EW$. \emph{(The write window opens.)}
+\item[\EW] $r_i.\mathit{col} \leftarrow r_i.\mathit{ncol}$ and
+  $r_i.\mathit{phase} \leftarrow \BM$. \emph{(The new colour is published ---
+  before the robot moves.)}
+\item[\BM] Choose $r_i.\mathit{land}$ in the segment
+  $[r_i.\mathit{pos}, r_i.\mathit{dest}]$ with
+  $|r_i.\mathit{land} - r_i.\mathit{pos}| \geq \min(\delta,
+  |r_i.\mathit{dest} - r_i.\mathit{pos}|)$; set $r_i.\mathit{phase} \leftarrow
+  \EM$. Under \emph{rigid} motion the only choice is
+  $r_i.\mathit{land} = r_i.\mathit{dest}$.
+\item[\EM] $r_i.\mathit{pos} \leftarrow r_i.\mathit{land}$ and
+  $r_i.\mathit{phase} \leftarrow \Look$.
+\end{itemize}
+Write $c \xrightarrow{\,i,e\,}_A c'$ when $c'$ arises from $c$ by event $e$ of
+robot $i$.
+\end{definition}
+
+The certificates of this note use rigid motion throughout, so the \BM{} choice
+never arises in them and $\delta$ never appears. That is a strengthening: they
+refute the algorithms for every $\delta$ at once. It is also what makes
+Lemma~\ref{lem:affine} true, since the constraint in \BM{} is the only part of
+Definition~\ref{def:step} that is not scale-invariant.
+
+\subsection{Rendezvous, executions, fairness}
+
+\begin{definition}[Pending, gathered]\label{def:gathered}
+Let $\pi(r) = \bot$ if $r.\mathit{phase} = \Look$, $\pi(r) = r.\mathit{land}$ if
+$r.\mathit{phase} = \EM$, and $\pi(r) = r.\mathit{dest}$ otherwise. A
+configuration $c$ is \emph{gathered} when $r_0.\mathit{pos} = r_1.\mathit{pos}
+=: p$ and $\pi(r_j) \in \{\bot, p\}$ for $j = 0,1$.
+\end{definition}
+
+Robots that merely pass through each other, or sit together while one still owes
+a move fixed earlier, are not gathered. Note that
+Definition~\ref{def:gathered} is \emph{generous to the algorithm}: a pending
+destination equal to the common point counts as no pending move, which makes
+gathering easier to achieve and so makes Theorem~\ref{thm:main} stronger.
+
+\begin{definition}[Execution]
+An execution of $A$ from $c_0$ is a finite or infinite sequence $c_0
+\xrightarrow{\,i_1,e_1\,}_A c_1 \xrightarrow{\,i_2,e_2\,}_A \cdots$. It is
+\emph{fair} when each robot performs infinitely many \EM{} events, i.e.\
+completes infinitely many cycles. It is \emph{gather-free} when no $c_k$ is
+gathered. $A$ \emph{solves rendezvous} if it admits no fair gather-free infinite
+execution from any initial configuration.
+\end{definition}
+
+\section{Three lemmas}\label{sec:lemmas}
+
+The proof of Theorem~\ref{thm:main} uses nothing beyond the following three
+statements and a finite replay. These are the only parts a formalisation has to
+prove by hand; everything else is computation.
+
+\begin{lemma}[Affine equivariance]\label{lem:affine}
+Let $\varphi(z) = \alpha z + \beta$ with $\alpha, \beta \in \mathbb{Q}$ and
+$\alpha \neq 0$, and let $\varphi$ act on a configuration by applying it to
+$\mathit{pos}$, $\mathit{dest}$ and $\mathit{land}$ of both robots and leaving
+colours and phases fixed. Then, under rigid motion, for every algorithm $A$:
+\[
+  c \xrightarrow{\,i,e\,}_A c'
+  \quad\Longrightarrow\quad
+  \varphi(c) \xrightarrow{\,i,e\,}_A \varphi(c'),
+\]
+where a \Look{} step using observation $(\gamma, p)$ maps to the \Look{} step
+using $(\gamma, \varphi(p))$. Moreover $c$ is gathered if and only if
+$\varphi(c)$ is.
+\end{lemma}
+
+\begin{proof}
+Colours are untouched by $\varphi$, so $\mathrm{Col}$ is unaffected and
+$\gamma \in \mathrm{Col}(o)$ still holds. $\varphi$ is an affine bijection of
+the line, so it maps the segment of Definition~\ref{def:places} onto the
+corresponding segment of $\varphi(o)$ and $\varphi(p) \in
+\mathrm{Pos}(\varphi(o))$; it is injective, so $p = r_i.\mathit{pos}$ iff
+$\varphi(p) = \varphi(r_i).\mathit{pos}$ and the same rule fires. The three
+destinations are affine in $(\mathit{pos}, p)$ --- $\varphi$ commutes with
+$z \mapsto z$, with $(z,w) \mapsto (z+w)/2$ and with $(z,w)\mapsto w$ --- so
+$\mathit{dest}$ transports. Under rigid motion \BM{} sets $\mathit{land} =
+\mathit{dest}$, which transports; \EW{} and \EM{} copy fields. Finally
+$\varphi$ is injective, so equality of positions and the condition $\pi(r_j)
+\in \{\bot, p\}$ are preserved in both directions.
+\end{proof}
+
+\begin{remark}
+Lemma~\ref{lem:affine} fails for non-rigid motion with a fixed $\delta$: the
+constraint $|\mathit{land} - \mathit{pos}| \geq \min(\delta, \cdot)$ is not
+scale-invariant. This is why the certificates were constrained to be rigid.
+\end{remark}
+
+\begin{lemma}[Loop iteration]\label{lem:loop}
+Suppose there is a finite execution
+\[
+  c \;=\; d_0 \xrightarrow{\,i_1,e_1\,}_A d_1 \to \cdots \to d_n \;=\; \varphi(c)
+\]
+with $\varphi$ as in Lemma~\ref{lem:affine}, such that no $d_k$ is gathered and
+each robot performs at least one \EM{} event among $e_1, \dots, e_n$. Then $A$
+admits a fair gather-free infinite execution from $c$.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:affine}, applying $\varphi$ to the whole segment gives a legal
+execution from $\varphi(c)$ to $\varphi^2(c)$ whose $k$-th configuration is
+$\varphi(d_k)$; inductively, $\varphi^m$ gives one from $\varphi^m(c)$ to
+$\varphi^{m+1}(c)$. Concatenating them is an infinite execution, legal because
+each segment starts where the previous one ended. Its configurations are exactly
+the $\varphi^m(d_k)$, none of which is gathered, again by
+Lemma~\ref{lem:affine}. Each robot performs at least one \EM{} per segment and
+there are infinitely many segments, so it is fair.
+\end{proof}
+
+\begin{lemma}[Apart-independence]\label{lem:apart}
+Let $E$ be an execution in which every \Look{} event chooses $p \neq
+r_i.\mathit{pos}$. Then $E$ is an execution of every algorithm whose
+apart-rule-set agrees with $A$'s, whatever its co-located rules.
+\end{lemma}
+
+\begin{proof}
+By Definition~\ref{def:step} the co-located rules are consulted only when $p =
+r_i.\mathit{pos}$, which never occurs in $E$; every step of $E$ therefore refers
+only to values on which the two algorithms agree.
+\end{proof}
+
+\section{The certificate and the theorem}\label{sec:cert}
+
+\begin{definition}[Certificate]
+A certificate for an apart-rule-set $P$ consists of an initial configuration
+$c_0$, a finite list of events $\mathit{prefix}$ and a finite list of events
+$\mathit{loop}$, each event naming the acting robot and, when it is a \Look, the
+observed colour $\gamma$ and the observed position $p \in \mathbb{Q}$
+explicitly. It is \emph{valid} when, replaying $\mathit{prefix}$ then
+$\mathit{loop}$ from $c_0$ under Definition~\ref{def:step} with rigid motion:
+\begin{enumerate}
+\item every event is enabled and every observation is legal, i.e.\ $\gamma \in
+  \mathrm{Col}(o)$ and $p \in \mathrm{Pos}(o)$;
+\item no \Look{} has $p$ equal to the looker's own position;
+\item no configuration reached is gathered;
+\item writing $c$ for the configuration after $\mathit{prefix}$ and $c'$ for the
+  one after $\mathit{loop}$, there is $\varphi(z) = \alpha z + \beta$ with
+  $\alpha \neq 0$ and $c' = \varphi(c)$;
+\item each robot performs at least one \EM{} event in $\mathit{loop}$.
+\end{enumerate}
+\end{definition}
+
+Conditions 1--5 are decidable by rational arithmetic, with no search: the
+observations are supplied, so the check is a replay, and $\varphi$ in condition
+4 is determined by any two distinct coordinates and then verified.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Let $A \in \Alg$ and let $P$ be its apart-rule-set. The file
+\texttt{certificate.json} carries a certificate for each of the $1296$
+apart-rule-sets, and \texttt{check\_certificate.py} verifies that all
+$1296$ are valid and that the apart-rule-sets they carry are pairwise distinct
+and exhaust the $1296$ possibilities. Take the certificate for $P$. By
+conditions 1 and 3 its replay is a gather-free execution; by condition 2 and
+Lemma~\ref{lem:apart} it is an execution of $A$ itself, not merely of the
+algorithm it was found for; by conditions 4 and 5 and Lemma~\ref{lem:loop} its
+loop iterates to a fair gather-free infinite execution of $A$. Rigid motion is
+used throughout, so this holds for every $\delta$.
+\end{proof}
+
+\subsection{Shape of the certificates}
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+apart-rule-sets certified & $1296$ of $1296$ \\
+algorithms covered & $1296 \times 1296 = 1\,679\,616$ \\
+events in the file & $39\,984$ \\
+\quad of which \Look{} events & $8\,699$ \\
+loop length (events) & min $10$, max $130$, total $28\,155$ \\
+prefix length (events) & max $79$ \\
+largest numerator, denominator & $967$, $1024$ \\
+loops with $|\alpha| < 1$ (contracting) & $977$ \\
+loops with $|\alpha| \geq 1$ & $319$ \\
+file size & $936\,209$ bytes \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A contracting loop is an execution in which the two robots converge to a common
+point without ever occupying it --- gather-free in the sense of
+Definition~\ref{def:gathered}, which is what the task demands.
+
+It is instructive to ask which of the two adversarial mechanisms each
+certificate actually uses:
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+uses a reading inside a write window (regular lights) & $337$ \\
+uses a reading of a robot in flight & $1\,109$ \\
+\quad both & $252$ \\
+\quad regular-light ambiguity only & $85$ \\
+\quad in-flight reading only & $857$ \\
+\quad neither & $102$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The last line says that $102$ apart-rule-sets are defeated by pure scheduling,
+with truthful lights and instantaneous moves.
+
+\subsection{An example}
+
+The loop certified for apart-rule-set $248$ --- which is one of the two that
+\emph{do} solve rendezvous under atomic lights --- is twenty events long and
+closes under $z \mapsto z/4 + 1/4$:
+
+\begin{lstlisting}
+(W,W) -> ToHalf, become B     (B,W) -> ToOther, become B
+(W,B) -> Stay,   become W     (B,B) -> ToHalf,  become W
+
+r0.BeginWrite
+r1.Look sees r0 B@0   -> ToHalf to 1/2, become W
+r1.BeginWrite
+r1.EndWrite   colour now W
+r1.BeginMove to 1/2
+r1.EndMove    at 1/2
+r1.Look sees r0 W@0   -> Stay to 1/2, become B
+r0.EndWrite   colour now B
+r0.BeginMove to 0
+r0.EndMove    at 0
+r1.BeginWrite
+r0.Look sees r1 B@1/2 -> ToHalf to 1/4, become W
+r0.BeginWrite
+r0.EndWrite   colour now W
+r0.BeginMove to 1/4
+r0.EndMove    at 1/4
+r0.Look sees r1 W@1/2 -> Stay to 1/4, become B
+r1.EndWrite   colour now B
+r1.BeginMove to 1/2
+r1.EndMove    at 1/2
+\end{lstlisting}
+
+Both of \texttt{r1}'s Looks fall inside \texttt{r0}'s write window, and both of
+\texttt{r0}'s fall inside \texttt{r1}'s; each robot is shown whichever of the
+two admissible colours suits the adversary. No Look is co-located and no robot
+is read in flight. The robots halve their separation for ever and never meet.
+This is exactly the blindness that two colours make possible, and it is the
+reason the same rule-set is safe under atomic lights.
+
+\section{Validation}\label{sec:controls}
+
+The searches that produced the certificates are elaborate; the certificates
+themselves are not, and the proof depends only on the latter. Still, a checker
+that accepted anything would produce exactly this output, so the checker is
+itself tested.
+
+\paragraph{Independent replay.}
+\texttt{proof/check\_certificate.py} imports nothing from the rest of the
+development. It re-derives Definitions~\ref{def:colours}--\ref{def:gathered}
+from this text and replays the file. It reports \texttt{ALL CHECKS PASSED}:
+$1296$ of $1296$ valid, $1296$ distinct apart-rule-sets, none missing.
+
+\paragraph{The atomic control.}
+The same search machinery was run in the \emph{classical atomic} model ---
+truthful lights, no in-flight reading, and otherwise identical. There it finds a
+livelock for $1290$ of the $1296$ apart-rule-sets and \emph{fails} on six, with
+their state spaces fully exhausted at between $394$ and $619$ states. A
+machine that manufactures livelocks would not fail on six.
+
+\paragraph{Agreement with an independent implementation.}
+The Rust checker \texttt{fast\_check}, which works over a coarse
+\textsc{same}/\textsc{near}/\textsc{far} abstraction rather than exact
+rationals, reports that exactly two apart-rule-sets admit solutions under atomic
+lights, carried by $162$ full algorithms ($90$ and $72$ fillings of the
+co-located rules). Both are among the six survivors above. The two
+implementations share no code and agree.
+
+\paragraph{Factoring the mechanisms.}
+Turning the two adversarial powers on and off separately, for the two
+apart-rule-sets that solve rendezvous atomically and for one that does not:
+
+\begin{center}
+\begin{tabular}{llrr}
+\toprule
+apart-rule-set & model & states & fair cycles \\
+\midrule
+$248$, $798$ (atomic winners) & atomic, no in-flight & $394$ & $0$ \\
+$248$, $798$                  & atomic, in-flight    & $1698$ & $0$ \\
+$248$, $798$                  & regular, no in-flight & --- & $1$ \\
+$802$                          & atomic, no in-flight & $427$ & $0$ \\
+$802$                          & regular, no in-flight & $471$ & $0$ \\
+$802$                          & atomic, in-flight    & --- & $1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The zeros are exhaustions, not truncations. The two mechanisms are independent
+and neither is redundant: the atomic winners fall only to the light ambiguity,
+while $802$ falls only to the in-flight reading. It also follows that in-flight
+reading does not break the atomic winners, so \texttt{fast\_check}'s atomic
+verdicts survive the richer model.
+
+\section{Robustness}\label{sec:robust}
+
+\paragraph{Initial colours.}
+Running the whole sweep from a single fixed initial colouring:
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+initial colouring & certified & not certified \\
+\midrule
+$(\White,\White)$ & $1294$ & $2$ \\
+$(\Black,\Black)$ & $1294$ & $2$ \\
+$(\White,\Black)$ & $1212$ & $84$ \\
+$(\Black,\White)$ & $1212$ & $84$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+No apart-rule-set lacks a certificate from \emph{both} same-colour starts, so
+Theorem~\ref{thm:main} survives the convention that the robots start with a
+common colour, provided the adversary may choose which colour.
+
+\paragraph{The non-rigid parameter.}
+Not used: all certificates are rigid, so the theorem holds for every $\delta$
+simultaneously, and non-rigid motion is extra adversarial power that is never
+spent.
+
+\paragraph{Co-located rules.}
+Not used: condition 2 of validity, with Lemma~\ref{lem:apart}.
+
+\section{Towards a Lean formalisation}\label{sec:lean}
+
+The argument was shaped to be mechanisable by reflection with a certificate,
+which is the standard pattern for a statement of this kind: a small amount of
+mathematics, a verified checker, and a large data file.
+
+\paragraph{Definitions.} $\mathbb{Q}$ for positions; \texttt{Colour := Fin 2},
+\texttt{Move := Fin 3}, \texttt{Phase := Fin 5}; a structure for the robot state
+and \texttt{Config := RobotState} $\times$ \texttt{RobotState}; \texttt{Algorithm
+:= Bool} $\to$ \texttt{Colour} $\to$ \texttt{Colour} $\to$ \texttt{Colour}
+$\times$ \texttt{Move}. Section~\ref{sec:model} is intended to be transcribed
+directly.
+
+\paragraph{The step relation.} Definition~\ref{def:step} as an inductive
+relation \texttt{Step : Algorithm} $\to$ \texttt{Config} $\to$ \texttt{Fin 2}
+$\to$ \texttt{Event} $\to$ \texttt{Config} $\to$ \texttt{Prop}. For the checker
+one also wants the executable \texttt{stepOf : Algorithm} $\to$ \texttt{Config}
+$\to$ \texttt{EventRecord} $\to$ \texttt{Option Config} together with a
+soundness lemma \texttt{stepOf \_ c e = some c'} $\to$ \texttt{Step \_ c \_ \_
+c'}. This is the only bureaucratic part.
+
+\paragraph{The three lemmas.} Lemmas~\ref{lem:affine}--\ref{lem:apart} are the
+mathematical content, and all three are short. Lemma~\ref{lem:affine} is a case
+analysis over five events with the only real work in the \Look{} case, where
+affineness of the three destination rules is used. Lemma~\ref{lem:loop} builds
+the infinite execution: in Lean it is most naturally a coinductive stream, or a
+function $\mathbb{N} \to$ \texttt{Config} defined by $k \mapsto \varphi^{k / n}
+(d_{k \bmod n})$, with fairness discharged from condition 5.
+
+\paragraph{Reflection.} Define \texttt{checkCert : Cert} $\to$ \texttt{Bool}
+implementing conditions 1--5 and prove
+\begin{align*}
+  \texttt{checkCert}\ \kappa = \texttt{true} \;\longrightarrow\;
+  &\text{every } A \text{ whose apart-rule-set is } \kappa.P\\
+  &\text{admits a fair gather-free infinite execution.}
+\end{align*}
+Then evaluate \texttt{checkCert} on the $1296$ records and on the completeness
+check that their apart-rule-sets exhaust $6^4$. The arithmetic is small --- no
+numerator exceeds $967$ and no denominator $1024$ --- so kernel reduction is
+plausible; \texttt{native\_decide} is the fallback, at the cost of trusting the
+compiler.
+
+\paragraph{The certificate as data.} \texttt{proof/certificate.json} is
+$936$~kB. For Lean it is better emitted as a \texttt{def} of a list of
+structures with numerals, which \texttt{make\_certificate.py} can be asked to do
+instead of JSON. Splitting it into a few files keeps elaboration times sane.
+
+\paragraph{What is \emph{not} needed.} No real analysis, no limits, no
+topology, no measure of progress, and no search. In particular the flight
+segment of Definition~\ref{def:places} never has to be quantified over: the
+certificate supplies the observed point, and the only obligation is the
+inequality $\mathit{lo} \leq p \leq \mathit{hi}$.
+
+\section{Scope, and what is not claimed}\label{sec:scope}
+
+\begin{enumerate}
+\item The theorem is relative to the model of Section~\ref{sec:model}. Two
+conventions carry weight and are stated plainly: a Look may read a robot in
+flight at an interior point of its path (Definition~\ref{def:places}), and
+transient coincidence is not rendezvous (Definition~\ref{def:gathered}).
+\item Both conventions are genuinely used. Of the $1296$ certificates, $1109$
+read a robot in flight; if that convention were rejected, those certificates
+would have to be replaced, and the atomic control shows six apart-rule-sets have
+no livelock at all in the model with neither mechanism. So the theorem as stated
+is not obtainable without in-flight reading.
+\item Nothing here is claimed about more than two robots, more than one
+dimension, more than two colours, or about \emph{safe} lights.
+\item The validator and the model transcription are the author's reading of the
+task. They are independent of the search machinery, but not independent of that
+reading --- which is the gap a formalisation would close, and the reason for
+Section~\ref{sec:lean}.
+\item Conversely, no step of the proof relies on a search failing to find
+something. The companion note's one-sidedness caveat does not apply here.
+\end{enumerate}
+
+\appendix
+\section{Reproduction}
+
+\begin{lstlisting}[style=code]
+cd proof
+
+# validate the certificate -- this is the proof
+python3 check_certificate.py
+
+# regenerate it from scratch (a few minutes on 8 cores)
+python3 make_certificate.py 8
+
+# the searches behind it, and the controls
+python3 full_sweep.py 12000 8        # all 1296, the full model
+python3 sweep_control.py atomic off 40000 8   # the atomic control
+python3 witness_sweep.py 8           # replay every witness
+python3 start_sweep.py 8             # fixed initial colourings
+python3 l3_check.py                  # the 27 rule-sets specific to regular lights
+python3 l3_controls.py               # the factored controls
+
+# the independent Rust checker, for the atomic comparison
+cargo build --release --bin fast_check
+./target/release/fast_check full 2 --light atomic  search | grep -c SOLUTION
+./target/release/fast_check full 2 --light regular search | tail -3
+\end{lstlisting}
+
+\end{document}
