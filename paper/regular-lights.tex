@@ -10,7 +10,7 @@
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
-
+ 
 \theoremstyle{definition}
 \newtheorem{observation}{Observation}
 \newtheorem{remark}{Remark}
@@ -59,8 +59,8 @@ D\'efago, Heriban, Tixeuil and Wada~\cite{DHTW23} introduced \emph{safe} and
 consistency conditions~\cite{Lamport86}, and gave a four-colour rendezvous
 algorithm (\textsf{Reg4}) that tolerates regular lights in \Async{}. They left
 open whether fewer than four colours suffice. We answer this question
-affirmatively: \textbf{three colours suffice}, and we exhibit an algorithm that
-differs from a natural failed attempt by a single assignment. The result is
+affirmatively: \textbf{three colours suffice}, and we exhibit such an algorithm.
+The result is
 obtained by an exhaustive search over all $387\,420\,489$ three-colour
 full-light algorithms of class $\mathcal{L}$, made feasible by a dedicated
 decision procedure that decides one algorithm in tens of microseconds rather
@@ -77,11 +77,14 @@ five-colour searches tractable. A notable corollary is that Viglietta's
 lights: it excludes every known regular-light algorithm, including \textsf{Reg4}
 and \textsf{Reg6}.
 
-Finally, we report several searches that returned no algorithm (two colours with
-regular lights; three and four colours with safe lights). Because the
+Finally, we report several searches that returned no algorithm: two colours with
+regular lights, and three, four and five colours with safe lights. Because the
 verification model is a conservative abstraction, these are \emph{not}
 impossibility results, and we say precisely what would be needed to turn them
-into one.
+into one. The one exception is a small structural theorem
+(Observation~\ref{obs:frozen}) whose counter-example is a static execution and so
+is realisable in the plane outright; it explains why three colours is a special
+case for the design rule.
 \end{abstract}
 
 \section{Introduction}
@@ -123,9 +126,8 @@ This note answers question~2 and reports partial evidence on question~1.
 \paragraph{Contributions.}
 \begin{enumerate}
 \item \textbf{A three-colour algorithm} for \Async{} with regular lights
-(Section~\ref{sec:algo}), verified by \textsc{Spin}. It is obtained from a
-natural but incorrect three-colour adaptation of \textsf{Reg4} by changing one
-assignment.
+(Section~\ref{sec:algo}), verified by \textsc{Spin}. It realises the colour cycle
+of \textsf{Reg4} without the transient colour that \textsf{Reg4} devotes to it.
 \item \textbf{The complete solution set} at three colours: exactly seven
 algorithms up to colour renaming ($42$ in total), obtained by exhaustive search
 (Section~\ref{sec:search}).
@@ -136,7 +138,8 @@ verdicts (Section~\ref{sec:checker}).
 mined from the solution set, together with the finding that it is incompatible
 with Viglietta's retain rule.
 \item \textbf{Inconclusive searches} stated precisely, with an explicit account
-of what is missing for an impossibility proof (Section~\ref{sec:negative}).
+of what is missing for an impossibility proof (Section~\ref{sec:negative}),
+including four- and five-colour campaigns for safe lights.
 \end{enumerate}
 
 \section{The verification model}
@@ -233,7 +236,7 @@ both pending moves \Stay{} --- are terminal, mirroring the \textsc{Promela}
 schedulers, and are absorbing in the model.
 
 \subsection{Fair-cycle detection}
-
+ 
 Label each transition by the robot it activates. Then the algorithm is incorrect
 iff the reachable transition graph contains a strongly connected component that
 holds
@@ -288,8 +291,7 @@ We compared them on:
 
 \begin{itemize}
 \item the published algorithms \textsf{Reg6} (six colours), \textsf{Reg4} (four
-colours) and \textsf{Her2Cols} (two colours, distance-aware), and the four failed
-three-colour attempts \textsf{Regular3a}--\textsf{Regular3d} of the repository;
+colours) and \textsf{Her2Cols} (two colours, distance-aware);
 \item $78$ sampled algorithms, drawn to cover all verdict classes: $32$
 class-$\mathcal{L}$ three-colour algorithms under \Async{} with regular lights
 ($12$ that survive \Ssync{}, $10$ that survive only \Fsync{}, $10$ that fail
@@ -333,8 +335,8 @@ Write the three colours \White{}, \Red{}, \Yellow{}. The algorithm
 \end{tabular}
 \caption{\textsf{Regular3}: rendezvous in \Async{} with regular lights, three
 colours, non-rigid motion, completely self-stabilising. The rule marked
-$(\star)$ is the only difference from the failed three-colour adaptation of
-\textsf{Reg4}, which retains \White{} there.}
+$(\star)$ is the \emph{overshoot} of Section~\ref{sec:rule}: the colour advances
+two steps along the cycle instead of being retained.}
 \label{tab:regular3}
 \end{table}
 
@@ -369,7 +371,7 @@ fi
 }
 \end{lstlisting}
 
-\subsection{Relation to \textsf{Reg4} and to a failed attempt}
+\subsection{Relation to \textsf{Reg4}}
 
 \textsf{Reg4} arranges its four colours in a cycle
 $\White{} \to \textsc{b} \to \Red{} \to \Yellow{} \to \White{}$ in which
@@ -379,50 +381,16 @@ cycle, \White{} additionally performing a \ToHalf{}; seeing the colour one step
 ahead (in the reduced cycle $\White{}\to\Red{}\to\Yellow{}\to\White{}$) triggers
 a \ToOther{}.
 
-Dropping the transient colour gives the obvious three-colour candidate, which is
-the attempt \texttt{Regular3b} of the repository. It fails. \textsf{Regular3} is
-that candidate with exactly one assignment added:
+\textsf{Regular3} realises that same reduced cycle
+$\White{}\to\Red{}\to\Yellow{}\to\White{}$, but with three colours none can be
+spared for the transient role. What takes its place is the rule marked
+$(\star)$ in Table~\ref{tab:regular3}: the robot performing the \ToOther{} on
+$(\White{},\Red{})$ advances its own colour by \emph{two} steps along the cycle
+instead of retaining it.
 
-\begin{lstlisting}[style=sh]
--     :: (obs.color.other == RED) -> command.move = TO_OTHER
-+     :: (obs.color.other == RED) -> command.new_color = YELLOW; command.move = TO_OTHER
-\end{lstlisting}
-
-That is, the robot performing the \ToOther{} on $(\White{},\Red{})$ must also
-advance its own colour by \emph{two} steps instead of retaining it. This
-overshoot plays the role that the transient colour plays in \textsf{Reg4}; with
-only three colours no colour can be spared for that purpose.
-
-Section~\ref{sec:rule} shows that the overshoot is not an accident of this
-particular solution: it is present in all seven three-colour solutions and in all
-$39\,182$ four-colour solutions we found.
-
-\subsection{Why \texttt{Regular3b} fails}
-
-The checker prints a lasso witnessing the violation. Abridged, with colours
-$0 = \White{}$, $1 = \Red{}$, $2 = \Yellow{}$:
-
-\begin{lstlisting}[style=sh]
-  A  NEAR | A: {0}     Look     - | B: {2->0} eCompute -
-  A  NEAR | A: {0}     bCompute ToHalf | B: {2->0} eCompute -
-  B  NEAR | A: {0->1} eCompute ToHalf | B: {2->0} eCompute -
-  ...
-  B  NEAR | A: {0->1} eCompute ToHalf | B: {0}     bCompute ToOther
-  ...
-  B  SAME | A: {0->1} eCompute MISS   | B: {0}     Look     -
-  A  SAME | A: {1}     eMove    MISS   | B: {0}    bCompute -
-  B  NEAR | A: {1}     Look     -      | B: {0}    bCompute -
-\end{lstlisting}
-
-Two new--old inversions compose. Robot $A$, itself \White{}, Looks while $B$ is
-writing $\Yellow{} \to \White{}$ and reads the \emph{new} \White{}, so it commits
-to \ToHalf{}. Robot $B$, now \White{}, Looks while $A$ is writing
-$\White{} \to \Red{}$ and reads the \emph{new} \Red{}, so it performs a
-\ToOther{} and lands on $A$: the position becomes \textsf{SAME}. But $A$'s
-pending \ToHalf{} was computed from a stale snapshot, is downgraded to
-\textsf{MISS}, and separates them again --- returning the system to a
-configuration it has already visited. Advancing to \Yellow{} on
-$(\White{},\Red{})$ breaks the cycle.
+Section~\ref{sec:rule} shows that this \emph{overshoot} is not an accident of
+this particular solution: it is present in all seven three-colour solutions and
+in all $39\,182$ four-colour solutions we found.
 
 \subsection{Verification}
 
@@ -598,43 +566,144 @@ advances by \emph{at least two} steps in the cycle: it never retains its colour
 and never advances by only one.
 \end{observation}
 
-At three colours this determines the cell uniquely, and it is precisely the
-single assignment separating \textsf{Regular3} from the failed
-\texttt{Regular3b}.
+At three colours the clause determines that rule uniquely --- the meeting colour
+must jump to the third colour --- which is the rule marked $(\star)$ in
+Table~\ref{tab:regular3}.
 
-\subsection{Yield at four colours}
+\subsection{Enumerating the rule}
 \label{sec:fourcolour}
 
 Because the rule fixes the diagonal and most off-diagonal entries, it can be
 \emph{enumerated} rather than filtered: fixing the cycle to
-$0\to 1 \to \cdots \to n-1 \to 0$ and the meeting colour to $0$ uses up exactly
-the colour-permutation symmetry, leaving $(3n)^n \cdot 3^{\,n^2-2n}$ candidates.
+$0\to 1 \to \cdots \to k-1 \to 0$ and the meeting colour to $0$ uses up exactly
+the colour-permutation symmetry, leaving $(3k)^k \cdot 3^{\,k^2-2k}$ candidates.
 This is what makes larger palettes reachable: the unrestricted four-colour
 class-$\mathcal{L}$ space has $12^{16} \approx 1.8\times 10^{17}$ algorithms,
 whereas the rule leaves $136\,048\,896$.
 
+\subsection{Opposite pairs must be broken}
+\label{sec:opposite}
+
+For $k \ge 4$ the cycle has pairs of colours that are adjacent in neither
+direction; call such a pair \emph{opposite}. Clause~3 freezes the colour of both
+robots on an opposite pair, which forces a fourth requirement --- and this one
+can be proved outright.
+
+\begin{observation}
+\label{obs:frozen}
+Let $A$ satisfy clause~3 and let $\{c,d\}$ be an opposite pair. If the rules
+$(c,d)$ and $(d,c)$ are both \Stay{}, then $A$ does not solve rendezvous: started
+with colours $c$ and $d$ at distinct positions, neither robot ever moves and
+neither ever changes colour, whatever the scheduler does.
+\end{observation}
+
+Unlike the counter-examples of Section~\ref{sec:semidecidable}, this one is a
+static execution and is therefore realisable in the Euclidean plane without
+further argument; Observation~\ref{obs:frozen} is a genuine impossibility, not a
+verdict of the model. It also explains why three colours is a structurally
+special case: with $k=3$ every pair of distinct colours is adjacent in one
+direction or the other, so there are no opposite pairs at all.
+
+The solutions satisfy a sharper, asymmetric form of the requirement:
+
+\begin{enumerate}
+\setcounter{enumi}{3}
+\item \textbf{Opposite pairs are broken asymmetrically.} For each opposite pair,
+exactly one of the two rules is a \ToOther{} and the other a \Stay{}.
+\end{enumerate}
+
+All $39\,182$ four-colour solutions satisfy clause~4, and it is vacuous at three
+colours, so adding it costs nothing on either of the palettes where we know the
+complete answer. It is nevertheless a mined regularity, not a proof: what
+Observation~\ref{obs:frozen} forces is only that \emph{at least} one rule of each
+opposite pair move.
+
+Clause~4 replaces $3^{\,k^2-2k}$ free moves by $3^k$ (the predecessor rules) times
+$2^{\,k(k-3)/2}$ (one bit per opposite pair), and the tool offers it as
+\texttt{-{}-pattern opp}. On four colours this cuts $136\,048\,896$ candidates to
+$6\,718\,464$ while recovering all $39\,182$ solutions --- a $20\times$ saving for
+nothing.
+
+\subsection{Yield at four and five colours}
+
 \begin{table}[ht]
 \centering
-\begin{tabular}{@{}lrrr@{}}
+\begin{tabular}{@{}llrrr@{}}
 \toprule
-search & candidates & solutions & time \\
+colours & lights & candidates & solutions & time \\
 \midrule
-3 colours, regular lights & $19\,683$      & $7$        & instant \\
-4 colours, regular lights & $136\,048\,896$ & $39\,182$ & $67$\,s \\
-4 colours, safe lights    & $136\,048\,896$ & $0$        & $176$\,s \\
+3 & regular & $19\,683$          & $7$            & instant \\
+4 & regular & $6\,718\,464$      & $39\,182$      & $57$\,s \\
+4 & safe    & $6\,718\,464$      & $0$            & $94$\,s \\
+5 & regular & $20\,000\,000$ sampled & $299\,538$ & $8$\,min \\
+5 & safe    & $100\,000\,000$ sampled & $0$       & $46$\,min \\
 \bottomrule
 \end{tabular}
-\caption{Searches restricted to the cyclic phase rule. One of the four-colour
-solutions was spot-checked with \textsc{Spin}.}
+\caption{Searches restricted to the cyclic phase rule with clause~4
+(\texttt{-{}-pattern opp}). Rows for three and four colours are exhaustive over
+the rule; the five-colour rows are uniform random samples of its
+$5\,904\,900\,000$ candidates, which at the observed rate would take some
+$37$~hours to exhaust. One of the four-colour solutions was spot-checked with
+\textsc{Spin}.}
 \label{tab:pattern}
 \end{table}
 
+Five colours with regular lights is richly solvable: $299\,538$ of a uniform
+sample of $20$ million candidates are certified, a density of $1.50\%$, which
+extrapolates to some $88$ million algorithms in the rule. This is unsurprising
+--- a three-colour solution can always be padded to five by mapping the two
+unused colours into the cycle --- and it is reported mainly to calibrate the
+sample.
+
+Five colours with safe lights is the interesting campaign, and it returned
+nothing: of $10^8$ uniform draws, $48\,895\,063$ passed \Fsync{} and
+$31\,473\,830$ passed \Ssync{}, but none was certified. Because the draws are
+uniform and independent, this bounds the number $S$ of safe-light algorithms in
+the rule. Writing $N = 5\,904\,900\,000$ for the size of the space,
+\[
+  \Pr[\text{no hit}] = (1 - S/N)^{10^8} \approx e^{-S/59.05} \le 0.05
+  \quad\text{as soon as}\quad S \ge 177 .
+\]
+At the $95\%$ level the rule therefore holds at most about $180$ safe-light
+algorithms, a density below $3\times 10^{-8}$, against the $1.5\times 10^{-2}$
+measured for regular lights on the same space. This is evidence rather than
+proof, and it is evidence about the rule, not about five-colour algorithms in
+general.
+
+\paragraph{Exhausting five colours.} Neither five-colour row need stay a sample.
+Clause~4 is what makes the space small enough to sample cheaply, but it is also
+the one clause that is mined rather than proved, so the statement worth having is
+the exhaustive one over clauses~1--3 alone. That space has
+$(3k)^k \cdot 3^{\,k^2-2k} = 10\,896\,201\,253\,125$ candidates at $k=5$ ---
+$1850$ times larger --- yet costs only about seven times as much in total,
+because the extra candidates are overwhelmingly ones that freeze and are
+discarded by the \Fsync{} filter at once. At the $0.7\,\mu$s per candidate
+measured on a uniform sample of that space, exhausting it is roughly
+$88$~core-days: a day or two on a single large server, for each light model.
+The directory \texttt{campaign/} of the repository holds a dependency-free
+program for exactly that run, with sharding, checkpointing and a self-test that
+reproduces the three- and four-colour results of this section before starting.
+It is prepared but not yet run; Table~\ref{tab:status} records the status of
+every campaign behind this note.
+
+\begin{remark}
+Two restrictions of the rule are worth naming because they are \emph{empty}
+above three colours, for the reason of Observation~\ref{obs:frozen}:
+\texttt{-{}-pattern strict}, in which nothing outside the agreement and successor
+rules acts at all, and \texttt{-{}-pattern sub}, which additionally lets the
+predecessor rules move. Both coincide with the unrestricted rule at three
+colours --- \texttt{sub} exactly, \texttt{strict} keeping four of the seven
+solutions --- and both fail already in \Fsync{} for every algorithm at four and
+five colours. Searches over them are fast but carry no information.
+\end{remark}
+
 \begin{remark}
 The rule was mined from the three-colour solution set, where ``keeps every
-solution'' is established exhaustively. Above three colours it is a productive
-\emph{generator}, not a complete filter: \textsf{Reg4} itself does not satisfy
-clause~3, so the four-colour search of Table~\ref{tab:pattern} is not exhaustive
-over four-colour algorithms.
+solution'' is established exhaustively; clause~4 was mined from the four-colour
+solutions. Above three colours the rule is a productive \emph{generator}, not a
+complete filter: \textsf{Reg4} itself does not satisfy clause~3, so the
+four- and five-colour searches of Table~\ref{tab:pattern} are not exhaustive over
+those palettes.
 \end{remark}
 
 \section{Searches that returned nothing}
@@ -653,6 +722,7 @@ model & lights & algorithms examined & reductions \\
 2 colours, distance-aware        & regular & $1\,679\,616$  & none \\
 3 colours, class $\mathcal{L}$   & safe    & $387\,420\,489$ & symmetry + pre-filters \\
 4 colours, cyclic phase rule     & safe    & $136\,048\,896$ & pattern enumeration \\
+5 colours, cyclic phase rule     & safe    & $100\,000\,000$ & pattern, uniform sample \\
 \bottomrule
 \end{tabular}
 \caption{Searches in which no algorithm was certified.}
@@ -693,8 +763,75 @@ lights and none with regular lights.}
 
 \paragraph{Safe lights.} Open question~1 of~\cite{DHTW23} is untouched. The
 three-colour search is exhaustive over class $\mathcal{L}$ but three colours is
-plausibly too small; the four-colour search is restricted to the cyclic phase
-rule, which is a genuine restriction, and is in any case one-sided.
+plausibly too small; the four- and five-colour searches are restricted to the
+cyclic phase rule, which is a genuine restriction, and the five-colour one is a
+sample rather than an exhaustion. All of them remain one-sided. What can be said
+is that across the three palettes the rule is a productive source of
+regular-light algorithms --- seven, $39\,182$, and a measured density of
+$1.5\times 10^{-2}$ --- and yields nothing whatsoever for safe lights.
+
+\section{Status of the computations}
+\label{sec:status}
+
+The results above rest on campaigns of three different strengths, and it matters
+which is which. Table~\ref{tab:status} separates them.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrll@{}}
+\toprule
+model & lights & space & status & outcome \\
+\midrule
+2 colours, class $\mathcal{L}$      & regular & $1\,296$            & exhaustive, no reductions & none \\
+2 colours, distance-aware           & regular & $1\,679\,616$       & exhaustive, no reductions & none \\
+2 colours, distance-aware           & atomic  & $1\,679\,616$       & exhaustive, no reductions & $324$ \\
+3 colours, class $\mathcal{L}$      & regular & $387\,420\,489$     & exhaustive                & $\mathbf{42}$ \\
+3 colours, class $\mathcal{L}$      & safe    & $387\,420\,489$     & exhaustive                & none \\
+4 colours, rule (clauses 1--3)      & regular & $136\,048\,896$     & exhaustive over the rule  & $39\,182$ \\
+4 colours, rule (clauses 1--3)      & safe    & $136\,048\,896$     & exhaustive over the rule  & none \\
+4 colours, rule (clauses 1--4)      & regular & $6\,718\,464$       & exhaustive over the rule  & $39\,182$ \\
+4 colours, rule (clauses 1--4)      & safe    & $6\,718\,464$       & exhaustive over the rule  & none \\
+5 colours, rule (clauses 1--4)      & regular & $5\,904\,900\,000$  & sample of $2\times10^7$   & $299\,538$ \\
+5 colours, rule (clauses 1--4)      & safe    & $5\,904\,900\,000$  & sample of $10^8$          & none \\
+\midrule
+5 colours, rule (clauses 1--3)      & regular & $1.09\times10^{13}$ & prepared, $\approx88$ core-days & --- \\
+5 colours, rule (clauses 1--3)      & safe    & $1.09\times10^{13}$ & prepared, $\approx88$ core-days & --- \\
+\bottomrule
+\end{tabular}
+\caption{Every campaign behind this note. ``Exhaustive'' means over the whole
+model; ``exhaustive over the rule'' means over the cyclic phase rule of
+Section~\ref{sec:rule}, which is a restriction; a sample is uniform and with
+replacement. Each row says how many candidates were enumerated and how many of
+them were certified, in the same unit: for the first five rows that unit is
+algorithms under every colour naming, and for the rule-based rows it is
+colour-permutation classes, because fixing the cycle and the meeting colour makes
+the enumeration produce exactly one representative of each. The seven classes of
+Table~\ref{tab:sols} are the $42$ algorithms of the fourth row. The last two rows
+are set up but not yet run; they would replace the two sampled five-colour rows
+by exhaustive ones, and over clauses~1--3 alone, which are the clauses that are
+proved rather than mined.}
+\label{tab:status}
+\end{table}
+
+Recall from Section~\ref{sec:semidecidable} that only the positive outcomes are
+theorems. An ``exhaustive'' campaign with outcome \emph{none} establishes that
+the technique certifies nothing in that space, not that the space is empty; the
+one exception is Observation~\ref{obs:frozen}, which is proved directly.
+
+\paragraph{Cost.} All campaigns were run with the checker of
+Section~\ref{sec:checker} on an eight-core Apple M2. The per-candidate cost is
+dominated by the \Fsync{} filter, which rejects the overwhelming majority: on a
+uniform sample of the five-colour space at clauses~1--3, $0.7\,\mu$s per
+candidate per core, of which only $0.2\%$ reach the \Ssync{} filter and $0.016\%$
+the full \Async{} check. The cost is not uniform --- across contiguous slices of
+$10^9$ candidates it ranged from $0.31$ to $1.05\,\mu$s, the expensive regions
+being the ones dense in solutions. Parallelism is by one worker thread per core,
+with no shared state on the hot path; the measured speed-up on four cores is
+$3.6\times$, and memory is $6$\,MB per thread with regular lights and $12$\,MB
+with safe lights, so the prepared campaigns are bounded by cores rather than by
+memory.
 
 \section{Open questions}
 
@@ -704,10 +841,14 @@ $324$ two-colour algorithms certified with atomic lights genuinely fail with
 regular lights, and that the remaining two-colour algorithms genuinely fail at
 all. See Section~\ref{sec:negative}.
 \item \emph{Safe lights.} Does an \Async{} algorithm tolerating safe lights
-exist, at four colours outside the cyclic phase rule, or at five or more? The
-pattern enumeration makes five colours reachable only under the additional
-\textsc{quiet} clause, which is known to lose three of the seven three-colour
-solutions.
+exist --- outside the cyclic phase rule at four colours, at five colours in the
+part of the rule our sample did not reach, or at six and beyond? Within the rule
+the evidence is now fairly strong that safe lights need a different idea
+altogether: the same enumeration that yields $39\,182$ four-colour and some $88$
+million five-colour regular-light algorithms yields none at all for safe lights.
+The five-colour case is the one open point that is a matter of compute rather
+than of method --- about $88$~core-days settles it over clauses~1--3 --- and
+\texttt{campaign/} is set up to do it.
 \item \emph{Is the cyclic phase rule complete above three colours?} It is not,
 as stated, since \textsf{Reg4} violates it. Is there a relaxation --- for
 instance admitting transient colours explicitly --- that contains both
@@ -744,18 +885,38 @@ All commands are run from the repository root after \texttt{cargo build
 # two colours, distance-aware, no reductions
 ./target/release/fast_check full 2 --light regular search --all
 
-# the cyclic phase rule
+# the cyclic phase rule; --pattern opp adds clause 4, --pattern sub and
+# --pattern strict are the (empty above three colours) tighter levels
 ./target/release/fast_check -L full 3 --light regular search --pattern
-./target/release/fast_check -L full 4 --light regular search --pattern
-./target/release/fast_check -L full 4 --light safe    search --pattern
+./target/release/fast_check -L full 4 --light regular search --pattern opp
+./target/release/fast_check -L full 4 --light safe    search --pattern opp
 
-# why an attempt fails
-./target/release/fast_check -L full 3 verify \
-    00_01_02_10_11_12_20_21_22__H1_O0_S0_S1_S2_O1_O2_S2_S0 --witness
+# five colours: too large to exhaust, so draw a uniform sample instead
+./target/release/fast_check -L full 5 --light regular search --pattern opp \
+    --sample 20000000  --seed 7
+./target/release/fast_check -L full 5 --light safe    search --pattern opp \
+    --sample 100000000 --seed 11
+
+# a counter-example lasso: Reg4 with its transient colour made to obey
+# clause 3 of the cyclic phase rule, which breaks it (Section 6.2)
+./target/release/fast_check -L full 4 verify \
+    00_01_02_03_10_11_12_13_20_21_22_23_30_31_32_33__\
+S2_S0_S2_S0_S1_H0_O1_S1_S2_S2_S3_O2_S3_O3_S3_S1 --witness
 
 # emit Promela for a code string, to feed back into SPIN
 ./target/release/fast_check -L full 3 verify \
     00_01_02_10_11_12_20_21_22__H1_O2_S0_S1_S2_O1_O2_S2_S0 --promela
+\end{lstlisting}
+
+The five-colour campaigns above are samples; \texttt{campaign/} in the repository
+holds a standalone, dependency-free program that runs them to completion on a
+server. Its \texttt{README} gives the sharding, resume and cost details; the run
+itself is
+
+\begin{lstlisting}[style=sh]
+rustc -O -o campaign campaign.rs
+./campaign --selftest
+./campaign --colors 5 --level free --light safe
 \end{lstlisting}
 
 The regression tests (\texttt{cargo test -{}-release -{}-bin fast\_check}) check

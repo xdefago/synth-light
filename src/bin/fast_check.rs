@@ -57,7 +57,21 @@
 //!    observation you keep your color (you may still move).
 //!
 //! For three colors this keeps all 42 solutions while cutting 387,420,489
-//! algorithms down to 19,683, and it makes four and five colors searchable.
+//! algorithms down to 19,683.
+//!
+//! From four colors on, the cycle has pairs of colors that are adjacent in
+//! neither direction — call them *opposite*.  Clause 3 freezes the color of both
+//! robots on such a pair, so if both its rules are Stay the two robots stand
+//! still for ever: at least one of them must move.  The solutions satisfy a
+//! sharper form, which `--pattern opp` enumerates:
+//!
+//! 4. *opposite pairs are broken asymmetrically*: for each opposite pair exactly
+//!    one of the two rules is a ToOther and the other a Stay.
+//!
+//! Clause 4 is vacuous at three colors and holds in all 39,182 four-color
+//! solutions, while cutting the four-color space from 136,048,896 to 6,718,464.
+//! `--pattern sub` and `--pattern strict` are tighter still but, by the freezing
+//! argument above, are empty from four colors on.
 //!
 //! Note what the pattern is *not*: Viglietta's retain rule (`synth-lights -R`)
 //! says a robot retains its color iff it sees a different color, which forbids
@@ -1265,6 +1279,13 @@ enum Command {
         /// Disable the (sound) FSYNC and SSYNC pre-filters
         #[clap(long)]
         no_filter: bool,
+        /// Instead of enumerating the whole space, draw this many candidates
+        /// uniformly at random (with replacement)
+        #[clap(long)]
+        sample: Option<u64>,
+        /// Seed for --sample
+        #[clap(long, default_value = "1")]
+        seed: u64,
         /// Disable the color-permutation symmetry reduction as well
         #[clap(long)]
         all: bool,
@@ -1300,12 +1321,15 @@ fn main() -> anyhow::Result<()> {
                 println!("{}", promela::generate_promela(&a.to_algorithm()));
             }
         }
-        Command::Search { threads, no_filter, all, pattern } => {
+        Command::Search { threads, no_filter, all, pattern, sample, seed } => {
             let threads = threads.unwrap_or_else(num_cpus::get);
             if pattern.is_some() && (cli.category != ModelKind::Full || !cli.class_L) {
                 anyhow::bail!("--pattern is only defined for `-L full`");
             }
-            search(cli.category, n, cli.class_L, cli.light, threads, no_filter, all, pattern);
+            search(
+                cli.category, n, cli.class_L, cli.light, threads, no_filter, all, pattern,
+                sample, seed,
+            );
         }
     }
     Ok(())
@@ -1321,13 +1345,23 @@ fn search(
     no_filter: bool,
     all: bool,
     pattern: Option<Level>,
+    sample: Option<u64>,
+    seed: u64,
 ) {
     let nrules = Algo::nrules(kind, n, class_l);
     let nact = (3 * n) as u64;
-    let total = match pattern {
+    let space = match pattern {
         Some(level) => Algo::pattern_count(n, level),
         None => nact.pow(nrules as u32),
     };
+    // when sampling, the loop counts draws rather than positions in the space
+    let total = sample.unwrap_or(space);
+    if let Some(k) = sample {
+        eprintln!(
+            "sampling {} candidates uniformly at random out of {} (seed {})",
+            k, space, seed
+        );
+    }
     eprintln!(
         "model {:?} {} colors{} | lights {:?} | {} guards | {} algorithms{} | {} threads",
         kind,
@@ -1335,7 +1369,7 @@ fn search(
         if class_l { " class L" } else { "" },
         light,
         nrules,
-        total,
+        space,
         match pattern {
             Some(level) => format!(" (cyclic phase pattern, {:?})", level).to_lowercase(),
             None => String::new(),
@@ -1350,13 +1384,22 @@ fn search(
     let n_ssync = AtomicU64::new(0);
     let n_async = AtomicU64::new(0);
     let found: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let thread_seed = AtomicU64::new(1);
     const CHUNK: u64 = 1 << 16;
 
     thread::scope(|sc| {
         for _ in 0..nthreads {
             sc.spawn(|| {
                 let mut ck = Checker::new(n, light);
+                // a second checker for the sound pre-filter of the safe model:
+                // correctness with safe lights implies correctness with regular
+                // ones, and the regular check is the cheaper of the two
+                let mut pre = (light == Light::Safe).then(|| Checker::new(n, Light::Regular));
                 let mut digits = vec![0u32; nrules];
+                let mut rng = seed
+                    .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    .wrapping_add(thread_seed.fetch_add(1, Ordering::Relaxed))
+                    | 1;
                 loop {
                     let start = counter.fetch_add(CHUNK, Ordering::Relaxed);
                     if start >= total {
@@ -1364,7 +1407,16 @@ fn search(
                     }
                     let end = (start + CHUNK).min(total);
                     let (mut lc, mut lf, mut ls, mut la) = (0u64, 0u64, 0u64, 0u64);
-                    for idx in start..end {
+                    for pos in start..end {
+                        let idx = if sample.is_some() {
+                            // xorshift64*, then reduce into the space
+                            rng ^= rng << 13;
+                            rng ^= rng >> 7;
+                            rng ^= rng << 17;
+                            ((rng as u128 * space as u128) >> 64) as u64
+                        } else {
+                            pos
+                        };
                         let a = if let Some(level) = pattern {
                             Algo::pattern(n, level, idx)
                         } else {
@@ -1389,6 +1441,11 @@ fn search(
                                 continue;
                             }
                             ls += 1;
+                        }
+                        if let Some(pre) = pre.as_mut() {
+                            if !pre.check(&a) {
+                                continue;
+                            }
                         }
                         if !ck.check(&a) {
                             continue;
@@ -1459,9 +1516,10 @@ mod tests {
         assert!(check(reg3, 3, true, Light::Regular));
         assert!(!check(reg3, 3, true, Light::Safe));
 
-        // Regular3b: same as Regular3 but (WHITE, RED) keeps its colour — fails
-        let reg3b = "00_01_02_10_11_12_20_21_22__H1_O0_S0_S1_S2_O1_O2_S2_S0";
-        assert!(!check(reg3b, 3, true, Light::Regular));
+        // the same cycle without the overshoot: (WHITE, RED) retains its
+        // colour instead of jumping two steps — the model rejects it
+        let no_overshoot = "00_01_02_10_11_12_20_21_22__H1_O0_S0_S1_S2_O1_O2_S2_S0";
+        assert!(!check(no_overshoot, 3, true, Light::Regular));
 
         // Her2Cols: 2 colours, solves ASYNC with atomic lights but not regular ones
         let her2 = "00s_01s_10s_11s_00d_01d_10d_11d__S0_S0_S1_S1_S1_S0_O1_H0";
@@ -1493,6 +1551,39 @@ mod tests {
             });
             assert!(!retains_iff_different, "{} obeys the retain rule", a.code());
         }
+    }
+
+    /// Clause 4 is vacuous at three colors: the `Opp` level enumerates exactly
+    /// the same algorithms as the unrestricted rule, so it costs nothing there.
+    #[test]
+    fn clause_four_is_vacuous_at_three_colors() {
+        let codes = |level: Level| -> std::collections::BTreeSet<String> {
+            (0..Algo::pattern_count(3, level))
+                .map(|i| Algo::pattern(3, level, i).code())
+                .collect()
+        };
+        let free = codes(Level::Free);
+        assert_eq!(free.len(), 19_683);
+        assert_eq!(codes(Level::Opp), free);
+        assert_eq!(codes(Level::Sub), free);
+    }
+
+    /// From four colors on, an algorithm in which nothing outside the agreement
+    /// and successor rules acts leaves the robots frozen on any opposite pair of
+    /// colors, so it cannot even solve FSYNC.
+    #[test]
+    fn opposite_pairs_freeze_from_four_colors_on() {
+        for n in 4..=5 {
+            for level in [Level::Strict, Level::Sub] {
+                for i in 0..Algo::pattern_count(n, level).min(200_000) {
+                    let a = Algo::pattern(n, level, i);
+                    assert!(!check_fsync(&a), "{} solves FSYNC", a.code());
+                }
+            }
+        }
+        // and there are no opposite pairs below four colors
+        assert!(Algo::opposite_pairs(3).is_empty());
+        assert_eq!(Algo::opposite_pairs(4), vec![(0, 2), (1, 3)]);
     }
 
     #[test]

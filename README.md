@@ -192,3 +192,33 @@ The program is executed as follows:
 * `cargo run --bin model_check_algo -- -a <promela file.pml> --sched ssync`
     check the algorithm in the promela code with a semi-synchronous scheduler.
 
+
+## Fast exhaustive checker
+
+The program `fast_check` re-implements the Promela semantics of `src/promela` directly in Rust,
+deciding one algorithm in tens of microseconds instead of the tens of seconds SPIN needs.
+That makes whole models searchable: all 387,420,489 class-L three-colour algorithms take
+about 30 seconds. It was cross-validated against SPIN on the published algorithms and on
+sampled algorithms of both verdicts; `cargo test --bin fast_check` re-checks that.
+
+Like the SPIN model it reproduces, it is one-sided: a PASS is a proof, a fail only means the
+model exhibits a counter-example, which may or may not be realisable in the plane. A search
+returning no solution is therefore *not* an impossibility result.
+
+* `./target/release/fast_check -L full 3 --light regular search`
+    exhaustively searches class-L full-lights 3-colour algorithms under ASYNC with regular lights.
+* `./target/release/fast_check -L full 3 --light regular verify <code> --witness`
+    checks one algorithm and, if it fails, prints a counter-example lasso.
+    `--promela` emits its Promela code, ready for `model_check_algo`.
+* `--search --pattern [free|opp|sub|strict]` restricts the search to the *cyclic phase rule*,
+    the design rule that generates every known regular-light algorithm; `--sample N` draws
+    N candidates uniformly at random instead of enumerating.
+
+## Research note and server campaign
+
+* `paper/` holds a research note consolidating the regular-lights results, including a
+    3-colour algorithm (`src/promela/Regular3.pml`) that answers an open question of the
+    model-checking paper. Build it with `make` in that directory.
+* `campaign/` holds a standalone, dependency-free program (`rustc -O -o campaign campaign.rs`)
+    for running the 5-colour search to completion on a server, with sharding, checkpointing
+    and a self-test. See `campaign/README.md`.
