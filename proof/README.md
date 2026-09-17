@@ -1,7 +1,22 @@
-# Towards a two-colour impossibility proof for regular lights
+# A two-colour impossibility proof for regular lights
 
-**Status: incomplete.** A reduction from 1,679,616 algorithms to 26 rule-sets,
-with the hard cases discharged. The last 26 are open.
+**Status: closed.** The reduction takes 1,679,616 algorithms down to the 34
+apart-rule-sets that L1–L4 do not cover, and `flight_livelock.py` now exhibits
+one explicit fair gather-free execution that defeats **all 34 of them at once**,
+for every filling of their free rules. No two-colour algorithm solves rendezvous
+of two robots in ASYNC.
+
+The last gap was posed as "does a *permanently unclean* schedule combined with
+in-flight observation yield a livelock?". The answer is **no** — the Flight–Clean
+Lemma below shows those two ingredients are mutually exclusive — and the question
+was the wrong one. The livelock lives in the **clean** configurations, where
+Lemma B was supposed to rule it out, and it needs neither regular lights nor
+non-rigid motion: its only unusual ingredient is a Look that catches the other
+robot in flight and sees it at an **interior** point of its path.
+
+(The 34-survivor reduction rests on L1–L4, which are not re-verified here; what
+is verified here is that the counter-example is legal and gather-free, and that
+it defeats all 34 survivors.)
 
 ## The claim
 
@@ -76,19 +91,272 @@ done: two-colour blindness is what kills them.
 The 34 that remain are all rejected by the model under atomic lights already, so
 what they need is an ordinary ASYNC argument, not a regular-light one.
 
-## What remains
+## L5: explicit periodic livelocks in pure ASYNC
 
-`blind_search.py` searches the adversary's choices inside the L3 schedule
-(which observation to show at each colour, where to stop each non-rigid move) and
-settles a further 8, leaving **26**. They need either a further strategy or a
-closer look — and the second possibility is real: a rule-set that survives here
-and whose model counter-examples are all spurious would be a two-colour algorithm
-for regular lights, and would refute the conjecture rather than confirm it.
+Once the robots are within `delta` every commanded destination — the other's
+recorded position, or a midpoint — lies inside the segment they span, which never
+grows. So arrival is forced, the non-rigid freedom is gone, positions are exact
+rationals, and the adversary's only remaining choice is the schedule. That is the
+regime a livelock must survive, since repeated moves drive the distance below
+`delta` whatever the adversary does.
 
-One caution recorded because it cost an hour: the plausible argument "in the
-blindness schedule every Move is stale, so no ToOther can land" is **false**. Two
-robots computing the same midpoint from the same snapshot both move onto it. Any
-strategy of this kind has to pin down the geometry, not just the staleness.
+Every rule is affine in the positions, so **a configuration that repeats up to
+translation and scaling is an infinite execution**: the continuation is the affine
+image of what came before. `cycle_search.py` looks for such a cycle by iterative
+deepening, requiring that it activate both robots.
+
+Two points make these livelocks legitimate:
+
+* Two robots at the same point are *not* gathered if one still carries a
+  destination fixed while they were apart — it moves away again. Rendezvous needs
+  them together with nothing pending. The livelocks use such transient meetings.
+* No robot is ever allowed to Look while co-located, so the co-located rules are
+  never consulted and each livelock holds for **all 1296** ways of filling them.
+
+This settles **32 of the 34**, with cycles of period 12 to 18. For example, on
+`(0,0)->ToHalf/1, (0,1)->Stay/0, (1,0)->ToOther/0, (1,1)->ToOther/0`, from both
+robots white at positions 0 and 1, three events lead into a 12-event cycle that
+closes exactly under rescaling by 1/4: the robots converge geometrically and
+never once stand together with nothing pending.
+
+## The last rule-set
+
+Rows 11 and 20 of the residue resist L5, and they are each other's colour swap,
+so there is **one** rule-set left for the periodic-livelock search. Writing `W` for the meeting colour and `B` for
+the other:
+
+| my colour | other's | action |
+|---|---|---|
+| `W` | `W` | ToHalf, become `B` |
+| `W` | `B` | ToOther, keep `W` |
+| `B` | `W` | Stay, keep `B` |
+| `B` | `B` | ToOther, become `W` |
+
+For this one the search *exhausted* its state space rather than timing out: in
+the forced-arrival regime, with no Look while co-located, no periodic livelock
+exists. So if it fails, it fails for a reason outside that regime — partial moves
+with the distance above `delta`, or a Look taken while co-located, or regular
+lights.
+
+That matters, because the model's own counter-example for it is built
+**entirely out of `MISS` moves and starts from `FAR`** — that is, from exactly the
+partial-move abstraction whose realisability is in question. So this last
+rule-set is where the conjecture could still go either way: if its counter-examples
+are all spurious it is a two-colour algorithm for regular lights, and refutes the
+conjecture instead of confirming it.
+
+## The last rule-set, attacked from both sides
+
+Both directions were tried on it. Neither closed, but the evidence now leans one
+way.
+
+### Towards correctness
+
+Below `delta` the regime is closed — every destination lies inside the segment
+the robots span, which never grows — so arrival is forced and the only choice
+left is the schedule. There the reachable state space is small enough to
+**exhaust**:
+
+| model | states | fair gather-free cycles |
+|---|---|---|
+| atomic lights (`forced_regime.py`) | 209 | **0** |
+| regular lights, write window (`forced_regular.py`) | 436 | **0** |
+
+An infinite execution in a finite state space must repeat a state, so no infinite
+gather-free execution exists there. With the co-located rules set to *stay and
+keep your colour*, the algorithm **provably gathers from every configuration
+whose span is at most `delta`**, even against the regular-light adversary. That
+much is a theorem.
+
+### The livelock, found
+
+`flight_livelock.py` exhibits it. Earlier searches missed it only because it is
+long: its exact cycle in the model's own normal form is **40 events**, while
+`flight_search.py` reached 16 and `above_delta.py` reached 20.
+
+Write `W` for the meeting colour, `K` for the other. Start both robots `K`, at
+`0` and `1`. One period is 20 events; `A` is the left robot, `B` the right one.
+
+| # | event | effect |
+|---|---|---|
+| 1 | `A.Look` | sees `B` at `1`, colour `K` → `(K,K)`: ToOther `1`, become `W` |
+| 2 | `B.Look` | `A` has not begun writing, so its light truthfully still reads `K` → ToOther `0`, become `W` |
+| 3–6 | `A.BW A.EW B.BW B.EW` | both publish `W` |
+| 7–8 | `A.BM A.EM` | `A` lands on `1`, **where `B` is standing** — but `B` still carries the destination `0`, so this is not a rendezvous |
+| 9 | `B.BM` | `B` takes off from `1` towards `0` |
+| 10 | `A.Look` | **catches `B` in flight at `1/2`**, colour `W` → `(W,W)`: ToHalf `3/4`, become `K` |
+| 11 | `B.EM` | `B` lands on `0` |
+| 12 | `B.Look` | `A` has not begun writing, so its light truthfully still reads `W`; `A` is at `1` → ToHalf `1/2`, become `K` |
+| 13–20 | writes and moves | `A` → `3/4`, `B` → `1/2`, both `K`, both idle |
+
+The configuration is again two `K` robots standing still, with the gap divided
+by 4 and the two robots' roles exchanged, so the period repeats for ever. Both
+robots complete two full cycles per period, so the execution is fair, and no
+state of it is ever a rendezvous.
+
+What the adversary buys with the in-flight Look is that the two robots compute
+**different** midpoints: `A` halves towards where `B` *is now*, `B` halves
+towards where `A` *is now*, and those two snapshots are taken at different
+times. Both endpoints of the flight are useless to it:
+
+* seeing `B` at the far end (`0`, already landed) makes both robots compute the
+  *same* midpoint `1/2`, and they gather there;
+* seeing `B` at the near end (`1`, not yet moved) makes them co-located, so `A`
+  stays and the configuration turns clean mixed, which gathers by Lemma A.
+
+So this is also an explicit refutation of the natural reduction "an interior
+observation is no better for the adversary than an endpoint one". Every
+interior point works; the period multiplies the gap by `x/2 ∈ (0, 1/2)`, where
+`x` is the fraction of the way to the far end at which `B` is caught.
+
+### Why it is stronger than needed
+
+Auditing the 20 events:
+
+* **no regular-light ambiguity is used.** Both stale reads (events 2 and 12)
+  happen *before* the other robot's `BeginWrite`, so they are the other robot's
+  true published colour. The livelock therefore holds for **atomic** lights too.
+* **no move is stopped short.** Every commanded move is completed, so the
+  livelock holds for **rigid** motion, and for **every `delta > 0`**.
+* **no Look is ever co-located**, so the four co-located rules are never
+  consulted.
+* **every Look reads the looker's own colour**, so only the two *diagonal*
+  apart rules are consulted.
+
+The last two points are what make it decisive: all 34 survivors of L1–L4 carry
+the diagonal `(h,h) -> ToHalf/flip`, `(o,o) -> ToOther/flip` (checked), and the
+livelock uses nothing else. `flight_livelock_check.py` replays it against all
+36 × 1296 = 46,656 fillings of the remaining rules, and against each of the 34
+survivors in its own colour naming: none gathers.
+
+### The structural lemma behind it
+
+The search for the livelock was guided by a fact that is worth recording on its
+own, and that sharpens Fact 2 from "not at the same Look" to a global statement.
+
+> **Flight–Clean Lemma.** If a Look catches the other robot *in flight*, then at
+> that instant the configuration is **clean**: neither robot has a pending
+> colour flip.
+>
+> *Proof.* The looking robot is at its `Look` event, so its previous cycle's
+> `EndWrite` is already past and it has fixed no new colour yet: no pending
+> flip. The observed robot is between `BeginMove` and `EndMove`, and `EndWrite`
+> precedes `BeginMove`, so its write is complete: no pending flip either. ∎
+
+Contrapositive: **in a permanently unclean execution no Look ever sees a robot
+in flight**, because at every Look the looker is flip-free, so the other robot
+must be the dirty one, hence between its `Look` and its `EndWrite`, hence
+standing still at the position it held at its own `Look`. The total-blindness
+schedule of L3 therefore cannot use the flight continuum at all.
+
+That closed off the "permanently unclean + in flight" combination the proof
+attempt was worried about — and pointed at the opposite regime. The livelock
+above lives in the *clean* configurations: the in-flight Look at event 10 is
+taken exactly when both robots' colours are settled, which is precisely where
+Lemma B was supposed to apply. **Lemma B is what fails.**
+
+Its sketch tacitly assumes that a clean `(W,W)` has both robots *idle*, so that
+the only robot that can be in flight is one that has already committed to ToHalf
+and has therefore already published `K`. That is false. A clean `(W,W)` can
+carry a pending move left over from the previous phase: here both robots are
+mid-`ToOther`, the swap they committed to while they were both `K`. So the robot
+caught in flight is **still `W`** — its colour is settled, its position is not —
+and the observer reads `W`, applies `(W,W)`, and halves towards a point that the
+other robot has already left. The two ToHalf destinations differ, and the gather
+Lemma B was counting on does not happen.
+
+## The hand proof, so far
+
+Write `W` and `B` for the two colours. The candidate is
+
+    (W,W) -> ToHalf,  become B        (W,B) -> ToOther, keep W
+    (B,W) -> Stay,    keep B          (B,B) -> ToOther, become W
+
+with the co-located rules *stay and keep*.  Two structural facts drive everything.
+
+**Fact 1 (it obeys the retain rule).** A robot changes colour exactly when it
+observes its *own* colour. So `W` flips only on seeing `W`, and `B` only on
+seeing `B`.
+
+**Fact 2 (the adversary cannot lie about colour and position at once).** A
+robot's light is ambiguous only between its BeginWrite and EndWrite, and it is in
+flight only *after* its write has completed — the write precedes the move. So an
+observer either catches it mid-write, when it is still standing at the position
+it occupied at its own Look and its colour is a free choice for the adversary, or
+catches it in flight, when its position is a free choice but its colour is
+already published. Never both. This is why adding in-flight observation to the
+searches did not produce a livelock.
+
+Call a configuration **clean** when neither robot has a pending colour flip.
+
+**Lemma A (clean mixed gathers).** *Machine-checked*: `lemma_check.py`
+exhausts the reachable space below `delta` from clean mixed configurations — 50
+states, no fair gather-free cycle — with regular lights and with Looks able to
+catch a robot in flight. In a clean configuration with one robot `W`
+and the other `B`, the robots gather. *Proof.* Neither can ever flip: `W` flips
+only on seeing `W`, but the other robot is `B` and can only flip on seeing `B`,
+which needs the first to be mid-flip. The two conditions are circular, so with
+neither mid-flip the colours are frozen. Hence for ever after, the `B` robot
+applies `(B,W) -> Stay` and is inert, and the `W` robot applies `(W,B) ->
+ToOther`. Once the `B` robot's one pending move has completed it never moves
+again, so the `W` robot's target is its true, fixed position; each charge closes
+the gap by at least `delta`, and once the gap is at most `delta` arrival is
+forced. They gather. ∎
+
+**Lemma B (clean agreement gathers or goes mixed) — FALSE.** The argument below
+is the one the livelock breaks; it is kept here because the exact place where it
+breaks is the whole content of the counter-example. It is sound only when the
+clean `(W,W)` has both robots idle; it is unsound as soon as one of them still
+carries a `ToOther` committed while both were `B`. From a clean `(W,W)`, both
+robots see `W` and commit to ToHalf. Whatever the adversary does with the second
+robot's Look it loses ground: before or during the first robot's write it reads
+`W` and computes the *same* midpoint — the first has not moved yet, the write
+precedes the move — so both arrive there and gather; while the first is in flight
+or after it lands, Fact 2 says the colour is already `B`, so the second reads `B`,
+applies `(W,B)`, keeps `W`, and the configuration becomes clean mixed, which
+gathers by Lemma A. The same argument runs from a clean `(B,B)` through
+`(B,B) -> ToOther`, which either swaps the robots into a clean `(W,W)` or lands
+in a clean mixed configuration. ∎
+
+### Where the gap turned out to be
+
+Lemmas A and B assume the configuration becomes clean. The suspicion was that
+the adversary's escape was to keep it permanently *unclean* — the total-blindness
+schedule of L3, in which every Look of each robot falls inside the other's write
+window, so both robots flip for ever and a clean configuration never occurs.
+
+The Flight–Clean Lemma above says that suspicion was misdirected: a permanently
+unclean execution cannot use in-flight observation at all, so nothing new can
+come from that combination. The escape is in the *clean* configurations, and it
+is Lemma B, not the uncleanliness, that is wrong. Kept below for the record:
+
+Within the `delta` regime that schedule is covered by the exhaustion above — the
+436-state search includes it and finds no fair cycle. What is not covered is the
+same schedule combined with in-flight observation, where the observed position
+ranges over a continuum. Fact 2 restricts that adversary sharply, since a Look
+that exploits the flight cannot also exploit the colour, but turning the
+restriction into a proof is the step that remains.
+
+## Wrong turns worth recording
+
+The plausible argument "in the blindness schedule every Move is stale, so no
+ToOther can land" is **false**: two robots computing the same midpoint from the
+same snapshot both move onto it. Simulating the continuous model caught it.
+Staleness alone proves nothing; the geometry has to be pinned down.
+
+The plausible reduction "the adversary does no better catching a flying robot at
+an interior point of its path than at one of the two endpoints" is **false**,
+and spectacularly so: in the livelock of `flight_livelock.py` *both* endpoints
+hand the gather to the algorithm — the far one because the two robots then
+compute the same midpoint, the near one because they are co-located — while
+*every* interior point sustains the livelock. Any argument of that shape has to
+fail, because the reachable set really is a continuum and the bad set inside it
+is exactly its two endpoints.
+
+The bounded searches deserve a word too. `flight_search.py` samples the flight at
+seven points, one of which (`1/2`) is on the livelock, and `above_delta.py` runs
+to length 20 — but the exact cycle is 40 events long, so both came back empty. A
+bounded search reporting "nothing" says nothing.
 
 ## Files
 
@@ -96,9 +364,160 @@ strategy of this kind has to pin down the geometry, not just the staleness.
 * `blind_schedule.py` — the total-blindness schedule simulated in the continuous
   model, with the residue extraction.
 * `blind_search.py` — the adversary search inside that schedule.
+* `async_search.py` — the exact continuous model, and the residue extraction.
+* `cycle_search.py` — L5: iterative-deepening search for periodic livelocks.
+* `hard4.py` — the rule-sets that resisted, run on their own.
+* `regular_model.py`, `flight_model.py` — the continuous model with a write
+  window, and with movement that takes time.
+* `forced_regime.py`, `forced_regular.py` — exhaustion below `delta`.
+* `above_delta.py`, `flight_search.py` — livelock searches above `delta`.
+* `lemma_check.py` — machine check of Lemma A.
+* **`flight_livelock.py`** — the counter-example: a self-contained exact
+  simulator of the five-event model written straight from the statement, plus
+  the explicit 20-event period. Every event is audited (phase order, the
+  observed point lies on the other robot's current path, the observed colour is
+  readable, the non-rigid bound) and rendezvous is tested after every single
+  event.
+* **`flight_livelock_check.py`** — the same execution replayed through
+  `flight_model.py`, the repository's own model, plus the brute force over the
+  46,656 fillings of the rules it never consults and over the 34 survivors.
+* **`counterexample.py`**, **`counterexample_crosscheck.py`** — an *independent*
+  derivation of the same livelock, reached from the symbolic-case-analysis side
+  (see "The cycle, symbolically" below). It agrees event for event with
+  `flight_livelock.py` over the whole prefix, and it carries the observed
+  in-flight point as a free parameter, which turns the single execution into the
+  one-parameter family of them.
 
 ```bash
 python3 two_colour_lemmas.py      # coverage of L1-L3, and the residue
 python3 -c "import two_colour_lemmas as t; t.main2()"   # with L4
 python3 blind_search.py           # the further 8
+python3 cycle_search.py           # L5: periodic livelocks, 32 of 34
+python3 flight_livelock.py        # the counter-example for the last 34
+python3 flight_livelock_check.py  # replayed in flight_model.py, and generalised
+python3 counterexample.py         # the independent derivation, and the family
+python3 counterexample.py -v      # ... with the full event trace
+python3 counterexample_crosscheck.py   # that one replayed through flight_model.py
+```
+
+## The cycle, symbolically
+
+The counter-example is not isolated: it is one member of a one-parameter family,
+and keeping the observed in-flight point symbolic is what exhibits the family.
+
+Write the recurring configuration as
+
+    A idle, colour W, at x ;   B in flight, colour W, from y0 to y1
+
+One period — 20 events, two complete cycles for each robot — sends it to
+
+    x' = v ,      y0' = (y1 + x)/2 ,      y1' = (x + u)/2
+
+where `u` is the point of B's *current* flight that A observes, and `v` the point
+of B's *next* flight that A observes. Both are free: any point of the respective
+segment is a legal observation. Normalising by the affine map that sends
+`x -> 0` and `y0 -> 1`, and writing `m` for the image of `y1`, the period sends
+
+    (0, 1, m)   ->   (v, m/2, u/2)
+
+so it closes up to the affine map `z -> alpha z + beta` with `alpha = m/2 - v`
+and `beta = v` exactly when
+
+    u = m^2 - 2 m v + 2 v .
+
+For every `m > 1` and every `u` strictly inside `[1, m]`, the matching
+
+    v = (m^2 - u) / (2(m-1))          lies strictly inside [m/2, m]
+    alpha = m/2 - v = (u - m) / (2(m-1))   lies strictly inside (-1/2, 0)
+
+— `v` in exactly the segment it has to lie in, and `alpha` non-zero. So there is
+a livelock for **every** `m > 1` and every interior `u`: a two-parameter family,
+of which `flight_livelock.py` shows one member. Every member is
+orientation-reversing and contracts by a factor `|alpha| < 1/2` per period, so
+the robots converge geometrically to a point they never both stand on.
+
+`counterexample.py` runs the case `m = 2, u = 3/2, v = 5/4`, for which
+`alpha = -1/4`, and checks the closure with exact rationals period by period. It
+also verifies the family: eleven values of `m` from `3/2` to `10`, and, at
+`m = 2`, a sweep of `u` across the open segment reproducing
+`alpha = -7/16, -3/8, -5/16, -1/4, -3/16, -1/8, -1/16` exactly as the closed form
+predicts.
+
+Two degeneracies mark the boundary of the family and explain why nothing weaker
+than an *interior* observation works. `u` at the far end of the flight makes the
+two robots compute the same midpoint, and they gather; `u` at the near end makes
+the observation co-located. Both endpoints lose; only the interior survives.
+
+Why the earlier searches missed it, concretely: `flight_model.py` already samples
+the flight at `0, 1/4, 1/3, 1/2, 2/3, 3/4, 1`, and the two fractions this
+schedule needs — `1/2` and `3/4` — are both in that set. The miss was purely one
+of **depth**: the first repetition of a normalised state happens at event 49 of
+the run, and `flight_search.py` does iterative deepening only to 20.
+
+## Independent re-derivation: the invariance lemma
+
+`symbolic_livelock_hunt.py` re-attacks the last rule-set from scratch — its
+five-event model is transcribed from the problem statement and it imports
+nothing from the rest of `proof/` — and reaches the same refutation by a
+shorter route. The result is stated as an *invariant shape* rather than as a
+closing cycle, which removes the need for any cycle-closure equation.
+
+> **Invariance Lemma.** Let `S(x, y)` be the configuration in which both robots
+> are idle (no pending colour, no pending move), both of colour `B`, at distinct
+> positions `x` (robot `A`) and `y` (robot `B`). For every `s` strictly between
+> `0` and `1`, writing `u = y + s(x - y)`, there is a legal 20-event block —
+> two complete Look–Compute–Move cycles per robot — that starts in `S(x, y)`,
+> contains **no rendezvous at any point**, and ends in
+>
+>     S( (y+u)/2 , (x+y)/2 )
+>
+> which is again of the form `S`, since `(y+u)/2 - (x+y)/2 = (u-x)/2 != 0`.
+
+Iterating it with **any** sequence `s_1, s_2, ...` in `(0,1)` — the parameters
+need not repeat, so nothing has to close — gives an infinite fair gather-free
+execution. Initial colours are arbitrary, so `S(0, 1)` is a legal start.
+
+Normalising `x = 0`, `y = 1`, the block is the affine map `z -> alpha z + beta`
+with `alpha = -(1-s)/2 ∈ (-1/2, 0)` and `beta = (1+s)/2`. At `s = 1/2` this is
+`z -> -z/4 + 3/4`, the 20-event period already recorded above; the two
+derivations agree event for event.
+
+What the file adds:
+
+* **A fully symbolic run.** Positions are affine forms `a + b·s` and every
+  comparison the simulator makes is *universally quantified over `s ∈ (0,1)`*,
+  raising `Undecidable` if the answer depends on `s`. So the block is verified
+  for the whole open interval at once, not sampled. This is the proof, not a
+  witness for it.
+* **An audit, machine-enforced.** Every Look is issued without naming a colour,
+  and the simulator refuses that unless the reading is unambiguous — all four
+  pass, so **no regular-light ambiguity is used**. Every BeginMove is issued
+  without naming a landing point, so **every move is completed**. Hence the
+  livelock holds for **atomic lights**, **rigid motion**, and **every
+  `delta > 0`**. No Look is ever co-located, and every Look reads the looker's
+  own colour, so only the two diagonal apart-rules are consulted.
+* **Both degeneracies, explicitly.** `s = 1` (far end) makes the two robots
+  compute the same midpoint and they gather at `1/2`; `s = 0` (near end) reads
+  co-located, so `A` stays `W` while `B` flips, leaving a clean mixed
+  configuration that gathers by Lemma A. Only the open interior survives.
+* **A non-rigid variant** in which `A` stops short of `B` so that the two robots
+  never occupy the same point at all, removing any reliance on the
+  transient-meeting convention (for as long as the gap exceeds `delta`).
+* **Minimality.** An exhaustive DFS over legal schedules from `S(0,1)`, with
+  in-flight observations drawn from a five-point grid and all moves complete,
+  finds **no** gather-free return to `S` in 19 events or fewer, and finds one at
+  20. That is the concrete reason the depth-14-to-16 sampled searches came back
+  empty.
+* **A cross-check** replaying the whole execution through `flight_model.py`,
+  the repository's own independently written model, driving *its* `successors()`
+  and testing *its* `gathered()` after all 100 events. The two implementations
+  agree digit for digit. Incidentally, that replay finds exactly **one**
+  successor at every event except the in-flight Look, which is a second,
+  independent confirmation that neither light ambiguity nor non-rigid slack is
+  being used.
+
+```bash
+python3 proof/symbolic_livelock_hunt.py            # parts 2-6, a few seconds
+python3 proof/symbolic_livelock_hunt.py -v         # ... with the event trace
+python3 proof/symbolic_livelock_hunt.py --search   # ... plus part 7, ~1.5 min
 ```
