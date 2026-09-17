@@ -1,5 +1,13 @@
 # A two-colour impossibility proof for regular lights
 
+> **Read [`HAND_PROOF.md`](HAND_PROOF.md) first.** It is the finished write-up:
+> both refutations re-verified event by event from the problem statement, the
+> block verified symbolically over the whole parameter interval, the
+> Flight–Clean Lemma, the classification of the initial configurations, and what
+> all this means for `fast_check`'s `MISS` abstraction. Where this file and
+> `HAND_PROOF.md` disagree, `HAND_PROOF.md` is the corrected version; the
+> corrections are flagged inline below.
+
 **Status: closed.** The reduction takes 1,679,616 algorithms down to the 34
 apart-rule-sets that L1–L4 do not cover, and `flight_livelock.py` now exhibits
 one explicit fair gather-free execution that defeats **all 34 of them at once**,
@@ -163,10 +171,21 @@ left is the schedule. There the reachable state space is small enough to
 | regular lights, write window (`forced_regular.py`) | 436 | **0** |
 
 An infinite execution in a finite state space must repeat a state, so no infinite
-gather-free execution exists there. With the co-located rules set to *stay and
-keep your colour*, the algorithm **provably gathers from every configuration
-whose span is at most `delta`**, even against the regular-light adversary. That
-much is a theorem.
+gather-free execution exists there.
+
+**Correction (see `HAND_PROOF.md` §9 and §13).** What that argument establishes
+is narrower than it was first stated to be, in two independent ways. Both models
+above make a move **atomic**, so neither can see the in-flight Look the
+counter-example turns on — and the counter-example, run with `delta >= 1` from
+span `1`, lives entirely inside the span `<= delta` regime. And both searches are
+seeded only at **clean idle** configurations, so they say nothing about a
+sub-`delta` state entered from above `delta` carrying pending destinations. The
+correct statement is: *from a clean idle start, in a model without in-flight
+observation and with rigid motion, the algorithm gathers.* Re-run in the full
+flight model (in-flight observation included, the flight sampled at 7 points),
+the clean idle mixed start gives 25 states and the clean idle `(W,W)` start 1683
+states with no fair cycle, while the clean idle `(B,B)` start runs away — as it
+must, since the counter-example lives there.
 
 ### The livelock, found
 
@@ -381,12 +400,20 @@ bounded search reporting "nothing" says nothing.
 * **`flight_livelock_check.py`** — the same execution replayed through
   `flight_model.py`, the repository's own model, plus the brute force over the
   46,656 fillings of the rules it never consults and over the 34 survivors.
-* **`counterexample.py`**, **`counterexample_crosscheck.py`** — an *independent*
-  derivation of the same livelock, reached from the symbolic-case-analysis side
-  (see "The cycle, symbolically" below). It agrees event for event with
-  `flight_livelock.py` over the whole prefix, and it carries the observed
-  in-flight point as a free parameter, which turns the single execution into the
-  one-parameter family of them.
+* **`symbolic_livelock_hunt.py`** — an *independent* derivation of the same
+  livelock, reached from the symbolic-case-analysis side (see "The cycle,
+  symbolically" below). It agrees event for event with `flight_livelock.py`, and
+  it carries the observed in-flight point as a free parameter, which turns the
+  single execution into the one-parameter family of them.
+* **`blind_counterexample.py`**, **`blind_crosscheck.py`** — a *second,
+  independent* refutation that uses **no in-flight observation at all**: regular
+  lights plus a single partial move, from two white robots at span `4*delta`.
+* **`HAND_PROOF.md`**, **`hand_proof_check.py`** — the final write-up and its
+  verification harness: both refutations verified event by event from the
+  problem statement, the symbolic verification of the block over the whole
+  interval `s in (0,1)`, the Flight–Clean Lemma, and the classification of the
+  initial configurations. **Read `HAND_PROOF.md` first**; where it and the text
+  below disagree, `HAND_PROOF.md` is the corrected version.
 
 ```bash
 python3 two_colour_lemmas.py      # coverage of L1-L3, and the residue
@@ -395,9 +422,9 @@ python3 blind_search.py           # the further 8
 python3 cycle_search.py           # L5: periodic livelocks, 32 of 34
 python3 flight_livelock.py        # the counter-example for the last 34
 python3 flight_livelock_check.py  # replayed in flight_model.py, and generalised
-python3 counterexample.py         # the independent derivation, and the family
-python3 counterexample.py -v      # ... with the full event trace
-python3 counterexample_crosscheck.py   # that one replayed through flight_model.py
+python3 symbolic_livelock_hunt.py # the independent derivation, and the family
+python3 blind_counterexample.py   # the second refutation (no in-flight look)
+python3 hand_proof_check.py       # everything in HAND_PROOF.md, ~9 s
 ```
 
 ## The cycle, symbolically
@@ -436,12 +463,10 @@ of which `flight_livelock.py` shows one member. Every member is
 orientation-reversing and contracts by a factor `|alpha| < 1/2` per period, so
 the robots converge geometrically to a point they never both stand on.
 
-`counterexample.py` runs the case `m = 2, u = 3/2, v = 5/4`, for which
-`alpha = -1/4`, and checks the closure with exact rationals period by period. It
-also verifies the family: eleven values of `m` from `3/2` to `10`, and, at
-`m = 2`, a sweep of `u` across the open segment reproducing
-`alpha = -7/16, -3/8, -5/16, -1/4, -3/16, -1/8, -1/16` exactly as the closed form
-predicts.
+(The file that ran this family, `counterexample.py`, was lost to a concurrent
+edit; the family is reproduced by `symbolic_livelock_hunt.py`, and
+`hand_proof_check.py` verifies the same one-parameter family symbolically over
+the whole interval `s in (0,1)` rather than at sampled values of it.)
 
 Two degeneracies mark the boundary of the family and explain why nothing weaker
 than an *interior* observation works. `u` at the far end of the flight makes the

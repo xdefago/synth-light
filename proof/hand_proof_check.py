@@ -550,6 +550,89 @@ def flight_audit(run):
 
 
 # --------------------------------------------------------------------------
+# 10.  exhaustion of the repository's flight model from a clean idle start
+# --------------------------------------------------------------------------
+
+def fm_explore(FM, D, cols, cap):
+    starts = [(FM.Robot(F(0), cols[0]), FM.Robot(F(1), cols[1]))]
+    seen, order, edges = {}, [], []
+    for rs in starts:
+        k = FM.norm_scaled(rs)
+        if k not in seen:
+            seen[k] = len(order)
+            order.append((k, rs))
+    qi = 0
+    while qi < len(order):
+        if len(order) > cap:
+            return None, None
+        k, rs = order[qi]
+        qi += 1
+        out = []
+        for i in (0, 1):
+            for nxt in FM.successors(D, rs, i, None):      # None == rigid motion
+                if FM.gathered(nxt):
+                    continue                               # absorbing success
+                nk = FM.norm_scaled(nxt)
+                if nk not in seen:
+                    seen[nk] = len(order)
+                    order.append((nk, nxt))
+                out.append((seen[nk], i))
+        edges.append(out)
+    return order, edges
+
+
+def fm_fair_cycles(order, edges):
+    """Tarjan: SCCs carrying edges of BOTH robots, i.e. fair gather-free cycles"""
+    n = len(order)
+    index = [None] * n
+    low = [0] * n
+    on = [False] * n
+    comp = [None] * n
+    stack, res, idx, nc = [], [], [0], [0]
+    for s in range(n):
+        if index[s] is not None:
+            continue
+        work = [(s, 0)]
+        while work:
+            v, pi = work[-1]
+            if pi == 0:
+                index[v] = low[v] = idx[0]
+                idx[0] += 1
+                stack.append(v)
+                on[v] = True
+            rec = False
+            for j in range(pi, len(edges[v])):
+                w = edges[v][j][0]
+                if index[w] is None:
+                    work[-1] = (v, j + 1)
+                    work.append((w, 0))
+                    rec = True
+                    break
+                elif on[w]:
+                    low[v] = min(low[v], index[w])
+            if rec:
+                continue
+            if low[v] == index[v]:
+                mem = []
+                while True:
+                    w = stack.pop()
+                    on[w] = False
+                    comp[w] = nc[0]
+                    mem.append(w)
+                    if w == v:
+                        break
+                labs = {lab for m in mem for (w, lab) in edges[m]
+                        if comp[w] == nc[0]}
+                if {0, 1} <= labs:
+                    res.append(mem)
+                nc[0] += 1
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[v])
+    return res
+
+
+# --------------------------------------------------------------------------
 #    main
 # --------------------------------------------------------------------------
 
@@ -851,7 +934,10 @@ def main():
     print('  robustness sweep:')
     for (d, span, land) in [(F(1), F(4), F(1)), (F(1), F(4), F(5, 4)),
                             (F(1), F(3), F(1)), (F(1, 3), F(10), F(1, 3)),
-                            (F(7, 5), F(101, 10), F(7, 5)), (F(1), F(10), F(3))]:
+                            (F(7, 5), F(101, 10), F(7, 5)), (F(1), F(10), F(3)),
+                            (F(1), F(201, 100), F(1)),      # span barely > 2 delta
+                            (F(1), F(4), F(19, 10)),        # landing barely < span/2
+                            (F(3, 7), F(100), F(3, 7))]:    # span >> delta
         try:
             rr = theorem2(delta=d, span=span, first_land=land, units=80)
             print('    delta=%-6s span=%-6s first landing=%-5s -> %d events, '
@@ -890,6 +976,18 @@ def main():
     for row in flight_audit(r1):
         print('      event %2d  %s %s -> %s, other standing at %s (%s of the path)'
               % row)
+    print('  THEOREM 1, the SYMBOLIC block (all s in (0,1) at once):')
+    for (n, p, pa, pb) in sr.coincidences:
+        print('      event %2d at %s   pending r1 %s, pending r2 %s'
+              % (n, p, pa, pb))
+        assert (pa is not None and pa != p) or (pb is not None and pb != p)
+    for row in flight_audit(sr):
+        print('      event %2d  %s %s -> %s, other standing at %s (%s of the path)'
+              % row)
+    assert all(row[5] != 'INTERIOR' for row in flight_audit(sr)), \
+        'a flight would pass strictly through the other robot'
+    print('      (no flight passes strictly through the other robot, for any s;')
+    print('       the only coincidences are events 8-10, where r2 owes x != y)')
     print('  THEOREM 2, 200 units:')
     print('    instants with equal recorded positions: %d' % len(r2.coincidences))
     fa = flight_audit(r2)
@@ -948,6 +1046,38 @@ def main():
                 ok = False
     except Exception as e:                                  # pragma: no cover
         print('  cross-check skipped (%s: %s)' % (type(e).__name__, e))
+        ok = False
+
+    # ---------------------------------------------------------------- 10
+    hr('10. THE POSITIVE COUNTERPART: WHICH CLEAN IDLE STARTS DO GATHER')
+    try:
+        import flight_model as FM
+        D = {False: {W: {W: (K, FM.H), K: (W, FM.O)},
+                     K: {W: (K, FM.S), K: (W, FM.O)}},
+             True: {W: {W: (W, FM.S), K: (W, FM.S)},
+                    K: {W: (K, FM.S), K: (K, FM.S)}}}
+        print('  Exhaustion of the FULL flight model (regular lights AND in-flight')
+        print('  observation, the flight sampled at %d points) with RIGID motion,'
+              % len(FM.FLIGHT_SAMPLES))
+        print('  i.e. delta >= span, since the hull never grows.  Gathered states')
+        print('  are absorbing; a fair cycle must activate both robots.')
+        for name, cols, cap in [('mixed (W,B)', (W, K), 200000),
+                                ('(W,W)      ', (W, W), 200000),
+                                ('(B,B)      ', (K, K), 150000)]:
+            order, edges = fm_explore(FM, D, cols, cap)
+            if order is None:
+                print('    %s : state space exceeds %d normalised states -- and a '
+                      'fair cycle\n                  does exist there (Theorem 1)'
+                      % (name, cap))
+            else:
+                cyc = fm_fair_cycles(order, edges)
+                print('    %s : %5d normalised states, %d fair gather-free cycles'
+                      '  => %s' % (name, len(order), len(cyc),
+                                   'GATHERS' if not cyc else 'LIVELOCK'))
+                if cyc:
+                    ok = False
+    except Exception as e:                                  # pragma: no cover
+        print('  skipped (%s: %s)' % (type(e).__name__, e))
         ok = False
 
     hr('VERDICT')
