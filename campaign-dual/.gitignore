@@ -1,0 +1,9 @@
+# the binary and anything a run produces
+campaign_dual
+survivors-*.txt
+marks-*.txt
+state-*.txt
+log-*.txt
+rc-*.txt
+SURVIVORS.txt
+results-*/

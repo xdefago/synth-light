@@ -63,7 +63,31 @@ def record(apart, walk, start):
     return evs, rs
 
 
+TRUE_PLACES = M.places_seen
+NO_FLIGHT = lambda r: (r.pos,)
+PREFER_FULL = '--full' in sys.argv
+
+
 def build(k):
+    """prefer a certificate that never reads a robot in flight
+
+    Definition 4 of the note (a Look may find a robot at an interior point of
+    its path) is the most contestable modelling convention it uses, so the
+    search is run first in the model WITHOUT it, and only falls back to the full
+    model for the apart-rule-sets that have no in-flight-free witness."""
+    order_ = ((TRUE_PLACES,) if PREFER_FULL else (NO_FLIGHT, TRUE_PLACES))
+    for places in order_:
+        M.places_seen = places
+        r = build_in_model(k)
+        if "error" not in r:
+            r["inflight"] = places is TRUE_PLACES
+            M.places_seen = TRUE_PLACES
+            return r
+    M.places_seen = TRUE_PLACES
+    return r
+
+
+def build_in_model(k):
     apart = FS.all_apart()[k]
     for lim in (12000, 60000, 250000):
         order, edges, nstart = W.explore_rec(apart, lim)
@@ -92,13 +116,13 @@ def build(k):
 
 
 if __name__ == '__main__':
-    jobs = int(sys.argv[1]) if len(sys.argv) > 1 else os.cpu_count()
+    jobs = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else os.cpu_count()
     with Pool(jobs) as p:
         out = list(p.imap_unordered(build, range(1296), chunksize=2))
     out.sort(key=lambda d: d["idx"])
     bad = [d for d in out if "error" in d]
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        'certificate.json')
+                        'certificate_full.json' if PREFER_FULL else 'certificate.json')
     json.dump(out, open(path, 'w'), separators=(',', ':'))
     n = sum(len(d.get("prefix", [])) + len(d.get("loop", [])) for d in out)
     print(f"certificate written: {path}")

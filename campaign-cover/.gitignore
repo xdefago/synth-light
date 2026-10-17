@@ -1,0 +1,6 @@
+# results, checkpoints and derived lists -- the campaign's output, not its source
+out/
+results-*.log
+phase0-*.log
+residue-derived-*.txt
+certs*.json

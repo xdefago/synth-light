@@ -222,3 +222,6 @@ returning no solution is therefore *not* an impossibility result.
 * `campaign/` holds a standalone, dependency-free program (`rustc -O -o campaign campaign.rs`)
     for running the 5-colour search to completion on a server, with sharding, checkpointing
     and a self-test. See `campaign/README.md`.
+* For the current corrected campaign on the LIP6 CPU cluster, see
+    [`cluster/README.md`](cluster/README.md). Its OAR launcher deploys the working
+    source snapshot and gates the census and cover jobs on validation.

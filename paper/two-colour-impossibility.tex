@@ -393,14 +393,14 @@ used throughout, so this holds for every $\delta$.
 \toprule
 apart-rule-sets certified & $1296$ of $1296$ \\
 algorithms covered & $1296 \times 1296 = 1\,679\,616$ \\
-events in the file & $39\,984$ \\
-\quad of which \Look{} events & $8\,699$ \\
-loop length (events) & min $10$, max $130$, total $28\,155$ \\
-prefix length (events) & max $79$ \\
-largest numerator, denominator & $967$, $1024$ \\
-loops with $|\alpha| < 1$ (contracting) & $977$ \\
-loops with $|\alpha| \geq 1$ & $319$ \\
-file size & $936\,209$ bytes \\
+events in the file & $69\,803$ \\
+\quad of which \Look{} events & $14\,891$ \\
+loop length (events) & min $10$, max $130$, total $43\,970$ \\
+prefix length (events) & max $134$ \\
+largest numerator, denominator & $2\,097\,151$, $2\,097\,152$ \\
+loops with $|\alpha| < 1$ (contracting) & $827$ \\
+loops with $|\alpha| \geq 1$ & $469$ \\
+file size & $1\,574\,280$ bytes \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -409,24 +409,28 @@ A contracting loop is an execution in which the two robots converge to a common
 point without ever occupying it --- gather-free in the sense of
 Definition~\ref{def:gathered}, which is what the task demands.
 
-It is instructive to ask which of the two adversarial mechanisms each
-certificate actually uses:
+The generator is asked to avoid Definition~\ref{def:places} --- the convention
+that a Look may find a robot at an interior point of its path --- wherever it
+can, searching first in the model without it and falling back only where that
+fails. It matters very little how much it uses:
 
 \begin{center}
 \begin{tabular}{lr}
 \toprule
-uses a reading inside a write window (regular lights) & $337$ \\
-uses a reading of a robot in flight & $1\,109$ \\
-\quad both & $252$ \\
-\quad regular-light ambiguity only & $85$ \\
-\quad in-flight reading only & $857$ \\
-\quad neither & $102$ \\
+certificates reading a robot away from where it stands & $2$ \\
+\quad the apart-rule-sets concerned & $802$, $1112$ \\
+\quad \Look{} events doing so, in the whole file & $4$ \\
+certificates using a reading inside a write window & $605$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The last line says that $102$ apart-rule-sets are defeated by pure scheduling,
-with truthful lights and instantaneous moves.
+So $1294$ of the $1296$ certificates would remain valid in a model where a Look
+always finds the other robot exactly where it stands, even mid-move. The price
+of this preference is size: asked instead to take the first witness it finds,
+the generator produces a file of $39\,984$ events with no denominator above
+$1024$, but then $1091$ of the certificates read a robot away from its position.
+The smaller file is reproducible with \texttt{make\_certificate.py 8 -{}-full}.
 
 \subsection{An example}
 
@@ -494,6 +498,18 @@ rationals, reports that exactly two apart-rule-sets admit solutions under atomic
 lights, carried by $162$ full algorithms ($90$ and $72$ fillings of the
 co-located rules). Both are among the six survivors above. The two
 implementations share no code and agree.
+
+\paragraph{How much each convention is worth.}
+Running the whole sweep in the model with regular lights but \emph{no} in-flight
+reading --- every Look finds the other robot where it currently stands, even
+mid-move --- still settles $1294$ of the $1296$ apart-rule-sets. The two
+exceptions are $802$ and $1112$, and their state spaces are exhausted, not
+truncated, at $471$ states each. So Definition~\ref{def:places}, the most
+contestable ingredient of the model, is load-bearing for at most two
+apart-rule-sets out of $1296$. Of those two, $802$ is refuted in the companion
+note by an execution that uses regular lights, one partial move and no in-flight
+reading at all, which leaves $1112$ as the only apart-rule-set whose refutation
+here genuinely depends on the convention.
 
 \paragraph{Factoring the mechanisms.}
 Turning the two adversarial powers on and off separately, for the two
@@ -587,13 +603,15 @@ implementing conditions 1--5 and prove
   &\text{admits a fair gather-free infinite execution.}
 \end{align*}
 Then evaluate \texttt{checkCert} on the $1296$ records and on the completeness
-check that their apart-rule-sets exhaust $6^4$. The arithmetic is small --- no
-numerator exceeds $967$ and no denominator $1024$ --- so kernel reduction is
-plausible; \texttt{native\_decide} is the fallback, at the cost of trusting the
-compiler.
+check that their apart-rule-sets exhaust $6^4$. The arithmetic stays small ---
+nothing exceeds $2^{21}$, and every rational arises from halving --- so kernel
+reduction is plausible; \texttt{native\_decide} is the fallback, at the cost of
+trusting the compiler. The \texttt{-{}-full} variant of the certificate is
+$43\%$ smaller with denominators under $1024$, at the cost of leaning on
+Definition~\ref{def:places} in $1091$ places instead of two.
 
 \paragraph{The certificate as data.} \texttt{proof/certificate.json} is
-$936$~kB. For Lean it is better emitted as a \texttt{def} of a list of
+$1.6$~MB. For Lean it is better emitted as a \texttt{def} of a list of
 structures with numerals, which \texttt{make\_certificate.py} can be asked to do
 instead of JSON. Splitting it into a few files keeps elaboration times sane.
 
@@ -610,11 +628,16 @@ inequality $\mathit{lo} \leq p \leq \mathit{hi}$.
 conventions carry weight and are stated plainly: a Look may read a robot in
 flight at an interior point of its path (Definition~\ref{def:places}), and
 transient coincidence is not rendezvous (Definition~\ref{def:gathered}).
-\item Both conventions are genuinely used. Of the $1296$ certificates, $1109$
-read a robot in flight; if that convention were rejected, those certificates
-would have to be replaced, and the atomic control shows six apart-rule-sets have
-no livelock at all in the model with neither mechanism. So the theorem as stated
-is not obtainable without in-flight reading.
+\item The first of those two conventions is barely used. Only two of the $1296$
+certificates read a robot away from where it stands, at four \Look{} events in
+the whole file, and a sweep of the model \emph{without} that convention settles
+$1294$ of the $1296$ apart-rule-sets outright. Of the two exceptions, $802$ is
+refuted in the companion note by an execution using regular lights, one partial
+move and no reading of a moving robot, so a reader who rejects
+Definition~\ref{def:places} loses exactly one apart-rule-set, $1112$, and with it
+the $1296$ algorithms carrying it. The second convention,
+Definition~\ref{def:gathered}, is used throughout and cannot be dispensed with;
+but it is the \emph{generous} reading, which only makes the theorem stronger.
 \item Nothing here is claimed about more than two robots, more than one
 dimension, more than two colours, or about \emph{safe} lights.
 \item The validator and the model transcription are the author's reading of the
@@ -635,11 +658,13 @@ cd proof
 python3 check_certificate.py
 
 # regenerate it from scratch (a few minutes on 8 cores)
-python3 make_certificate.py 8
+python3 make_certificate.py 8            # prefers in-flight-free witnesses
+python3 make_certificate.py 8 --full     # smaller, but leans on Definition 4
 
 # the searches behind it, and the controls
 python3 full_sweep.py 12000 8        # all 1296, the full model
-python3 sweep_control.py atomic off 40000 8   # the atomic control
+python3 sweep_control.py atomic off 40000 8    # the atomic control
+python3 sweep_control.py regular off 60000 8   # cost of the in-flight convention
 python3 witness_sweep.py 8           # replay every witness
 python3 start_sweep.py 8             # fixed initial colourings
 python3 l3_check.py                  # the 27 rule-sets specific to regular lights
