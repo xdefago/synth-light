@@ -23,11 +23,15 @@
   basicstyle=\ttfamily\footnotesize,
   commentstyle=\itshape\color{gray},
   showstringspaces=false,
-  columns=fullflexible,
+  columns=fixed,
   frame=single,
   framesep=4pt,
   xleftmargin=6pt,
   breaklines=true,
+  literate={λ}{{$\lambda$}}1 {δ}{{$\delta$}}1 {γ}{{$\gamma$}}1 {ℝ}{{$\mathbb{R}$}}1
+           {¬}{{$\neg$}}1 {→}{{$\to$}}1 {×}{{$\times$}}1 {≠}{{$\neq$}}1
+           {↦}{{$\mapsto$}}1 {∀}{{$\forall$}}1 {κ}{{$\kappa$}}1
+           {≤}{{$\le$}}1 {∨}{{$\lor$}}1,
 }
 \lstset{style=code}
 
@@ -43,10 +47,11 @@
 \newcommand{\BM}{\textsf{BeginMove}}
 \newcommand{\EM}{\textsf{EndMove}}
 \newcommand{\Conf}{\mathcal{C}}
-\newcommand{\Alg}{\mathcal{A}}
+\newcommand{\Cols}{\{\White,\Black\}}
+\newcommand{\ov}[1]{\overline{#1}}
 
 \title{\bfseries Two colours never suffice for rendezvous\\with regular lights}
-\author{A certified impossibility, with a replayable certificate}
+\author{A proof for arbitrary algorithms, checked in Lean}
 \date{\today}
 
 \begin{document}
@@ -54,95 +59,122 @@
 
 \begin{abstract}
 We prove that \emph{no} two-colour algorithm solves rendezvous of two robots in
-\Async{} when the lights are \emph{regular} in Lamport's sense. The proof is a
-certificate: for each of the $1296$ ways of specifying the behaviour of a
-two-colour algorithm at a configuration where the robots are apart, we exhibit
-an explicit finite execution that returns to its own starting configuration up
-to an affine map of the line, never reaches rendezvous, and gives each robot at
-least one complete cycle. Iterating it is an infinite fair gather-free
-execution. No certificate contains a Look taken at the other robot's own
-position, so each covers all $1296$ fillings of the co-located rules, and the
-$1296$ certificates together refute all $1296^2 = 1\,679\,616$ algorithms.
+\Async{} when the lights are \emph{regular} in Lamport's sense. The algorithm is
+arbitrary. It can be any function from what a robot sees in its local frame
+--- its own colour, the colour it reads, its own position and the other
+robot's --- to a next colour and a destination. Nothing is assumed about
+continuity, symmetry or computability, and the algorithm may do anything when
+the robots are co-located.
 
-The result is sharp: with \emph{atomic} lights two colours do suffice, and the
-same machinery confirms it. The separation is caused by a single phenomenon,
-that with two colours a light being flipped publishes nothing at all.
+The proof is short. If every Look is taken in a frame where the looking robot
+stands at $0$ and sees the other robot at $1$, any algorithm acts like a rule
+table. Four explicit adversaries then refute every algorithm while consulting
+only the two entries of that table where a robot reads its own colour. All
+four move the robots rigidly, so the result holds for every value of the
+non-rigid parameter $\delta$. The whole argument is formalised in Lean~4 with
+Mathlib, in under $1000$ lines. It uses no certificate, no search and no axiom
+beyond Lean's standard three.
 
-This note is written to be formalised. The model is given as a transition
-system over $\mathbb{Q}$; the argument reduces to three lemmas plus a decidable
-replay; the certificate is a data file of $39\,984$ events with no numerator
-above $967$ and no denominator above $1024$; and a validator that imports
-nothing and re-derives the model from this text is provided, as the reference
-implementation for a proof assistant to mirror.
+The result is sharp: with \emph{atomic} lights two colours suffice. Only one
+of the four adversaries reads a light while it is being written, and the two
+known atomic solutions fall exactly in its case. An earlier version of this
+note covered only the $1\,679\,616$ algorithms built from the moves \Stay,
+\ToHalf{} and \ToOther, with one machine-found certificate per rule-set. That
+result is now a corollary.
+
+The proof lets the adversary choose a robot's unit of length at every Look.
+If instead each robot keeps a fixed unit, it can measure distances, and an
+algorithm may act differently at different distances. For that model we prove,
+also in Lean, that no algorithm of class~$\mathcal{L}$ solves rendezvous. If a
+robot that reads its own colour always stays, heads for the midpoint or heads
+for the other robot, the algorithm fails, however the choice and the next
+colour depend on the measured distance, and even when both robots share a known
+unit. This covers every table of such rules indexed by distance bands. For
+arbitrary moves we prove the same under several hypotheses, and the general
+case is open.
 \end{abstract}
 
 \tableofcontents
 
 \section{Statement and context}
 
-Two anonymous, oblivious, disoriented robots on a line, each carrying a light
-its partner can see, repeat a \Look--Compute--Move cycle. \emph{Rendezvous} is
-the task of bringing them to a common point and keeping them there. Under
-\Async{} scheduling the two cycles interleave arbitrarily, so a robot may act on
-a snapshot that is already out of date.
+Two anonymous, oblivious, disoriented robots on a line repeat a
+\Look--Compute--Move cycle. Each carries a light its partner can see.
+\emph{Rendezvous} is the task of bringing them to a common point and keeping
+them there. Under \Async{} scheduling the two cycles interleave arbitrarily, so
+a robot may act on a snapshot that is already out of date.
 
 D\'efago, Heriban, Tixeuil and Wada transported Lamport's register consistency
-conditions to the lights. An \emph{atomic} light changes instantaneously; a
+conditions to the lights. An \emph{atomic} light changes instantaneously. A
 \emph{regular} light has a write window, and a Look taken inside it may return
 the old value or the new one, the adversary choosing. With two colours, a write
-that flips the colour therefore publishes nothing at all during its window,
-because both possible answers are consistent with it. That observation is the
-whole content of the separation proved here.
+that flips the colour therefore publishes nothing during its window, because
+both answers are consistent with it.
 
 \begin{theorem}[Main]\label{thm:main}
-For every two-colour algorithm $A$ --- all $1\,679\,616$ of them --- there is an
-infinite execution of $A$ under \Async{} with regular lights that is fair and
-never reaches rendezvous. The executions exhibited use \emph{rigid} motion, so
-the statement holds for every value of the non-rigid parameter $\delta$.
+Let $A$ be any two-colour algorithm in the sense of
+Definition~\ref{def:algorithm}, and let $\delta$ be any real number. There is an
+infinite execution of $A$ under \Async{} with regular lights, from an initial
+configuration, that is fair and never reaches rendezvous. Moreover, in this
+execution:
+\begin{enumerate}
+\item every move is rigid, i.e.\ reaches its destination;
+\item no robot ever Looks while it stands where it sees the other robot;
+\item every Look reads, off the other robot's light, the looking robot's own
+  colour.
+\end{enumerate}
 \end{theorem}
 
-Contrast this with atomic lights, where two colours are enough: exactly two
-apart-rule-sets admit solutions, carried by $162$ full algorithms
-(Section~\ref{sec:controls}). So Theorem~\ref{thm:main} isolates regularity of
-the lights, not the number of colours, as the obstruction.
+Points 1--3 say how little of the algorithm and of the adversary the proof
+uses. By point~1 the statement holds for every $\delta$ at once. By point~2
+the algorithm's behaviour at co-location is never consulted. By point~3 its
+behaviour on reading the other colour is never consulted either.
 
-\subsection{Why this direction of the argument is sound}
+With atomic lights two colours are enough: Heriban, D\'efago and Tixeuil give
+such an algorithm, and among the rule-table algorithms there are $162$
+(Section~\ref{sec:sharp}). Theorem~\ref{thm:main} therefore isolates the
+regularity of the lights, not the number of colours, as the obstruction.
 
-A companion note on the same model records that model checking here is
-one-sided: a \textsc{pass} is a proof, a failure may be an artefact of the
-abstraction. Theorem~\ref{thm:main} sits on the sound side of that asymmetry,
-and does not inherit the caveat. It is an \emph{existence} statement --- here
-are executions --- and each exhibited execution is checked event by event
-against the definition of the model. Nothing is concluded from a search coming
-back empty. Where searches do appear in this note, they appear only as the means
-by which the executions were found, and their verdicts play no part in the
-proof.
+\paragraph{What changed.} The first version of this note proved
+Theorem~\ref{thm:main} for the rule-table algorithms only: the three moves
+\Stay, \ToHalf, \ToOther, chosen by own colour, read colour and co-location.
+That proof was a certificate: for each of the $1296$ apart-rule-sets, an
+explicit execution, found by search, that returns to its starting configuration
+up to an affine map of the line. The present proof covers every algorithm and
+needs no search. Section~\ref{sec:table} explains how the two relate.
+
+\paragraph{Fixed units.} Section~\ref{sec:fixed} keeps each robot's unit
+fixed, so that an algorithm can react to distances. It proves the theorem for
+every algorithm of class~$\mathcal{L}$ whose rule depends on the measured
+distance (Theorem~\ref{thm:classL}), and for several classes of algorithms with
+arbitrary moves. For arbitrary algorithms with fixed units the question is
+open.
 
 \section{The model}\label{sec:model}
 
-Everything in this section is stated so that it transcribes into a proof
-assistant without further decisions. Positions are exact rationals, so no
-analysis and no real numbers are involved.
+The model is that of the first version, with one change: the algorithm is an
+arbitrary function rather than a rule table. Positions are now real numbers,
+since an arbitrary algorithm can choose any destination.
 
 \subsection{Configurations}
 
 \begin{definition}[Robot state]
 A robot state is a tuple $r = (\mathit{pos}, \mathit{col}, \mathit{phase},
 \mathit{ncol}, \mathit{dest}, \mathit{land})$ with $\mathit{pos},
-\mathit{dest}, \mathit{land} \in \mathbb{Q}$, colours $\mathit{col},
-\mathit{ncol} \in \{\White, \Black\}$, and
+\mathit{dest}, \mathit{land} \in \mathbb{R}$, colours $\mathit{col},
+\mathit{ncol} \in \Cols$, and
 \[
   \mathit{phase} \in \{\Look, \BW, \EW, \BM, \EM\}
 \]
 naming the event the robot will perform \emph{next}. A configuration is a pair
-$c = (r_0, r_1)$ of robot states. Write $\Conf$ for the set of configurations.
+$c = (r_0, r_1)$ of robot states; $\Conf$ is the set of configurations. For a
+colour $\kappa$, $\ov{\kappa}$ denotes the other colour.
 \end{definition}
 
 A robot is \emph{idle} when $\mathit{phase} = \Look$. An \emph{initial}
-configuration has both robots idle with $\mathit{ncol} = \mathit{col}$ and
-$\mathit{dest} = \mathit{land} = \mathit{pos}$, and $r_0.\mathit{pos} \neq
-r_1.\mathit{pos}$. Initial colours are arbitrary; Section~\ref{sec:robust}
-records what happens when they are not.
+configuration has both robots idle, with $\mathit{ncol} = \mathit{col}$,
+$\mathit{dest} = \mathit{land} = \mathit{pos}$ and $r_0.\mathit{pos} \neq
+r_1.\mathit{pos}$. Initial colours are arbitrary.
 
 \subsection{Observations}
 
@@ -152,16 +184,16 @@ The set of colours a Look may read off a robot $o$ is
   \mathrm{Col}(o) =
   \begin{cases}
     \{o.\mathit{col},\, o.\mathit{ncol}\}
-      & \text{if } o.\mathit{phase} = \EW \text{ and } o.\mathit{ncol} \neq o.\mathit{col},\\[2pt]
+      & \text{if } o.\mathit{phase} = \EW,\\[2pt]
     \{o.\mathit{col}\} & \text{otherwise.}
   \end{cases}
 \]
 \end{definition}
 
-The first case is exactly the write window: $o$ has performed \BW{} and not yet
-\EW. This is the definition of a \emph{regular} light. With two colours a
-pending write always flips the colour, so inside the window $\mathrm{Col}(o)$ is
-the whole colour set and the light carries no information.
+The first case is the write window: $o$ has performed \BW{} and not yet \EW.
+This is the definition of a \emph{regular} light. When $o.\mathit{ncol} \neq
+o.\mathit{col}$, i.e.\ when the write flips the colour, $\mathrm{Col}(o)$ is the
+whole colour set inside the window, and the light carries no information.
 
 \begin{definition}[Readable positions]\label{def:places}
 The set of positions a Look may find $o$ at is
@@ -169,73 +201,80 @@ The set of positions a Look may find $o$ at is
   \mathrm{Pos}(o) =
   \begin{cases}
     \bigl[\,\min(o.\mathit{pos}, o.\mathit{land}),\ \max(o.\mathit{pos}, o.\mathit{land})\,\bigr]
-      & \text{if } o.\mathit{phase} = \EM,\ o.\mathit{land} \neq o.\mathit{pos},\\[2pt]
+      & \text{if } o.\mathit{phase} = \EM,\\[2pt]
     \{o.\mathit{pos}\} & \text{otherwise.}
   \end{cases}
 \]
 \end{definition}
 
 The first case is the flight: $o$ has performed \BM{} and not yet \EM, so it is
-somewhere along its path. Choosing a point of that segment is not a lie about
-where $o$ is; it is the choice of \emph{when}, during the flight, the Look
-happens.
-
-\begin{remark}
-Definition~\ref{def:places} is the one place where a reader might want a
-different convention, and Section~\ref{sec:scope} says precisely how much of the
-theorem depends on it.
-\end{remark}
+somewhere along its path. Choosing a point of that segment is the choice of
+\emph{when}, during the flight, the Look happens. Section~\ref{sec:sharp}
+records that only one of the four adversaries uses this convention.
 
 \subsection{Algorithms}
 
-\begin{definition}[Algorithm]
-An algorithm is a map
-\[
-  A : \{\mathrm{apart}, \mathrm{together}\} \times \{\White,\Black\}
-      \times \{\White,\Black\} \longrightarrow
-      \{\White,\Black\} \times \{\Stay, \ToHalf, \ToOther\},
-\]
-read as: given whether the looker sees the other at its own position, its own
-colour, and the colour it reads, produce the colour to display next and the
-move to perform. Write $\Alg$ for the set of algorithms; $|\Alg| = 6^8 =
-1\,679\,616$. The restriction of $A$ to $\mathrm{apart}$ is its
-\emph{apart-rule-set}; there are $6^4 = 1296$ of these, and $1296$ fillings of
-the co-located rules for each.
+\begin{definition}[Frame]
+A \emph{frame} is an affine bijection $\varphi(z) = s z + t$ of the line, with
+$s, t \in \mathbb{R}$ and $s \neq 0$. It maps local coordinates to global ones.
 \end{definition}
 
-No symmetry reduction is used anywhere below: both colour namings of every
-apart-rule-set appear among the $1296$, and each is certified separately.
+\begin{definition}[Algorithm]\label{def:algorithm}
+A two-colour algorithm is an arbitrary map
+\[
+  A : \Cols \times \Cols \times \mathbb{R} \times \mathbb{R}
+      \longrightarrow \Cols \times \mathbb{R}.
+\]
+Its arguments are the robot's own colour, the colour it reads off the other
+robot, its own coordinate and the other robot's coordinate, both in its local
+frame. Its result is the colour to display next and the destination, in the
+same frame.
+\end{definition}
+
+No restriction is placed on $A$: it need not be continuous, computable or
+symmetric. In particular, it can tell whether the robots are co-located, by
+comparing its last two arguments, and it can then head anywhere.
+
+The adversary chooses the frame afresh at every Look. The robots are therefore
+disoriented in the strongest sense: they share no origin, unit or orientation,
+and a robot's frame need not stay the same from one Look to the next.
+Section~\ref{sec:fixed} treats robots whose unit stays fixed.
+
+\paragraph{The rule-table algorithms.} The algorithms of the first version are
+the special case
+\[
+  A(\kappa, \gamma, x, y) = \bigl(\kappa',\ x + \mu\,(y - x)\bigr)
+  \qquad\text{with } \mu \in \{0, \tfrac12, 1\},
+\]
+where $(\kappa', \mu)$ is looked up in a table indexed by $\kappa$, $\gamma$ and
+whether $x = y$. The values $\mu = 0, \frac12, 1$ are \Stay, \ToHalf{} and
+\ToOther. These algorithms do not depend on the frame.
 
 \subsection{The transition relation}
 
 \begin{definition}[Step]\label{def:step}
 Let $c = (r_0, r_1)$, let $i \in \{0,1\}$ and let $o = r_{1-i}$. The
-\emph{events} of robot $i$ are the following partial maps on $\Conf$; each is
+\emph{events} of robot $i$ are the following partial maps on $\Conf$. Each is
 enabled only when $r_i.\mathit{phase}$ equals its name.
 \begin{itemize}
-\item[\Look] Choose $\gamma \in \mathrm{Col}(o)$ and $p \in \mathrm{Pos}(o)$.
-  Let $s = \mathrm{apart}$ if $p \neq r_i.\mathit{pos}$ and
-  $s = \mathrm{together}$ otherwise, and let $(\gamma', m) = A(s,
-  r_i.\mathit{col}, \gamma)$. Set $r_i.\mathit{ncol} \leftarrow \gamma'$,
+\item[\Look] Choose $\gamma \in \mathrm{Col}(o)$, $p \in \mathrm{Pos}(o)$ and a
+  frame $\varphi$. Let
   \[
-    r_i.\mathit{dest} \leftarrow
-      \begin{cases}
-        r_i.\mathit{pos} & m = \Stay,\\
-        (r_i.\mathit{pos} + p)/2 & m = \ToHalf,\\
-        p & m = \ToOther,
-      \end{cases}
+    (\gamma', d) = A\bigl(r_i.\mathit{col},\ \gamma,\
+      \varphi^{-1}(r_i.\mathit{pos}),\ \varphi^{-1}(p)\bigr).
   \]
-  and $r_i.\mathit{phase} \leftarrow \BW$.
+  Set $r_i.\mathit{ncol} \leftarrow \gamma'$, $r_i.\mathit{dest} \leftarrow
+  \varphi(d)$ and $r_i.\mathit{phase} \leftarrow \BW$.
 \item[\BW] $r_i.\mathit{phase} \leftarrow \EW$. \emph{(The write window opens.)}
 \item[\EW] $r_i.\mathit{col} \leftarrow r_i.\mathit{ncol}$ and
-  $r_i.\mathit{phase} \leftarrow \BM$. \emph{(The new colour is published ---
+  $r_i.\mathit{phase} \leftarrow \BM$. \emph{(The new colour is published,
   before the robot moves.)}
-\item[\BM] Choose $r_i.\mathit{land}$ in the segment
-  $[r_i.\mathit{pos}, r_i.\mathit{dest}]$ with
+\item[\BM] Choose $r_i.\mathit{land}$ in the segment between
+  $r_i.\mathit{pos}$ and $r_i.\mathit{dest}$ with
   $|r_i.\mathit{land} - r_i.\mathit{pos}| \geq \min(\delta,
-  |r_i.\mathit{dest} - r_i.\mathit{pos}|)$; set $r_i.\mathit{phase} \leftarrow
-  \EM$. Under \emph{rigid} motion the only choice is
-  $r_i.\mathit{land} = r_i.\mathit{dest}$.
+  |r_i.\mathit{dest} - r_i.\mathit{pos}|)$, and set $r_i.\mathit{phase}
+  \leftarrow \EM$. The move is \emph{rigid} when $r_i.\mathit{land} =
+  r_i.\mathit{dest}$; this choice is allowed for every $\delta$.
 \item[\EM] $r_i.\mathit{pos} \leftarrow r_i.\mathit{land}$ and
   $r_i.\mathit{phase} \leftarrow \Look$.
 \end{itemize}
@@ -243,437 +282,1100 @@ Write $c \xrightarrow{\,i,e\,}_A c'$ when $c'$ arises from $c$ by event $e$ of
 robot $i$.
 \end{definition}
 
-The certificates of this note use rigid motion throughout, so the \BM{} choice
-never arises in them and $\delta$ never appears. That is a strengthening: they
-refute the algorithms for every $\delta$ at once. It is also what makes
-Lemma~\ref{lem:affine} true, since the constraint in \BM{} is the only part of
-Definition~\ref{def:step} that is not scale-invariant.
-
 \subsection{Rendezvous, executions, fairness}
 
-\begin{definition}[Pending, gathered]\label{def:gathered}
-Let $\pi(r) = \bot$ if $r.\mathit{phase} = \Look$, $\pi(r) = r.\mathit{land}$ if
-$r.\mathit{phase} = \EM$, and $\pi(r) = r.\mathit{dest}$ otherwise. A
-configuration $c$ is \emph{gathered} when $r_0.\mathit{pos} = r_1.\mathit{pos}
-=: p$ and $\pi(r_j) \in \{\bot, p\}$ for $j = 0,1$.
+\begin{definition}[Settled, gathered]\label{def:gathered}
+Robot $r$ is \emph{settled at} $p$ if it is idle, or it is in phase \EM{} with
+$r.\mathit{land} = p$, or it is in another phase with $r.\mathit{dest} = p$. A
+configuration is \emph{gathered} when $r_0.\mathit{pos} = r_1.\mathit{pos} =: p$
+and both robots are settled at $p$.
 \end{definition}
 
-Robots that merely pass through each other, or sit together while one still owes
-a move fixed earlier, are not gathered. Note that
-Definition~\ref{def:gathered} is \emph{generous to the algorithm}: a pending
-destination equal to the common point counts as no pending move, which makes
-gathering easier to achieve and so makes Theorem~\ref{thm:main} stronger.
+Robots that merely pass through each other, or that stand together while one
+still owes a move elsewhere, are not gathered. Definition~\ref{def:gathered} is
+generous to the algorithm, since a pending move to the common point does not
+count against it.
 
-\begin{definition}[Execution]
+\begin{definition}[Execution, fairness, solving]
 An execution of $A$ from $c_0$ is a finite or infinite sequence $c_0
 \xrightarrow{\,i_1,e_1\,}_A c_1 \xrightarrow{\,i_2,e_2\,}_A \cdots$. It is
 \emph{fair} when each robot performs infinitely many \EM{} events, i.e.\
-completes infinitely many cycles. It is \emph{gather-free} when no $c_k$ is
-gathered. $A$ \emph{solves rendezvous} if it admits no fair gather-free infinite
-execution from any initial configuration.
+completes infinitely many cycles, and \emph{gather-free} when no $c_k$ is
+gathered. $A$ \emph{solves rendezvous} if every fair infinite execution from an
+initial configuration reaches a gathered configuration.
 \end{definition}
 
-\section{Three lemmas}\label{sec:lemmas}
+Reaching a gathered configuration once is all that is required. An algorithm
+that later separates the robots is not penalised, so this, too, only makes
+Theorem~\ref{thm:main} stronger.
 
-The proof of Theorem~\ref{thm:main} uses nothing beyond the following three
-statements and a finite replay. These are the only parts a formalisation has to
-prove by hand; everything else is computation.
+\section{Two entries of the algorithm}\label{sec:entries}
 
-\begin{lemma}[Affine equivariance]\label{lem:affine}
-Let $\varphi(z) = \alpha z + \beta$ with $\alpha, \beta \in \mathbb{Q}$ and
-$\alpha \neq 0$, and let $\varphi$ act on a configuration by applying it to
-$\mathit{pos}$, $\mathit{dest}$ and $\mathit{land}$ of both robots and leaving
-colours and phases fixed. Then, under rigid motion, for every algorithm $A$:
+\begin{definition}[Standard Look]\label{def:standard}
+A Look of robot $i$ that reads position $p \neq r_i.\mathit{pos}$ is
+\emph{standard} when its frame is $\varphi(z) = r_i.\mathit{pos} + (p -
+r_i.\mathit{pos})\,z$.
+\end{definition}
+
+In a standard Look the robot stands at local coordinate $0$ and sees the other
+robot at $1$. If $(\gamma', \mu) = A(r_i.\mathit{col}, \gamma, 0, 1)$, the robot
+adopts colour $\gamma'$ and heads for
 \[
-  c \xrightarrow{\,i,e\,}_A c'
-  \quad\Longrightarrow\quad
-  \varphi(c) \xrightarrow{\,i,e\,}_A \varphi(c'),
+  \varphi(\mu) = r_i.\mathit{pos} + \mu\,(p - r_i.\mathit{pos}),
 \]
-where a \Look{} step using observation $(\gamma, p)$ maps to the \Look{} step
-using $(\gamma, \varphi(p))$. Moreover $c$ is gathered if and only if
-$\varphi(c)$ is.
+the point a fraction $\mu$ of the way towards where it saw the other robot.
+Under standard Looks, every algorithm therefore behaves like a rule table whose
+entries are arbitrary real fractions. All four adversaries below take only
+standard Looks, and in all of them the looking robot reads its own colour. So
+only two values of $A$ ever matter.
+
+\begin{definition}[The same-colour entries]
+For each colour $\kappa$, let $(\nu_\kappa, \lambda_\kappa) = A(\kappa, \kappa,
+0, 1)$. After a standard Look in which it reads its own colour $\kappa$, a robot
+adopts $\nu_\kappa$ and heads for the point a fraction $\lambda_\kappa$ of the
+way towards the other robot. Colour $\kappa$ is \emph{kept} if $\nu_\kappa =
+\kappa$, and \emph{flipped} otherwise.
+\end{definition}
+
+The four adversaries are built from finite \emph{rounds}. The following lemma
+turns rounds into an infinite execution.
+
+\begin{lemma}[Rounds]\label{lem:rounds}
+Let $I \subseteq \Conf$. Suppose that some gather-free finite execution leads
+from an initial configuration into $I$. Suppose also that from every $c \in
+I$, some nonempty gather-free finite execution leads to a configuration of
+$I$, and that both robots perform an \EM{} event during it. Then $A$ does not
+solve rendezvous.
 \end{lemma}
 
 \begin{proof}
-Colours are untouched by $\varphi$, so $\mathrm{Col}$ is unaffected and
-$\gamma \in \mathrm{Col}(o)$ still holds. $\varphi$ is an affine bijection of
-the line, so it maps the segment of Definition~\ref{def:places} onto the
-corresponding segment of $\varphi(o)$ and $\varphi(p) \in
-\mathrm{Pos}(\varphi(o))$; it is injective, so $p = r_i.\mathit{pos}$ iff
-$\varphi(p) = \varphi(r_i).\mathit{pos}$ and the same rule fires. The three
-destinations are affine in $(\mathit{pos}, p)$ --- $\varphi$ commutes with
-$z \mapsto z$, with $(z,w) \mapsto (z+w)/2$ and with $(z,w)\mapsto w$ --- so
-$\mathit{dest}$ transports. Under rigid motion \BM{} sets $\mathit{land} =
-\mathit{dest}$, which transports; \EW{} and \EM{} copy fields. Finally
-$\varphi$ is injective, so equality of positions and the condition $\pi(r_j)
-\in \{\bot, p\}$ are preserved in both directions.
+Choose a round for each configuration of $I$ and concatenate the prefix with
+the rounds chosen successively. The result is an infinite execution from an
+initial configuration. It is gather-free because every piece is, and the
+initial configuration is not gathered since its robots stand apart. Each round
+contains an \EM{} by each robot, so the execution is fair.
 \end{proof}
 
-\begin{remark}
-Lemma~\ref{lem:affine} fails for non-rigid motion with a fixed $\delta$: the
-constraint $|\mathit{land} - \mathit{pos}| \geq \min(\delta, \cdot)$ is not
-scale-invariant. This is why the certificates were constrained to be rigid.
-\end{remark}
+No round needs to return to its starting configuration up to an affine map, as
+the certificates of the first version did. The adversary may choose each round
+in view of the configuration it starts from, and the fourth adversary does
+exactly that.
 
-\begin{lemma}[Loop iteration]\label{lem:loop}
-Suppose there is a finite execution
+\section{Four adversaries}\label{sec:adversaries}
+
+In each adversary below, the robots stand at distinct points in every
+configuration reached, except where stated otherwise; such a configuration is
+not gathered. All moves are rigid. Every Look is standard, reads the other
+robot's position where that robot stands (except at one Look in
+Section~\ref{sec:flight}), and reads the looking robot's own colour.
+
+\subsection{Synchronous rounds}\label{sec:sync}
+
+\begin{lemma}\label{lem:sync}
+Let $S$ be a nonempty set of colours such that $\lambda_\kappa \neq \frac12$
+and $\nu_\kappa \in S$ for every $\kappa \in S$. Then $A$ does not solve
+rendezvous.
+\end{lemma}
+
+\begin{proof}
+Let $I$ be the set of configurations in which both robots are idle, with a
+common colour $\kappa \in S$, at distinct points $a$ and $b$. The prefix is
+empty: start both robots with a colour of $S$ at $0$ and $1$. A round is
 \[
-  c \;=\; d_0 \xrightarrow{\,i_1,e_1\,}_A d_1 \to \cdots \to d_n \;=\; \varphi(c)
+  \begin{aligned}
+  &\text{$r_0$.\Look},\ \text{$r_1$.\Look},\\
+  &\text{$r_0$.\BW, \EW, \BM, \EM},\\
+  &\text{$r_1$.\BW, \EW, \BM, \EM}.
+  \end{aligned}
 \]
-with $\varphi$ as in Lemma~\ref{lem:affine}, such that no $d_k$ is gathered and
-each robot performs at least one \EM{} event among $e_1, \dots, e_n$. Then $A$
-admits a fair gather-free infinite execution from $c$.
+When $r_1$ Looks, $r_0$ has not begun writing, so $r_1$ reads $\kappa$. Both
+robots head a fraction $\lambda = \lambda_\kappa$ of the way towards each other,
+landing at $a' = a + \lambda(b-a)$ and $b' = b + \lambda(a-b)$, both with colour
+$\nu_\kappa \in S$. The new gap is $b' - a' = (1 - 2\lambda)(b - a) \neq 0$.
+
+Between the two landings, $r_0$ stands at $a'$ and $r_1$ at $b$. These points
+coincide only if $\lambda = 1$, and then $r_1$ still owes a move to $b' = a \neq
+b$. So no configuration of the round is gathered.
+\end{proof}
+
+\subsection{Sequential rounds}\label{sec:seq}
+
+\begin{lemma}\label{lem:seq}
+If some colour $\kappa$ is kept and $\lambda_\kappa \neq 1$, then $A$ does not
+solve rendezvous.
 \end{lemma}
 
 \begin{proof}
-By Lemma~\ref{lem:affine}, applying $\varphi$ to the whole segment gives a legal
-execution from $\varphi(c)$ to $\varphi^2(c)$ whose $k$-th configuration is
-$\varphi(d_k)$; inductively, $\varphi^m$ gives one from $\varphi^m(c)$ to
-$\varphi^{m+1}(c)$. Concatenating them is an infinite execution, legal because
-each segment starts where the previous one ended. Its configurations are exactly
-the $\varphi^m(d_k)$, none of which is gathered, again by
-Lemma~\ref{lem:affine}. Each robot performs at least one \EM{} per segment and
-there are infinitely many segments, so it is fair.
+Let $I$ be the set of configurations in which both robots are idle with colour
+$\kappa$ at distinct points $a$ and $b$; start from $0$ and $1$. In a round,
+$r_0$ completes a whole cycle, then $r_1$ completes a whole cycle. Each Look
+reads an idle robot of colour $\kappa$. With $\lambda = \lambda_\kappa$, $r_0$
+lands at $a' = a + \lambda(b-a) \neq b$. Then $r_1$ lands at $b'' = b +
+\lambda(a' - b)$, and $b'' - a' = (1 - \lambda)^2 (b - a) \neq 0$. Both robots
+keep colour $\kappa$.
 \end{proof}
 
-\begin{lemma}[Apart-independence]\label{lem:apart}
-Let $E$ be an execution in which every \Look{} event chooses $p \neq
-r_i.\mathit{pos}$. Then $E$ is an execution of every algorithm whose
-apart-rule-set agrees with $A$'s, whatever its co-located rules.
+\subsection{The in-flight livelock}\label{sec:flight}
+
+\begin{lemma}\label{lem:flight}
+Suppose that for some colour $h$, with $o = \ov{h}$, both colours are flipped,
+$\lambda_h = \frac12$ and $\lambda_o = 1$. Then $A$ does not solve rendezvous.
 \end{lemma}
 
+This is the shape of Viglietta's algorithm: on agreeing on $h$ the robots try
+to meet at the midpoint, and on agreeing on $o$ they swap.
+
 \begin{proof}
-By Definition~\ref{def:step} the co-located rules are consulted only when $p =
-r_i.\mathit{pos}$, which never occurs in $E$; every step of $E$ therefore refers
-only to values on which the two algorithms agree.
+Let $I$ be the set of configurations in which both robots are idle with colour
+$o$ at distinct points $a$ and $b$; start from $0$ and $1$. A round consists
+of twenty events.
+\begin{center}
+\begin{tabular}{rll}
+\toprule
+& event & effect \\
+\midrule
+1 & $r_0$.\Look & reads $o$ at $b$; heads for $b$, will become $h$ \\
+2 & $r_1$.\Look & reads $o$ at $a$ ($r_0$ has not begun writing); heads for $a$ \\
+3--4 & $r_0$.\BW, \EW & $r_0$ now $h$ \\
+5--6 & $r_1$.\BW, \EW & $r_1$ now $h$ \\
+7--8 & $r_0$.\BM, \EM & $r_0$ at $b$, where $r_1$ stands; $r_1$ still owes $a$ \\
+9 & $r_1$.\BM & $r_1$ leaves $b$ towards $a$ \\
+10 & $r_0$.\Look & reads $h$ at $(a+b)/2$, catching $r_1$ in flight; \\
+   &             & heads for $(a+3b)/4$, will become $o$ \\
+11 & $r_1$.\EM & $r_1$ at $a$ \\
+12 & $r_1$.\Look & reads $h$ at $b$ ($r_0$ has not begun writing); \\
+   &             & heads for $(a+b)/2$, will become $o$ \\
+13--14 & $r_0$.\BW, \EW & $r_0$ now $o$ \\
+15--16 & $r_0$.\BM, \EM & $r_0$ at $(a+3b)/4$ \\
+17--18 & $r_1$.\BW, \EW & $r_1$ now $o$ \\
+19--20 & $r_1$.\BM, \EM & $r_1$ at $(a+b)/2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The robots stand at the same point only after events 8, 9 and 10, all at $b$.
+Then $r_1$ owes a move or a landing at $a \neq b$, so it is not settled at
+$b$. At every other moment the robots stand apart. The round ends in $I$ with
+gap $\frac{a+b}{2} - \frac{a+3b}{4} = -\frac14(b-a)$.
 \end{proof}
 
-\section{The certificate and the theorem}\label{sec:cert}
+The trick is in event~10. The two robots halve towards snapshots taken at
+different times, so their midpoints differ. Reading $r_1$ at either end of its
+flight would lose: at $a$ both robots would aim at the same midpoint, and at
+$b$ the Look would be co-located. This livelock is the one of
+\texttt{proof/HAND\_PROOF.md}, \S7, where it was found for the rule-table
+algorithms of this shape.
 
-\begin{definition}[Certificate]
-A certificate for an apart-rule-set $P$ consists of an initial configuration
-$c_0$, a finite list of events $\mathit{prefix}$ and a finite list of events
-$\mathit{loop}$, each event naming the acting robot and, when it is a \Look, the
-observed colour $\gamma$ and the observed position $p \in \mathbb{Q}$
-explicitly. It is \emph{valid} when, replaying $\mathit{prefix}$ then
-$\mathit{loop}$ from $c_0$ under Definition~\ref{def:step} with rigid motion:
+\subsection{The write window}\label{sec:window}
+
+\begin{lemma}\label{lem:window}
+Suppose both colours are flipped, $\lambda_\kappa \neq 1$ for both colours, and
+$\lambda_\kappa = 0 \Rightarrow \lambda_{\ov\kappa} \neq 0$. Then $A$ does not
+solve rendezvous.
+\end{lemma}
+
+The idea is that a robot that has just Looked and begun writing a flipped
+colour is \emph{frozen}: it stands still, and its light can be read as either
+colour. The adversary keeps one robot frozen while the other Looks, always
+reading its own colour.
+
+\begin{proof}
+Say that robot $i$ is \emph{frozen at $u$ owing $v$} when it has performed \BW{}
+but not \EW, with $r_i.\mathit{ncol} \neq r_i.\mathit{col}$, $r_i.\mathit{pos} =
+u$ and $r_i.\mathit{dest} = v$. Let $I_i$ be the set of configurations in which
+robot $i$ is frozen at some $u$ and robot $j = 1-i$ is idle at some $w \neq u$.
+
+\emph{Prefix.} Start both robots idle with a common colour $\kappa_0$ at $0$ and
+$1$. Let $r_0$ Look, reading $\kappa_0$ off the idle $r_1$, and perform \BW.
+Since $\kappa_0$ is flipped, this enters $I_0$.
+
+\emph{Turns.} From a configuration of $I_i$, with robot $j$ of colour $\kappa$
+at $w$, a \emph{turn} consists of three parts.
 \begin{enumerate}
-\item every event is enabled and every observation is legal, i.e.\ $\gamma \in
-  \mathrm{Col}(o)$ and $p \in \mathrm{Pos}(o)$;
-\item no \Look{} has $p$ equal to the looker's own position;
-\item no configuration reached is gathered;
-\item writing $c$ for the configuration after $\mathit{prefix}$ and $c'$ for the
-  one after $\mathit{loop}$, there is $\varphi(z) = \alpha z + \beta$ with
-  $\alpha \neq 0$ and $c' = \varphi(c)$;
-\item each robot performs at least one \EM{} event in $\mathit{loop}$.
+\item Robot $j$ completes $k \in \{0, 1, 2\}$ whole cycles. Each starts with a
+  Look at robot $i$ that reads $j$'s current colour. This is legal: robot $i$
+  is inside a window that flips its light, so both colours are readable. The
+  $m$-th cycle uses $\lambda_m = \lambda_\kappa$ for odd $m$ and
+  $\lambda_{\ov\kappa}$ for even $m$, since each cycle flips $j$'s colour. It
+  takes $j$ from $w_{m-1}$ to $w_m = w_{m-1} + \lambda_m(u - w_{m-1})$, where
+  $w_0 = w$.
+\item Robot $j$ Looks once more, reading its own colour, and performs \BW. It
+  is now frozen at $w_k$.
+\item Robot $i$ performs \EW, \BM, \EM, landing at $v$, where it is idle.
 \end{enumerate}
-\end{definition}
+If $v \neq w_k$, the turn ends in $I_j$.
 
-Conditions 1--5 are decidable by rational arithmetic, with no search: the
-observations are supplied, so the check is a replay, and $\varphi$ in condition
-4 is determined by any two distinct coordinates and then verified.
+During the turn, robot $i$ stands at $u$ and robot $j$ at points $w_m$, which
+differ from $u$ because $w_m - u = (1-\lambda_m)(w_{m-1} - u)$ and $\lambda_m
+\neq 1$. After robot $i$ lands, the robots stand at $v$ and $w_k$. So the turn is
+gather-free and no Look is co-located, provided $v \neq w_k$. The adversary
+chooses $k$ to ensure this:
+\begin{itemize}
+\item if $v \neq w$, take $k = 0$;
+\item if $v = w$ and $\lambda_\kappa \neq 0$, take $k = 1$: then $w_1 - w =
+  \lambda_\kappa (u - w) \neq 0$;
+\item if $v = w$ and $\lambda_\kappa = 0$, take $k = 2$: then $w_1 = w$ and
+  $w_2 - w = \lambda_{\ov\kappa}(u - w) \neq 0$.
+\end{itemize}
+
+\emph{Rounds.} A round from $I_0$ is a turn into $I_1$ followed by a turn back
+into $I_0$. It contains an \EM{} by each robot, and Lemma~\ref{lem:rounds}
+applies with $I = I_0$.
+\end{proof}
+
+A turn does not close up to an affine map, and different choices of $k$ produce
+different trajectories. Lemma~\ref{lem:rounds} is what makes this harmless.
+Section~\ref{sec:table} shows a periodic instance.
+
+\section{Proof of the main theorem}\label{sec:proof}
 
 \begin{proof}[Proof of Theorem~\ref{thm:main}]
-Let $A \in \Alg$ and let $P$ be its apart-rule-set. The file
-\texttt{certificate.json} carries a certificate for each of the $1296$
-apart-rule-sets, and \texttt{check\_certificate.py} verifies that all
-$1296$ are valid and that the apart-rule-sets they carry are pairwise distinct
-and exhaust the $1296$ possibilities. Take the certificate for $P$. By
-conditions 1 and 3 its replay is a gather-free execution; by condition 2 and
-Lemma~\ref{lem:apart} it is an execution of $A$ itself, not merely of the
-algorithm it was found for; by conditions 4 and 5 and Lemma~\ref{lem:loop} its
-loop iterates to a fair gather-free infinite execution of $A$. Rigid motion is
-used throughout, so this holds for every $\delta$.
+Distinguish cases on $\nu$ and $\lambda$.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+case & condition & adversary \\
+\midrule
+1 & some colour $\kappa$ kept, $\lambda_\kappa \neq 1$ & sequential (Lemma~\ref{lem:seq}) \\
+2 & some colour $\kappa$ kept, $\lambda_\kappa = 1$ & synchronous, $S = \{\kappa\}$ (Lemma~\ref{lem:sync}) \\
+3 & both flipped, $\lambda_\White, \lambda_\Black \neq \frac12$ & synchronous, $S = \Cols$ (Lemma~\ref{lem:sync}) \\
+4 & both flipped, $\lambda_h = \frac12$, $\lambda_{\ov h} = 1$ & in flight (Lemma~\ref{lem:flight}) \\
+5 & both flipped, $\lambda_h = \frac12$, $\lambda_{\ov h} \neq 1$ & write window (Lemma~\ref{lem:window}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+The cases are exhaustive, and in each the hypotheses of the lemma hold. In case
+2, $\lambda_\kappa = 1 \neq \frac12$ and $\nu_\kappa = \kappa$. In case 5, both
+fractions differ from $1$, and if $\lambda_\kappa = 0$ then $\kappa = \ov h$,
+so $\lambda_{\ov\kappa} = \lambda_h = \frac12 \neq 0$. Points 1--3 of the
+theorem hold for all four adversaries.
 \end{proof}
 
-\subsection{Shape of the certificates}
+On the rule-table algorithms, the five cases split the $1296$ apart-rule-sets
+into $648$, $324$, $144$, $72$ and $108$.
 
-\begin{center}
-\begin{tabular}{lr}
-\toprule
-apart-rule-sets certified & $1296$ of $1296$ \\
-algorithms covered & $1296 \times 1296 = 1\,679\,616$ \\
-events in the file & $69\,803$ \\
-\quad of which \Look{} events & $14\,891$ \\
-loop length (events) & min $10$, max $130$, total $43\,970$ \\
-prefix length (events) & max $134$ \\
-largest numerator, denominator & $2\,097\,151$, $2\,097\,152$ \\
-loops with $|\alpha| < 1$ (contracting) & $827$ \\
-loops with $|\alpha| \geq 1$ & $469$ \\
-file size & $1\,574\,280$ bytes \\
-\bottomrule
-\end{tabular}
-\end{center}
+\section{Which powers the adversary uses}\label{sec:sharp}
 
-A contracting loop is an execution in which the two robots converge to a common
-point without ever occupying it --- gather-free in the sense of
-Definition~\ref{def:gathered}, which is what the task demands.
+\paragraph{Co-located and mixed-colour behaviour.} Never used. No Look is
+co-located, and every Look reads the looking robot's own colour. The theorem
+therefore holds whatever the algorithm does on co-location or on reading the
+other colour.
 
-The generator is asked to avoid Definition~\ref{def:places} --- the convention
-that a Look may find a robot at an interior point of its path --- wherever it
-can, searching first in the model without it and falling back only where that
-fails. It matters very little how much it uses:
+\paragraph{Non-rigid motion.} Never used: every move is rigid, so the theorem
+holds for every $\delta$.
 
-\begin{center}
-\begin{tabular}{lr}
-\toprule
-certificates reading a robot away from where it stands & $2$ \\
-\quad the apart-rule-sets concerned & $802$, $1112$ \\
-\quad \Look{} events doing so, in the whole file & $4$ \\
-certificates using a reading inside a write window & $605$ \\
-\bottomrule
-\end{tabular}
-\end{center}
+\paragraph{Initial configuration.} Both robots start idle at $0$ and $1$, with a
+common colour that the adversary chooses: the kept colour in cases 1--2, either
+colour in case 3, $\ov h$ in case 4, either colour in case 5.
 
-So $1294$ of the $1296$ certificates would remain valid in a model where a Look
-always finds the other robot exactly where it stands, even mid-move. The price
-of this preference is size: asked instead to take the first witness it finds,
-the generator produces a file of $39\,984$ events with no denominator above
-$1024$, but then $1091$ of the certificates read a robot away from its position.
-The smaller file is reproducible with \texttt{make\_certificate.py 8 -{}-full}.
+\paragraph{Regular lights.} Only the write-window adversary (case 5) reads a
+light while it is being written. The other three never do: every read is of an
+idle robot, of a robot between its \Look{} and its \BW, or of a robot in flight
+after its \EW. All of these return the published colour. Cases 1--4 are
+therefore refuted under \emph{atomic} lights too, which gives the following
+corollary. It is argued here but not formalised, since the Lean model has
+regular lights only.
 
-\subsection{An example}
+\begin{corollary}\label{cor:atomic}
+In the model of Section~\ref{sec:model} with atomic lights, i.e.\ with
+$\mathrm{Col}(o) = \{o.\mathit{col}\}$ always, a two-colour algorithm that
+solves rendezvous flips both colours on reading its own colour, with $\lambda_h = \frac12$ for one
+colour $h$ and $\lambda_{\ov h} \neq 1$ for the other.
+\end{corollary}
 
-The loop certified for apart-rule-set $248$ --- which is one of the two that
-\emph{do} solve rendezvous under atomic lights --- is twenty events long and
-closes under $z \mapsto z/4 + 1/4$:
+The two rule-sets that solve rendezvous with atomic lights, $248$ and $798$,
+carry $162$ rule-table algorithms. Both have this form, with $\lambda_{\ov h} =
+0$ (\Stay). Among the rule-table algorithms, $108$ apart-rule-sets satisfy the
+corollary's condition. Case 5 cannot dispense with the write window, since
+these algorithms defeat every atomic adversary.
 
-\begin{lstlisting}
-(W,W) -> ToHalf, become B     (B,W) -> ToOther, become B
-(W,B) -> Stay,   become W     (B,B) -> ToHalf,  become W
+\paragraph{Reading a robot in flight.} Only the in-flight adversary (case 4)
+reads a moving robot at an interior point of its path,
+Definition~\ref{def:places}. It does so once per round. For the $72$
+rule-table apart-rule-sets of case 4, the certificates of the first version
+avoid this convention for all but two, namely $802$ and $1112$. The companion
+note refutes $802$ with one partial move and no reading in flight. Whether the
+convention can be dropped in case 4 for arbitrary algorithms is open.
 
-r0.BeginWrite
-r1.Look sees r0 B@0   -> ToHalf to 1/2, become W
-r1.BeginWrite
-r1.EndWrite   colour now W
-r1.BeginMove to 1/2
-r1.EndMove    at 1/2
-r1.Look sees r0 W@0   -> Stay to 1/2, become B
-r0.EndWrite   colour now B
-r0.BeginMove to 0
-r0.EndMove    at 0
-r1.BeginWrite
-r0.Look sees r1 B@1/2 -> ToHalf to 1/4, become W
-r0.BeginWrite
-r0.EndWrite   colour now W
-r0.BeginMove to 1/4
-r0.EndMove    at 1/4
-r0.Look sees r1 W@1/2 -> Stay to 1/4, become B
-r1.EndWrite   colour now B
-r1.BeginMove to 1/2
-r1.EndMove    at 1/2
+\paragraph{Safe lights.} A safe light may return any colour to a Look that
+overlaps a write. Every read allowed by regular lights is also allowed by safe
+lights, so Theorem~\ref{thm:main} holds a fortiori for safe lights. This is not
+formalised separately.
+
+\section{The Lean formalisation}\label{sec:lean}
+
+Sections~\ref{sec:model}--\ref{sec:proof} are formalised in Lean~4
+(v4.28.0) with Mathlib, in the directory \texttt{lean/} of the repository. The
+main statement reads:
+
+\begin{lstlisting}[language={}]
+def Algorithm := Colour → Colour → ℝ → ℝ → Colour × ℝ
+
+theorem no_two_colour_algorithm (δ : ℝ) (A : Algorithm) :
+    ¬ SolvesRendezvous δ A
 \end{lstlisting}
 
-Both of \texttt{r1}'s Looks fall inside \texttt{r0}'s write window, and both of
-\texttt{r0}'s fall inside \texttt{r1}'s; each robot is shown whichever of the
-two admissible colours suits the adversary. No Look is co-located and no robot
-is read in flight. The robots halve their separation for ever and never meet.
-This is exactly the blindness that two colours make possible, and it is the
-reason the same rule-set is safe under atomic lights.
-
-\section{Validation}\label{sec:controls}
-
-The searches that produced the certificates are elaborate; the certificates
-themselves are not, and the proof depends only on the latter. Still, a checker
-that accepted anything would produce exactly this output, so the checker is
-itself tested.
-
-\paragraph{Independent replay.}
-\texttt{proof/check\_certificate.py} imports nothing from the rest of the
-development. It re-derives Definitions~\ref{def:colours}--\ref{def:gathered}
-from this text and replays the file. It reports \texttt{ALL CHECKS PASSED}:
-$1296$ of $1296$ valid, $1296$ distinct apart-rule-sets, none missing.
-
-\paragraph{The atomic control.}
-The same search machinery was run in the \emph{classical atomic} model ---
-truthful lights, no in-flight reading, and otherwise identical. There it finds a
-livelock for $1290$ of the $1296$ apart-rule-sets and \emph{fails} on six, with
-their state spaces fully exhausted at between $394$ and $619$ states. A
-machine that manufactures livelocks would not fail on six.
-
-\paragraph{Agreement with an independent implementation.}
-The Rust checker \texttt{fast\_check}, which works over a coarse
-\textsc{same}/\textsc{near}/\textsc{far} abstraction rather than exact
-rationals, reports that exactly two apart-rule-sets admit solutions under atomic
-lights, carried by $162$ full algorithms ($90$ and $72$ fillings of the
-co-located rules). Both are among the six survivors above. The two
-implementations share no code and agree.
-
-\paragraph{How much each convention is worth.}
-Running the whole sweep in the model with regular lights but \emph{no} in-flight
-reading --- every Look finds the other robot where it currently stands, even
-mid-move --- still settles $1294$ of the $1296$ apart-rule-sets. The two
-exceptions are $802$ and $1112$, and their state spaces are exhausted, not
-truncated, at $471$ states each. So Definition~\ref{def:places}, the most
-contestable ingredient of the model, is load-bearing for at most two
-apart-rule-sets out of $1296$. Of those two, $802$ is refuted in the companion
-note by an execution that uses regular lights, one partial move and no in-flight
-reading at all, which leaves $1112$ as the only apart-rule-set whose refutation
-here genuinely depends on the convention.
-
-\paragraph{Factoring the mechanisms.}
-Turning the two adversarial powers on and off separately, for the two
-apart-rule-sets that solve rendezvous atomically and for one that does not:
+Here \texttt{Colour} is \texttt{Bool}, and a Look event carries the colour and
+position read and the frame $z \mapsto s z + t$. \texttt{SolvesRendezvous}
+quantifies over infinite executions given as sequences of steps, as in
+Section~\ref{sec:model}.
 
 \begin{center}
-\begin{tabular}{llrr}
+\begin{tabular}{lp{8.2cm}r}
 \toprule
-apart-rule-set & model & states & fair cycles \\
+file & content & lines \\
 \midrule
-$248$, $798$ (atomic winners) & atomic, no in-flight & $394$ & $0$ \\
-$248$, $798$                  & atomic, in-flight    & $1698$ & $0$ \\
-$248$, $798$                  & regular, no in-flight & --- & $1$ \\
-$802$                          & atomic, no in-flight & $427$ & $0$ \\
-$802$                          & regular, no in-flight & $471$ & $0$ \\
-$802$                          & atomic, in-flight    & --- & $1$ \\
+\texttt{Model.lean} & Section~\ref{sec:model}: states, events, regular lights, gathering, fairness & $163$ \\
+\texttt{Run.lean} & Lemma~\ref{lem:rounds} & $265$ \\
+\texttt{Basic.lean} & standard Looks, $\nu$ and $\lambda$, bookkeeping & $157$ \\
+\texttt{Strategies.lean} & Lemmas~\ref{lem:sync}--\ref{lem:window} & $323$ \\
+\texttt{Main.lean} & Section~\ref{sec:proof} & $57$ \\
+\texttt{FixedUnit.lean} & Section~\ref{sec:fixed}: fixed units, unit Looks, Corollary~\ref{thm:fixed}(1) & $316$ \\
+\texttt{Zones.lean} & Theorem~\ref{thm:zones}, Corollary~\ref{cor:zones}, Theorem~\ref{thm:window}(1) & $656$ \\
+\texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
+\texttt{Chains.lean} & Lemmas~\ref{lem:simple} and~\ref{lem:chain} & $289$ \\
+\texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:classL} & $507$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The zeros are exhaustions, not truncations. The two mechanisms are independent
-and neither is redundant: the atomic winners fall only to the light ambiguity,
-while $802$ falls only to the in-flight reading. It also follows that in-flight
-reading does not break the atomic winners, so \texttt{fast\_check}'s atomic
-verdicts survive the richer model.
+Each round is checked symbolically, event by event. The positions are free
+variables, and the side conditions --- enabledness, legality of every read, no
+gathered configuration --- are discharged from the hypotheses on $\nu$ and
+$\lambda$. \verb|#print axioms| reports only \texttt{propext},
+\texttt{Classical.choice} and \texttt{Quot.sound}. There is no
+\texttt{sorry}, no \texttt{native\_decide} and no external data.
 
-\section{Robustness}\label{sec:robust}
+The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The last
+five prove the results of Section~\ref{sec:fixed}, in $1928$ lines.
 
-\paragraph{Initial colours.}
-Running the whole sweep from a single fixed initial colouring:
+What a reader must check by hand is that \texttt{Model.lean} says what
+Section~\ref{sec:model} says and, for Section~\ref{sec:fixed}, that the
+definitions at the head of \texttt{FixedUnit.lean} say what
+Definition~\ref{def:unit} and the one before it say. Everything else is checked
+by Lean's kernel.
+\texttt{Model.lean} is written to be read against this text: the definitions
+\texttt{ReadableCol}, \texttt{ReadablePos}, \texttt{Enabled},
+\texttt{Robot.after}, \texttt{Settled}, \texttt{Gathered}, \texttt{Initial} and
+\texttt{Execution.Fair} transcribe
+Definitions~\ref{def:colours}--\ref{def:gathered} one by one.
 
+In the Lean code, $\nu$ and $\lambda$ are \texttt{nc} and \texttt{lam}. The sets
+$I$ of Section~\ref{sec:adversaries} are \texttt{BothIdle} and \texttt{Frozen}.
+The four lemmas are \texttt{not\_solves\_fsync}, \texttt{not\_solves\_seq},
+\texttt{not\_solves\_flight} and \texttt{not\_solves\_window}, and
+Lemma~\ref{lem:rounds} is \texttt{not\_solves\_of\_rounds}. Its general form,
+\texttt{exists\_\allowbreak execution\_\allowbreak of\_\allowbreak rounds},
+also carries a property of every event
+of the rounds to the infinite execution; Section~\ref{sec:fixed} uses it to
+keep every frame at unit~$1$.
+
+\section{The rule-table case and the certificate}\label{sec:table}
+
+For the rule-table algorithms, Theorem~\ref{thm:main} was first proved by a
+certificate, the file \texttt{proof/\allowbreak certificate.json}. For each of the $1296$
+apart-rule-sets it gives an explicit finite execution whose loop returns to
+its own starting configuration up to an affine map. A validator,
+\texttt{proof/\allowbreak check\_certificate.py}, replays it. The certificate needed rigid
+motion to make such loops iterate, and the search behind it was controlled
+against the atomic model, where it correctly failed on the atomic solutions.
+That proof is now superseded, but it remains an independent check of the
+rule-table case, in a model transcribed separately and in exact rational
+arithmetic.
+
+The certificate's loop for apart-rule-set $248$ is a periodic instance of the
+write-window adversary, with $k = 1$ in every turn. The only difference is that
+each robot performs its \BW{} just after, rather than just before, the other
+robot completes its move. Set $248$ is one of the two
+that solve rendezvous with atomic lights, and its rules are:
+\begin{lstlisting}
+(W,W) -> Stay,    become B     (W,B) -> Stay,    keep W
+(B,W) -> ToOther, keep B       (B,B) -> ToHalf,  become W
+\end{lstlisting}
+(The first version of this note printed the first entry wrongly as
+\texttt{ToHalf}.) Here $\lambda_\Black = \frac12$ and $\lambda_\White = 0$. The
+loop starts with $r_0$ at $0$, about to write $\Black$ over $\White$ and owing
+no move, and with $r_1$ idle at $1$ with colour $\Black$.
+\begin{lstlisting}
+r0.BeginWrite                                      r0 frozen at 0
+r1.Look sees r0 B@0 -> ToHalf to 1/2, become W     one whole cycle
+r1.BeginWrite  r1.EndWrite  r1.BeginMove  r1.EndMove
+r1.Look sees r0 W@0 -> Stay at 1/2, become B
+r0.EndWrite  r0.BeginMove  r0.EndMove              r0 stays at 0
+r1.BeginWrite                                      r1 frozen at 1/2
+r0.Look sees r1 B@1/2 -> ToHalf to 1/4, become W   one whole cycle
+r0.BeginWrite  r0.EndWrite  r0.BeginMove  r0.EndMove
+r0.Look sees r1 W@1/2 -> Stay at 1/4, become B
+r1.EndWrite  r1.BeginMove  r1.EndMove              r1 stays at 1/2
+\end{lstlisting}
+Every Look falls inside the other robot's write window and reads the looker's
+own colour. The configuration returns to its start under $z \mapsto z/4 +
+1/4$, and the robots converge without ever meeting. With atomic lights, the
+first Look of each turn would be illegal: it reads a colour that the frozen
+robot has chosen but not yet published. That is how this rule-set escapes every
+atomic adversary.
+
+\section{Fixed units}\label{sec:fixed}
+
+Section~\ref{sec:model} lets the adversary choose a robot's frame afresh at
+every Look, unit included. This section keeps each robot's unit fixed. A robot
+can then measure distances, and an algorithm may behave differently at
+different distances. The main result is that this does not help the algorithms
+of class~$\mathcal{L}$, in which a robot that reads its own colour stays, heads
+for the midpoint, or heads for the other robot. Which of the three it does,
+and its next colour, may depend on the measured distance in any way
+(Theorem~\ref{thm:classL}). For arbitrary moves we prove the same under several
+hypotheses (Section~\ref{sec:beyond}). The general case is open.
+
+\subsection{The model}
+
+Fix units $u_0, u_1 > 0$. An execution has \emph{units $u$} if every Look of
+robot $i$ uses a frame $\varphi(z) = s z + t$ with $|s| = u_i$. The orientation
+(the sign of $s$) and the origin $t$ are still chosen at every Look.
+
+\begin{definition}[Fixed units]
+$A$ solves rendezvous \emph{with fixed units} if, for all $u_0, u_1 > 0$, every
+fair infinite execution with units $u$ from an initial configuration reaches a
+gathered configuration. $A$ solves rendezvous \emph{with a common known unit}
+if this holds for $u_0 = u_1 = 1$.
+\end{definition}
+
+Each requirement is weaker than the one before. Solving rendezvous in the sense
+of Section~\ref{sec:model} implies solving it with fixed units, which implies
+solving it with a common known unit. With a common known unit the algorithm can
+use absolute distances. An impossibility for a common known unit is therefore
+the strongest of the three, and every result of this section is of that kind.
+
+\begin{definition}[Unit Look, distance-indexed entries]\label{def:unit}
+A Look of robot $i$ that reads position $p \neq r_i.\mathit{pos}$ is a
+\emph{unit Look} when its frame is $\varphi(z) = r_i.\mathit{pos} + \sigma z$,
+where $\sigma = \pm 1$ is the sign of $p - r_i.\mathit{pos}$. For a colour
+$\kappa$ and $x > 0$, define $\nu_\kappa(x)$ and $\lambda_\kappa(x)$ by
+\[
+  A(\kappa, \kappa, 0, x) = \bigl(\nu_\kappa(x),\ x\,\lambda_\kappa(x)\bigr).
+\]
+The entry $(\kappa, x)$ \emph{keeps} if $\nu_\kappa(x) = \kappa$ and
+\emph{flips} otherwise. It \emph{stays}, \emph{halves} or \emph{reaches} if
+$\lambda_\kappa(x)$ is $0$, $\frac12$ or $1$. A \emph{halve-and-flip} entry
+halves and flips.
+\end{definition}
+
+In a unit Look the robot stands at $0$ and sees the other robot at $x = |p -
+r_i.\mathit{pos}|$, the true distance. If it reads its own colour $\kappa$, it
+adopts $\nu_\kappa(x)$ and heads for the point a fraction $\lambda_\kappa(x)$ of
+the way towards the other robot. These are the entries of
+Section~\ref{sec:entries}, now indexed by the distance.
+
+The proof of Section~\ref{sec:proof} does not carry over. Each of its
+adversaries multiplies the gap by a fixed factor per round, and an algorithm can
+change its behaviour exactly at the distances that adversary passes through. The
+adversaries of this section are adaptive instead: at each step they consult the
+entries at the distances the robots have actually reached. They all give both
+robots the unit $1$, take only unit Looks, move the robots rigidly, and let
+every Look read the looking robot's own colour. So every execution below has
+properties 1--3 of Theorem~\ref{thm:main}, every result holds for every
+$\delta$, and nothing is assumed about what the algorithm does on reading the
+other colour or at co-location.
+
+\subsection{Class $\mathcal{L}$ with distance-dependent rules}
+
+\begin{theorem}\label{thm:classL}
+Let $A$ be a two-colour algorithm and let $X > 0$. Suppose that
+$\lambda_\kappa(x) \in \{0, \frac12, 1\}$ for both colours $\kappa$ and every
+$0 < x \le X$. Then, for every $\delta$, $A$ does not solve rendezvous with a
+common known unit, and so not with fixed units either.
+\end{theorem}
+
+The hypothesis says that a robot that reads its own colour at a distance of at
+most $X$ stays, halves or reaches. The next colour $\nu_\kappa(x)$ and the
+choice among the three moves are arbitrary functions of $\kappa$ and $x$. They
+need not be periodic, monotone or measurable. The rule-table algorithms of
+Section~\ref{sec:table} are the case where nothing depends on $x$. The
+theorem also covers every table indexed by distance bands, such as the octave
+algorithms of Section~\ref{sec:octave}, for any number of bands.
+
+The proof combines three adversaries, Lemmas~\ref{lem:simple},
+\ref{lem:chain} and~\ref{lem:relay}. Only the last one is specific to
+class~$\mathcal{L}$.
+
+\subsection{Three adversaries}\label{sec:three}
+
+\paragraph{Simple runs.} Let both robots be idle and apart, with a common
+colour $\kappa$, at distance $x$. Two kinds of steps lead to a configuration
+of the same form.
+\begin{itemize}
+\item A \emph{synchronous step}, allowed when $\lambda_\kappa(x) \neq \frac12$:
+  both robots Look before either writes, then both move. They adopt
+  $\nu_\kappa(x)$, and the distance becomes $|1 - 2\lambda_\kappa(x)|\,x \neq 0$.
+\item A \emph{solo step}, allowed when the entry keeps and $\lambda_\kappa(x)
+  \neq 1$: one robot completes a cycle while the other stays idle. The colour is
+  still $\kappa$, and the distance becomes $|1 - \lambda_\kappa(x)|\,x \neq 0$.
+\end{itemize}
+A \emph{simple run} is a sequence of such steps. No step is allowed exactly at
+the halve-and-flip entries.
+
+\begin{lemma}[Endless simple run]\label{lem:simple}
+If some colour and distance start an infinite simple run, $A$ does not solve
+rendezvous with a common known unit. In the execution, no Look reads a light
+during a write or a robot in flight.
+\end{lemma}
+
+\begin{proof}
+Apply Lemma~\ref{lem:rounds}, with every Look a unit Look, to the set $I$ of
+configurations in which both robots are idle and apart, with a common colour
+and at a distance from which an infinite simple run starts. From such a
+configuration, a \emph{step by robot $j$} is the first step of that run: the
+synchronous step, or the solo step taken by robot $j$. Both robots measure the
+same distance, so either may take a solo step. The configuration reached is in
+$I$, and robot $j$ has completed a cycle. A round is a step by robot $0$
+followed by a step by robot $1$. No configuration reached is gathered: for a
+synchronous step this is the argument of Lemma~\ref{lem:sync}, and in a solo
+step the robots stand at distinct points throughout. Every Look reads an idle
+robot, or a robot between its \Look{} and its \BW.
+\end{proof}
+
+\begin{corollary}\label{thm:fixed}
+$A$ does not solve rendezvous with a common known unit in each of these cases:
+\begin{enumerate}
+\item $A$ has no halve-and-flip entry;
+\item some entry keeps and stays, or keeps and reaches;
+\item at some distance, each colour stays or reaches.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+In case~1 every simple run is endless. In case~2, a solo step at a
+keep-and-stay entry changes nothing, and a synchronous step at a keep-and-reach
+entry swaps the robots. In case~3, a synchronous step leaves both robots in
+place or swaps them. In each case the distance is unchanged, so the run goes
+on.
+\end{proof}
+
+Case~1 covers the robots that never change colour on reading their own colour,
+in particular robots without lights. For them the adversary is the classical
+argument behind Suzuki and Yamashita's impossibility: both robots act unless
+the algorithm heads for the midpoint, and then only one does. Since no Look
+reads a light during a write, Lemma~\ref{lem:simple} and its corollary hold
+with atomic lights as well. So, with atomic lights too, an algorithm that
+solves rendezvous with fixed units has a halve-and-flip entry, as
+Corollary~\ref{cor:atomic} requires when frames are chosen per Look. The
+statement with atomic lights is argued, not formalised.
+
+\paragraph{The keep-and-halve chain.} A robot that keeps its colour publishes
+nothing when it moves. If it also halves, two robots that Look at once head for
+the same point, and that is the only danger.
+
+\begin{lemma}[Keep-and-halve chain]\label{lem:chain}
+Suppose that, for some colour $\kappa$, entries $(\kappa, x)$ that keep and
+halve exist at arbitrarily small distances $x$. Then $A$ does not solve
+rendezvous with a common known unit. In the execution, both robots have colour
+$\kappa$ throughout, and no Look reads a light during a write.
+\end{lemma}
+
+\begin{proof}
+Let $I$ be the set of configurations in which both robots are idle with colour
+$\kappa$, at $a \neq b$, where the entry at distance $d = |b - a|$ keeps and
+halves. Let $m$ be the midpoint and $e = (b - a)/d$. Choose $k \le d/3$ such
+that $(\kappa, k)$ keeps and halves. The round is:
+\begin{enumerate}
+\item both robots Look, and both head for $m$;
+\item robot $0$ moves to $m$, and robot $1$ takes off for $m$;
+\item robot $0$ Looks, seeing robot $1$ in flight at $m + k e$, and moves to
+  $m + \frac k2 e$;
+\item robot $0$ Looks again, seeing robot $1$ in flight at $m + \frac{3k}{2} e$,
+  again at distance $k$, and moves to $m + k e$;
+\item robot $1$ lands on $m$.
+\end{enumerate}
+The two points at which robot $1$ is seen lie on its path, because $\frac{3k}2
+\le \frac d2$. Every Look reads $\kappa$, truthfully, at distance $d$ or $k$,
+so no robot changes colour. Robot $0$ has left $m$ before robot $1$ lands
+there, and no configuration is gathered. At the end both robots are idle at
+distance $k$, in $I$.
+\end{proof}
+
+Lemma~\ref{lem:chain} assumes nothing about the other entries of the algorithm.
+It reads no light during a write, so it holds with atomic lights too.
+
+It does lean on Definition~\ref{def:places}. Steps~3 and~4 read the same
+flight, and the second Look sees robot $1$ \emph{farther} from its destination
+than the first did. The definition allows this: each Look may see a robot in
+flight at any point of its path, much as a regular register may return a new
+value and then an old one. A model in which successive Looks see a moving robot
+at successive points would not. No other proof in this note reads a flight
+twice. Under that stricter reading, an algorithm that is of
+class~$\mathcal{L}$ at every distance is still refuted by
+Lemma~\ref{lem:simple}, Lemma~\ref{lem:relay} or Theorem~\ref{thm:zones},
+unless one colour keeps and halves at arbitrarily small distances while the
+other reaches at the top of a range where it always flips.
+Section~\ref{sec:octave} reports that the stricter adversary still refutes
+every band table with two or three bands.
+
+\paragraph{The relay.} Below a distance where every entry flips, each Look
+starts a write window that flips the light. During that window the robot's
+light reads as either colour, so its partner can read its own colour off it.
+The adversary keeps one robot inside such a window at all times.
+
+\begin{lemma}[Relay]\label{lem:relay}
+Suppose that, for some $\varepsilon > 0$, every entry $(\kappa, x)$ with $0 <
+x \le \varepsilon$ flips and has $\lambda_\kappa(x) \in \{0, \frac12, 1\}$.
+Then $A$ does not solve rendezvous with a common known unit.
+\end{lemma}
+
+\begin{proof}
+All moves go towards the other robot or stay, so no distance ever exceeds the
+initial one. We start below $\varepsilon$, and every entry consulted is one of
+the hypothesis. By Corollary~\ref{thm:fixed}(3) we may assume:
+\begin{equation}\label{eq:half}
+\text{at each distance $x \le \varepsilon$, the entry of at least one colour
+halves.}
+\end{equation}
+
+A \emph{relay state} $(u, v, w)$ is a configuration in which one robot, the
+\emph{frozen} one, stands at $u$ between its \BW{} and its \EW, owing a move to
+$v$, and the other, the \emph{active} one, is idle at $w \notin \{u, v\}$. Let
+$f$ be the colour the frozen robot is leaving and $c$ the colour of the active
+robot. The state is \emph{fatal} if $c = f$, $v$ is the midpoint of $u$ and
+$w$, the entry $(c, |u-w|)$ halves, and the entry $(\ov c, |u-w|/2)$ reaches.
+Let $I$ be the set of relay states that are not fatal.
+
+In a relay state the active robot can read its own colour off the frozen robot,
+whatever the colours. Let $\lambda = \lambda_c(|u-w|)$, so that a Look sends it
+to $D = w + \lambda(u - w)$. A \emph{handover} is: the active robot Looks and
+performs its \BW; then the frozen robot completes its cycle and lands on $v
+\neq w$. The roles are now exchanged: the new frozen robot stands at $w$,
+owing a move to $D$, and the new active robot is idle at $v$. From a state of
+$I$ the adversary proceeds as follows.
+
+\emph{Case 1: $D \neq v$, and the state $(w, D, v)$ is not fatal.} A handover
+leads to $I$.
+
+\emph{Case 2: $D \neq v$, and the state $(w, D, v)$ is fatal.} Then $D$ is the
+midpoint of $w$ and $v$. Since $D \in \{w, \frac{u+w}2, u\}$ and $v \neq w$,
+either $\lambda = \frac12$ and $u = v$, or $\lambda = 1$ and $v = 2u - w$. In
+the second sub-case fatality says that both colours reach at distance $|u-w|$,
+against~\eqref{eq:half}. So $u = v$: the frozen robot is not going to move, and
+the entry $(\ov c, |u-w|/2)$ reaches. The active robot first completes a cycle.
+It halves, to the midpoint $m$ of $u$ and $w$, and now has colour $\ov c$.
+Then a handover: it heads for $u$, and the frozen robot completes its cycle
+without moving. The robot at $u$ now stands on the destination of the new
+frozen robot. This is the situation of case~3, which continues from there.
+
+\emph{Case 3: $D = v$.} Then $\lambda \neq 0$. After a handover, the robot that
+has just landed stands on $v$, which is the destination of the new frozen
+robot. Let $u'$ be the place of that frozen robot, $d = |u' - v|$, $c'$ the
+colour of the robot on $v$ and $f'$ the colour the frozen robot is leaving. The
+robot on $v$ must have left $v$, or owe a move away from it, when the frozen
+robot lands.
+\begin{itemize}
+\item If $(c', d)$ halves, it completes a cycle and moves to the midpoint of
+  $v$ and $u'$.
+\item If $(c', d)$ stays, it completes a cycle, flipping in place.
+  By~\eqref{eq:half} the entry $(\ov{c'}, d)$ halves, and it completes a second
+  cycle, to the same midpoint.
+\item If $(c', d)$ reaches and $c' = f'$, the robots \emph{cross}. The robot on
+  $v$ Looks, heading for $u'$, and performs its \BW. The frozen robot completes
+  its cycle and lands on $v$; the two robots stand together, but one still owes
+  a move. That one takes off for $u'$. The robot now on $v$ Looks at it in
+  flight, one third of the way to $u'$, and performs its \BW. Both robots have
+  flipped once since they shared the colour $c'$, so this Look reads its own
+  colour. Finally the robot in flight lands on $u'$.
+\end{itemize}
+In the first two cases the frozen robot is unchanged and the active robot is at
+the midpoint of $v$ and $u'$, so $v$ is not the midpoint of the frozen and
+active robots, and the state is in $I$. After a crossing the frozen robot
+stands at $v$ and owes a move to $v$, to $v + \frac16(u' - v)$ or to $v +
+\frac13(u' - v)$, and the active robot is at $u'$. None of these three points
+is $u'$ or the midpoint of $v$ and $u'$, so the state is in $I$. This is the
+only Look of the proof that reads a robot in flight.
+
+It remains to see that the last possibility, $(c', d)$ reaches and $c' \neq
+f'$, does not occur. In case~3 reached from $I$, we have $c' = \ov f$ and $f' =
+c$, so $c' \neq f'$ means $c = f$. If $\lambda = \frac12$, then $v$ is the
+midpoint of $u$ and $w$, $d = |u-w|/2$, and $(\ov c, d)$ reaches: the state we
+started from was fatal. If $\lambda = 1$, then $v = u$ and $d = |u - w|$, and
+both $(c, d)$ and $(\ov c, d)$ reach, against~\eqref{eq:half}. In case~3
+reached from case~2, the robot on $u$ has colour $c' = c$ and the frozen robot
+is leaving $f' = \ov c$; the entry $(\ov c, |u-w|/2)$ reaches, so
+by~\eqref{eq:half} the entry $(c, |u-w|/2)$ halves.
+
+In every case the robot that was frozen completes a cycle, the other robot is
+frozen at the end, and the state is in $I$. Two such steps form a round. No
+configuration is gathered: the robots stand at distinct points, except during a
+crossing, where the robot standing on $v$ owes a move away when the other lands
+there.
+
+To enter $I$, start from both robots idle with colour $\kappa$ at distance $d
+\le \varepsilon$, and let robot $0$ Look and perform its \BW. If $(\kappa, d)$
+stays, or halves while $(\ov\kappa, d/2)$ does not reach, this is a state of
+$I$. If $(\kappa, d)$ reaches, robot $1$ stands on robot $0$'s destination with
+the colour robot $0$ is leaving, and the crossing of case~3 leads to $I$.
+Otherwise $(\ov\kappa, d/2)$ reaches: start instead with colour $\ov\kappa$ at
+distance $d/2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:classL}]
+Suppose $A$ solves rendezvous with a common known unit. By
+Corollary~\ref{thm:fixed}(2), no entry keeps and stays, or keeps and reaches.
+So every entry at distance at most $X$ that keeps also halves. By
+Lemma~\ref{lem:chain}, for each colour $\kappa$ there is $\varepsilon_\kappa
+\in (0, X]$ below which no entry $(\kappa, x)$ keeps. Lemma~\ref{lem:relay},
+with $\varepsilon = \min(\varepsilon_\White, \varepsilon_\Black)$, gives a
+contradiction.
+\end{proof}
+
+Section~\ref{sec:proof} needed four adversaries for the table algorithms. Here
+the relay alone refutes every table in which both colours flip, including the
+two shapes that the in-flight and write-window adversaries handled separately.
+The fatal state is where the shape of case~4 shows: a robot that halves, facing
+a colour that reaches at half the distance. The relay does not start there, and
+none of its steps leads there.
+
+A measured distance could, in principle, carry what a third colour carries: a
+robot that flips and then halves shows its partner the old colour at distance
+$x$, the new colour at $x$, and the new colour at a distance shrinking to
+$x/2$, and with a unit the partner can tell $x$ from $x/2$. The companion note
+shows that three colours suffice with regular lights. The relay shows why this
+does not transfer. The distance is shared by the two robots, not owned by one
+of them, and each handover changes it while one robot is frozen inside its
+window.
+
+\subsection{Arbitrary moves}\label{sec:beyond}
+
+Without the hypothesis on $\lambda$, Lemmas~\ref{lem:simple}
+and~\ref{lem:chain} still apply, but Lemma~\ref{lem:relay} does not: a move by
+an arbitrary fraction can make two destinations coincide in more ways, and can
+take the robots out of the range where every entry flips. We have the following
+partial results. Say that colour $\kappa$ \emph{flips up to $x$} if every entry
+$(\kappa, y)$ with $0 < y \le x$ flips.
+
+\begin{theorem}[Flip zones]\label{thm:zones}
+Suppose that, whenever a colour $\kappa$ flips up to $x$,
+\begin{enumerate}
+\item the entry $(\kappa, x)$ does not reach, and
+\item the entry $(\ov\kappa, x)$ does not both flip and stay.
+\end{enumerate}
+Then $A$ does not solve rendezvous with a common known unit. If every
+$\lambda_\kappa(x)$ lies in $[0, 1]$, condition~1 alone suffices.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+By Lemma~\ref{lem:simple} we may assume that every simple run of solo steps
+ends at an entry that flips. The invariant is: both robots idle and apart with
+a common colour, or one robot frozen in a flipping write window while the other
+stands idle \emph{on its destination} $V$, with the colour the frozen robot is
+about to take. From both idle, the adversary takes a simple step if one is
+allowed. At a halve-and-flip entry both robots Look, one moves to the midpoint
+$V$, and the other stays frozen: this is the second form.
+
+In the second form, let $\kappa$ be the colour of the robot on $V$ and $x$ its
+distance to the frozen robot. If some entry $(\kappa, y)$ with $y \le x$ keeps,
+the frozen robot takes off, and the robot on $V$ Looks at it in flight at
+distance $y$. It keeps its colour and owes a move away from $V$, so the other
+may land; both end idle with colour $\kappa$. Otherwise $\kappa$ flips up to
+$x$. By condition~1 the robot on $V$ can complete a cycle without landing on
+the frozen robot. It then runs solo cycles, reading its own colour through the
+window, until an entry flips, and Looks. If its destination is not $V$, both
+robots complete their moves and end idle with a common colour. If it is $V$,
+the frozen robot lands on $V$ and the roles are exchanged, in the second form
+again. Condition~2, or convexity, excludes the one bad case: a robot standing
+on $V$ whose flipping entry sends it nowhere.
+\end{proof}
+
+\begin{corollary}\label{cor:zones}
+$A$ does not solve rendezvous with a common known unit if each colour is kept
+at arbitrarily small distances, or if no entry that flips stays or reaches.
+\end{corollary}
+
+Two more results carry the last two adversaries of
+Section~\ref{sec:adversaries} over to distance-indexed entries.
+
+\begin{theorem}\label{thm:window}
+$A$ does not solve rendezvous with a common known unit in each of these cases:
+\begin{enumerate}
+\item every entry flips, none reaches, and at no distance do both colours stay
+  (the write window);
+\item for some colour $o$ and some $X > 0$, at every distance up to $X$ the
+  entry of $o$ flips and reaches and the entry of $\ov o$ flips and halves (the
+  in-flight livelock).
+\end{enumerate}
+\end{theorem}
+
+Case~2 is also a special case of Lemma~\ref{lem:relay}; the livelock gives a
+second, shorter proof of it. Case~1 allows any fractions other than $1$.
+
+\begin{corollary}[Distance-independent entries]\label{cor:const}
+If $\nu_\kappa$ and $\lambda_\kappa$ do not depend on $x$, then $A$ does not
+solve rendezvous with a common known unit.
+\end{corollary}
+
+\begin{proof}
+There are four cases.
+\begin{itemize}
+\item Some colour is kept. Then its entry reaches, or solo steps go on for
+  ever: Corollary~\ref{thm:fixed}(2) or Lemma~\ref{lem:simple}.
+\item Both colours flip and neither halves: Corollary~\ref{thm:fixed}(1).
+\item Both flip, one halves and the other reaches:
+  Theorem~\ref{thm:window}(2).
+\item Both flip, one halves and the other does not reach:
+  Theorem~\ref{thm:window}(1).\qedhere
+\end{itemize}
+\end{proof}
+
+So an algorithm can only gain from a fixed unit through entries that really
+depend on the distance. The mixed-colour entries may depend on it freely: they
+are never consulted.
+
+\paragraph{What is open.} Whether \emph{every} two-colour algorithm fails with
+fixed units. By the results above, an algorithm $A$ that solves rendezvous with
+a common known unit would have all of the following:
+\begin{itemize}
+\item a halve-and-flip entry, and no endless simple run;
+\item same-colour entries that depend on the distance;
+\item a colour $\kappa$ that flips up to some $x$, such that $(\kappa, x)$
+  reaches or $(\ov\kappa, x)$ flips and stays;
+\item at arbitrarily small distances, an entry whose fraction is not $0$,
+  $\frac12$ or $1$.
+\end{itemize}
+The difficulty with arbitrary fractions is that a robot can move by an
+absolute length, whatever the distance at which it sees its partner. Reading a
+robot in flight at a different point then no longer changes the destination,
+and that is what the adversaries use to keep two destinations apart.
+
+A second open variant keeps each robot's \emph{orientation} as well as its
+unit. The adversaries above choose the orientation at every Look. If the two
+robots have fixed mirror-image orientations, each sees on which side the other
+stands, the two always agree on it, and it changes when the robots swap places,
+which the relay and the simple runs make them do. An algorithm could use that
+side as a shared bit. Section~\ref{sec:octave} reports a search that finds no
+such algorithm.
+
+\subsection{In Lean}
+
+\texttt{FixedUnit.lean} defines \texttt{UnitFrame u}, the property of an event
+that a Look of robot $i$ has $|s| = u_i$, the requirements
+\texttt{SolvesRendezvousFixedUnit} and \texttt{SolvesRendezvousUnitOne}, and
+the entries \texttt{ncU} and \texttt{lamU}, that is $\nu$ and $\lambda$.
+Theorem~\ref{thm:classL} reads:
+\begin{lstlisting}[language={}]
+theorem no_rendezvous_classL_near {X : ℝ} (hX : 0 < X)
+    (hL : ∀ κ x, 0 < x → x ≤ X →
+      lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
+    ¬ SolvesRendezvousUnitOne δ A
+\end{lstlisting}
 \begin{center}
-\begin{tabular}{lrr}
+\begin{tabular}{@{}ll@{}}
 \toprule
-initial colouring & certified & not certified \\
+statement & Lean name \\
 \midrule
-$(\White,\White)$ & $1294$ & $2$ \\
-$(\Black,\Black)$ & $1294$ & $2$ \\
-$(\White,\Black)$ & $1212$ & $84$ \\
-$(\Black,\White)$ & $1212$ & $84$ \\
+Theorem~\ref{thm:classL} & \texttt{no\_rendezvous\_classL\_near} \\
+Lemma~\ref{lem:simple} & \texttt{no\_rendezvous\_of\_endless\_simple\_run} \\
+Corollary~\ref{thm:fixed}(1) & \texttt{no\_rendezvous\_of\_no\_halve\_flip} \\
+Corollary~\ref{thm:fixed}(2) & \texttt{no\_rendezvous\_of\_endless\_keep\_run} \\
+Corollary~\ref{thm:fixed}(3) & \texttt{no\_rendezvous\_of\_stay\_or\_reach\_at} \\
+Lemma~\ref{lem:chain} & \texttt{no\_rendezvous\_of\_keep\_halve\_nearby} \\
+Lemma~\ref{lem:relay} & \texttt{no\_rendezvous\_of\_flip\_classL\_zone} \\
+Theorem~\ref{thm:zones} & \texttt{no\_rendezvous\_of\_flip\_zones} \\
+Theorem~\ref{thm:zones}, convex & \texttt{no\_rendezvous\_of\_convex} \\
+Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
+ & \texttt{no\_rendezvous\_of\_flip\_partway} \\
+Theorem~\ref{thm:window}(1) & \texttt{no\_rendezvous\_of\_always\_flip} \\
+Theorem~\ref{thm:window}(2) & \texttt{no\_rendezvous\_of\_reach\_and\_halve} \\
+Corollary~\ref{cor:const} & \texttt{no\_rendezvous\_of\_distance\_independent} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each depends on the three standard axioms only. The relay invariant is
+\texttt{Relay}, its step \texttt{relay\_step}, and the crossing
+\texttt{crossSeg}. The statements about atomic lights are argued in the text,
+not formalised.
+
+\subsection{Cross-checks by search}\label{sec:octave}
+
+\paragraph{Octave algorithms.} An \emph{octave algorithm} with $m$ bands
+measures the distance $x$ in its own unit $u_i$ and reads only its band,
+$\beta(x) = \lfloor \log_2 (x / u_i) \rfloor \bmod m$. It is a table
+\[
+  (\text{own colour},\ \text{read colour},\ \beta) \longmapsto
+  (\text{next colour},\ \mu),
+\]
+with $\mu$ a fraction of the way towards the other robot, chosen among
+\Stay, \ToHalf{} and \ToOther{} ($\mu = 0, \frac12, 1$). A co-located robot
+stays and keeps its colour. By Theorem~\ref{thm:classL} no octave algorithm
+solves rendezvous with a common known unit, for any $m$. The searches below
+were run before that proof was found. They remain as an independent check of
+it, and as evidence about what it does not cover.
+
+\paragraph{The explorer.} The search runs an explorer forward from both
+robots idle, at distance $1$,
+$\frac32$, $2$ or $3$ and with any colours. Positions are exact rationals, and
+both robots have unit $1$. It applies \Async{} scheduling and regular lights. A
+Look at a robot in flight
+finds it at an endpoint of its path, at the midpoint, at the looking robot's
+own position if that lies on the path, or at points on and between the looking
+robot's band boundaries. Every move is rigid. States are identified up to
+translation, reflection and scaling by $2^m$, all of which preserve the bands.
+An algorithm is refuted when the explored graph contains a reachable strongly
+connected component that holds events of both robots and no gathered state.
+Repeated forever, it is a fair gather-free execution, rescaled by a power of
+$2^m$ in each period. The explorer refutes all $1296$ apart-rule-sets of
+Section~\ref{sec:table}, read as octave algorithms with constant entries, and
+does not refute the three-colour regular-light solution \textsf{Regular3} of
+the companion note within $100\,000$ states.
+
+\paragraph{Whole tables, full adversary.} With $m = 2$ there are $6^8 =
+1\,679\,616$ octave algorithms. Removing those with an endless simple run
+or band-independent same-colour entries, and identifying tables up to renaming
+the colours and shifting the bands, leaves $27$ classes of same-colour entries.
+With all $1296$ choices of the other entries, this gives $34\,992$ candidates
+(script \texttt{proof/\allowbreak fixed\_\allowbreak unit\_\allowbreak
+search.py}, at most $100\,000$ states per candidate).
+\begin{center}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+class & adversary & candidates & not refuted \\
+\midrule
+$m = 2$, all candidates & full & $34\,992$ & $0$ \\
+$m = 3$, random sample & full & $20\,000$ & $0$ \\
+$m = 2$, moves $-1$, $\frac34$ added, sample & full & $20\,000$ & $0$ \\
+$m = 2$, all candidates & atomic lights & $34\,992$ & $1$ \\
+$m = 2$, all candidates & no Look in flight & $34\,992$ & $12$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The move $\mu = -1$ steps away, doubling the gap, and $\mu = \frac34$ quarters
+it; these tables are outside class~$\mathcal{L}$. The last two rows are
+ablations on the same candidates. With atomic lights the excluded constant
+tables include the atomic solutions $248$ and $798$, and the one survivor
+reached the cap. The twelve survivors without Looks in flight are different:
+their explorations close with no fair gather-free cycle.
+
+\paragraph{Same-colour entries, own-colour adversary.} Every adversary of this
+section reads only the looking robot's own colour. The explorer can be
+restricted in the same way: a Look is allowed only if it reads the robot's own
+colour, and never at co-location. A candidate is then the same-colour half of a
+table, $(\text{own colour}, \beta) \mapsto (\text{next colour}, \mu)$, and all
+of them can be enumerated (script \texttt{proof/\allowbreak own\_\allowbreak
+colour\_\allowbreak search.py}).
+\begin{center}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+class & adversary & tables & not refuted \\
+\midrule
+$m = 2$, all & own colour & $1\,296$ & $0$ \\
+$m = 3$, all & own colour & $46\,656$ & $0$ \\
+$m = 4$, random sample & own colour & $20\,000$ & $0$ \\
+$m = 2$, moves $-1$, $\frac34$ added, all & own colour & $10\,000$ & $0$ \\
+$m = 2$, all & own colour, no Look in flight & $1\,296$ & $3$ classes \\
+$m = 3$, all & own colour, no Look in flight & $46\,656$ & $14$ classes \\
+$m = 2$, all & own colour, flights read in order & $1\,296$ & $0$ \\
+$m = 3$, all & own colour, flights read in order & $46\,656$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+So the mixed-colour entries play no role in these classes either, as
+Theorem~\ref{thm:classL} says, and this extends to the two extra moves, which
+the theorem does not cover. Without Looks in flight some tables survive, with
+closed explorations. For $m = 2$ they are the table in which both colours flip,
+one halving and one reaching, and two tables in which \White{} keeps and halves
+in one band, halves and flips in the other, and \Black{} reaches and flips in
+at least one band. Lemma~\ref{lem:chain} and the crossing of
+Lemma~\ref{lem:relay} are where the proof reads a robot in flight. In the last
+two rows, once a robot has been seen in flight, later Looks during that flight
+see it only at its landing point. All tables are still refuted, so the
+out-of-order reads of Lemma~\ref{lem:chain} are a convenience of that proof,
+at least for these tables.
+
+The three lemmas split the tables as follows.
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+refuted by & $m = 2$ & $m = 3$ & $m = 4$ \\
+\midrule
+an endless simple run (Lemma~\ref{lem:simple}) & $1\,191$ & $45\,151$ & $1\,660\,191$ \\
+the keep-and-halve chain (Lemma~\ref{lem:chain}) & $80$ & $1\,380$ & $18\,800$ \\
+the relay (Lemma~\ref{lem:relay}) & $25$ & $125$ & $625$ \\
+\midrule
+all same-colour tables & $1\,296$ & $46\,656$ & $1\,679\,616$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-No apart-rule-set lacks a certificate from \emph{both} same-colour starts, so
-Theorem~\ref{thm:main} survives the convention that the robots start with a
-common colour, provided the adversary may choose which colour.
+The script \texttt{proof/\allowbreak relay\_\allowbreak check.py} replays the
+relay of Lemma~\ref{lem:relay}, written independently of the Lean text, against
+a direct implementation of the model. The table is a pseudo-random function of
+the exact distance, not a band table. Over about $10\,000$ runs of $40$ relay
+steps each, every event is enabled, every Look reads the robot's own colour at a
+readable place, and no configuration is gathered.
 
-\paragraph{The non-rigid parameter.}
-Not used: all certificates are rigid, so the theorem holds for every $\delta$
-simultaneously, and non-rigid motion is extra adversarial power that is never
-spent.
-
-\paragraph{Co-located rules.}
-Not used: condition 2 of validity, with Lemma~\ref{lem:apart}.
-
-\section{Towards a Lean formalisation}\label{sec:lean}
-
-The argument was shaped to be mechanisable by reflection with a certificate,
-which is the standard pattern for a statement of this kind: a small amount of
-mathematics, a verified checker, and a large data file.
-
-\paragraph{Definitions.} $\mathbb{Q}$ for positions; \texttt{Colour := Fin 2},
-\texttt{Move := Fin 3}, \texttt{Phase := Fin 5}; a structure for the robot state
-and \texttt{Config := RobotState} $\times$ \texttt{RobotState}; \texttt{Algorithm
-:= Bool} $\to$ \texttt{Colour} $\to$ \texttt{Colour} $\to$ \texttt{Colour}
-$\times$ \texttt{Move}. Section~\ref{sec:model} is intended to be transcribed
-directly.
-
-\paragraph{The step relation.} Definition~\ref{def:step} as an inductive
-relation \texttt{Step : Algorithm} $\to$ \texttt{Config} $\to$ \texttt{Fin 2}
-$\to$ \texttt{Event} $\to$ \texttt{Config} $\to$ \texttt{Prop}. For the checker
-one also wants the executable \texttt{stepOf : Algorithm} $\to$ \texttt{Config}
-$\to$ \texttt{EventRecord} $\to$ \texttt{Option Config} together with a
-soundness lemma \texttt{stepOf \_ c e = some c'} $\to$ \texttt{Step \_ c \_ \_
-c'}. This is the only bureaucratic part.
-
-\paragraph{The three lemmas.} Lemmas~\ref{lem:affine}--\ref{lem:apart} are the
-mathematical content, and all three are short. Lemma~\ref{lem:affine} is a case
-analysis over five events with the only real work in the \Look{} case, where
-affineness of the three destination rules is used. Lemma~\ref{lem:loop} builds
-the infinite execution: in Lean it is most naturally a coinductive stream, or a
-function $\mathbb{N} \to$ \texttt{Config} defined by $k \mapsto \varphi^{k / n}
-(d_{k \bmod n})$, with fairness discharged from condition 5.
-
-\paragraph{Reflection.} Define \texttt{checkCert : Cert} $\to$ \texttt{Bool}
-implementing conditions 1--5 and prove
-\begin{align*}
-  \texttt{checkCert}\ \kappa = \texttt{true} \;\longrightarrow\;
-  &\text{every } A \text{ whose apart-rule-set is } \kappa.P\\
-  &\text{admits a fair gather-free infinite execution.}
-\end{align*}
-Then evaluate \texttt{checkCert} on the $1296$ records and on the completeness
-check that their apart-rule-sets exhaust $6^4$. The arithmetic stays small ---
-nothing exceeds $2^{21}$, and every rational arises from halving --- so kernel
-reduction is plausible; \texttt{native\_decide} is the fallback, at the cost of
-trusting the compiler. The \texttt{-{}-full} variant of the certificate is
-$43\%$ smaller with denominators under $1024$, at the cost of leaning on
-Definition~\ref{def:places} in $1091$ places instead of two.
-
-\paragraph{The certificate as data.} \texttt{proof/certificate.json} is
-$1.6$~MB. For Lean it is better emitted as a \texttt{def} of a list of
-structures with numerals, which \texttt{make\_certificate.py} can be asked to do
-instead of JSON. Splitting it into a few files keeps elaboration times sane.
-
-\paragraph{What is \emph{not} needed.} No real analysis, no limits, no
-topology, no measure of progress, and no search. In particular the flight
-segment of Definition~\ref{def:places} never has to be quantified over: the
-certificate supplies the observed point, and the only obligation is the
-inequality $\mathit{lo} \leq p \leq \mathit{hi}$.
+\paragraph{Fixed orientation.} For the second open variant of
+Section~\ref{sec:beyond}, \texttt{own\_\allowbreak colour\_\allowbreak
+search.py} can give the robots fixed mirror-image orientations and let the
+table also read the side on which the other robot stands (option
+\texttt{-{}-sides}). With the side alone, all $1296$ same-colour
+tables are refuted by the own-colour adversary. With two bands and the side, a
+random sample of $30\,000$ of the $6^8$ same-colour tables is refuted. This is
+evidence only.
 
 \section{Scope, and what is not claimed}\label{sec:scope}
 
 \begin{enumerate}
-\item The theorem is relative to the model of Section~\ref{sec:model}. Two
-conventions carry weight and are stated plainly: a Look may read a robot in
-flight at an interior point of its path (Definition~\ref{def:places}), and
-transient coincidence is not rendezvous (Definition~\ref{def:gathered}).
-\item The first of those two conventions is barely used. Only two of the $1296$
-certificates read a robot away from where it stands, at four \Look{} events in
-the whole file, and a sweep of the model \emph{without} that convention settles
-$1294$ of the $1296$ apart-rule-sets outright. Of the two exceptions, $802$ is
-refuted in the companion note by an execution using regular lights, one partial
-move and no reading of a moving robot, so a reader who rejects
-Definition~\ref{def:places} loses exactly one apart-rule-set, $1112$, and with it
-the $1296$ algorithms carrying it. The second convention,
-Definition~\ref{def:gathered}, is used throughout and cannot be dispensed with;
-but it is the \emph{generous} reading, which only makes the theorem stronger.
-\item Nothing here is claimed about more than two robots, more than one
-dimension, more than two colours, or about \emph{safe} lights.
-\item The validator and the model transcription are the author's reading of the
-task. They are independent of the search machinery, but not independent of that
-reading --- which is the gap a formalisation would close, and the reason for
-Section~\ref{sec:lean}.
-\item Conversely, no step of the proof relies on a search failing to find
-something. The companion note's one-sidedness caveat does not apply here.
+\item The theorem is relative to the model of Section~\ref{sec:model}, and the
+  Lean statement to its transcription in \texttt{Model.lean}.
+\item Frames are chosen by the adversary at every Look. With fixed units
+  (Section~\ref{sec:fixed}) the theorem is proved for class~$\mathcal{L}$ and
+  under the hypotheses of Section~\ref{sec:beyond}; for arbitrary algorithms
+  it is open. There too the orientation is chosen at every Look: robots that
+  also keep their orientation are not covered.
+\item Algorithms are deterministic. Randomised algorithms are not covered.
+\item Two conventions carry weight. A Look may read a robot in flight at an
+  interior point of its path (Definition~\ref{def:places}); only case 4 uses
+  this, and with fixed units Lemmas~\ref{lem:chain} and~\ref{lem:relay} and
+  Theorem~\ref{thm:zones}. Lemma~\ref{lem:chain} also lets two Looks see one
+  flight at points out of order. Transient coincidence is not rendezvous
+  (Definition~\ref{def:gathered}); this convention is the generous reading, and
+  only makes the theorem stronger.
+\item Nothing is claimed about more than two robots, more than one dimension
+  or more than two colours.
+\item No step of any proof relies on a search failing to find something. The
+  searches of Section~\ref{sec:octave} are cross-checks, and evidence about
+  the open cases.
 \end{enumerate}
 
 \appendix
 \section{Reproduction}
 
-\begin{lstlisting}[style=code]
-cd proof
+\begin{lstlisting}
+cd lean
+lake exe cache get          # prebuilt Mathlib, if not already present
+lake build                  # checks the whole development
+# print the axioms of the main theorem:
+echo 'import RegularLights
+#print axioms RegularLights.no_two_colour_algorithm
+#print axioms RegularLights.no_rendezvous_classL_near
+#print axioms RegularLights.no_rendezvous_of_flip_zones' > Axioms.lean
+lake env lean Axioms.lean
 
-# validate the certificate -- this is the proof
+# the certificate of the first version (rule-table algorithms only)
+cd ../proof
 python3 check_certificate.py
 
-# regenerate it from scratch (a few minutes on 8 cores)
-python3 make_certificate.py 8            # prefers in-flight-free witnesses
-python3 make_certificate.py 8 --full     # smaller, but leans on Definition 4
+# Section 9.6, whole tables (each run 12-17 minutes on 8 cores)
+python3 fixed_unit_search.py
+python3 fixed_unit_search.py --m 3 --sample 20000 --seed 1
+python3 fixed_unit_search.py --moves SHOAT --sample 20000 --seed 2
+python3 fixed_unit_search.py --atomic
+python3 fixed_unit_search.py --no-flight
 
-# the searches behind it, and the controls
-python3 full_sweep.py 12000 8        # all 1296, the full model
-python3 sweep_control.py atomic off 40000 8    # the atomic control
-python3 sweep_control.py regular off 60000 8   # cost of the in-flight convention
-python3 witness_sweep.py 8           # replay every witness
-python3 start_sweep.py 8             # fixed initial colourings
-python3 l3_check.py                  # the 27 rule-sets specific to regular lights
-python3 l3_controls.py               # the factored controls
-
-# the independent Rust checker, for the atomic comparison
-cargo build --release --bin fast_check
-./target/release/fast_check full 2 --light atomic  search | grep -c SOLUTION
-./target/release/fast_check full 2 --light regular search | tail -3
+# Section 9.6, own-colour adversary (seconds to ten minutes each)
+python3 own_colour_search.py --m 2
+python3 own_colour_search.py --m 3
+python3 own_colour_search.py --m 4 --sample 20000
+python3 own_colour_search.py --m 2 --moves SHOAT
+python3 own_colour_search.py --m 3 --no-flight
+python3 own_colour_search.py --m 3 --monotone
+python3 own_colour_search.py --m 3 --classify
+python3 own_colour_search.py --m 1 --sides
+python3 own_colour_search.py --m 2 --sides --sample 30000
+python3 relay_check.py
 \end{lstlisting}
 
 \end{document}

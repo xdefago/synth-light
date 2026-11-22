@@ -81,8 +81,8 @@ needs, and that was validated against \textsc{Spin} itself. The search returns
 exactly seven solutions up to colour renaming, all of them obeying the rule and
 all re-verified with \textsc{Spin}; the rule shrinks the candidate space by a
 factor of $19\,683$ while losing none of them, and makes four- and five-colour
-searches tractable, yielding a further $39\,182$ four-colour algorithms --- a
-lower bound, for the reason given in Section~\ref{sec:defect}. A
+searches tractable, yielding a further $39\,762$ four-colour algorithms, $580$
+of which only the repaired checker of Section~\ref{sec:defect} certifies. A
 notable corollary is that Viglietta's
 \emph{retain rule}, a standard filter in this area, is incompatible with regular
 lights: it excludes every known regular-light algorithm, including \textsf{Reg4}
@@ -182,8 +182,8 @@ Viglietta's retain rule}: not one of the $157\,464$ three-colour algorithms
 obeying the retain rule is certified, and every regular-light algorithm known to
 us violates it;
 \item \textbf{a structural theorem} (Observation~\ref{obs:frozen}) on why three
-colours is a special case, and at least $39\,182$ four-colour algorithms
-(Section~\ref{sec:defect});
+colours is a special case, and $39\,762$ certified four-colour algorithms
+(Sections~\ref{sec:fourcolour} and~\ref{sec:defect});
 \item \textbf{four complete classifications} (Section~\ref{sec:classified}):
 three colours is optimal for regular lights, since all $1\,679\,616$ two-colour
 algorithms are refuted; no three-colour class-$\mathcal{L}$ algorithm tolerates
@@ -547,7 +547,8 @@ which has not been repaired and which contains defect~1 verbatim ---
 \texttt{obs.same\_position = position == SAME} --- together with the collapse of
 an in-flight \ToHalf{} or \ToOther{} to \textsf{MISS}. Agreement with a
 reference that carries the defect cannot witness its repair. Separately, on
-$20\,000$ distance-aware three-colour algorithms drawn across the residue the
+$20\,000$ distance-aware three-colour algorithms drawn across the residue
+(the $537$ apart-rule classes of Section~\ref{sec:status}) the
 corrected checker and the dual are disjoint, with no algorithm both certified
 and refuted.
 
@@ -598,7 +599,7 @@ the seven three-colour solutions & \textbf{unchanged} & re-run, identical set \\
 $162$ two-colour atomic solutions & \textbf{unchanged} & re-run \\
 two-colour regular and safe zeros & \textbf{unchanged} & re-run \\
 \textsf{Reg4}, \textsf{Reg6}, \textsf{Regular3} & \textbf{unchanged} & still certified \\
-$39\,182$ four-colour solutions & \textbf{a lower bound} & see below \\
+$39\,182$ four-colour solutions & \textbf{all kept, $580$ added} & re-run, see below \\
 $299\,538$ five-colour solutions & \textbf{a lower bound} & not re-drawn \\
 every \textsc{no} in Table~\ref{tab:classified} & unaffected & by construction \\
 every \textsc{yes} cell of Table~\ref{tab:classified} & \textbf{re-run} & except the five-colour row \\
@@ -607,10 +608,34 @@ every \textsc{yes} cell of Table~\ref{tab:classified} & \textbf{re-run} & except
 \end{center}
 
 The four-colour census is the only figure we have found to move, which is not
-the same as the only one that moves: nothing exhibits the absence of others. A
-four-colour algorithm of the rule exists that the old checker refused and the
-corrected one certifies, so $39\,182$ is a lower bound on that count and the
-census is being re-run. The five-colour regular-light sample of
+the same as the only one that moves: nothing exhibits the absence of others. It
+has been re-run with the corrected checker, exhaustively over the rule at
+clauses~1--3 and again at clauses~1--4, on a cluster. Both runs return the same
+set of $39\,762$ classes, and the checker of Section~\ref{sec:checker}
+reproduces that set exactly on the eight-core M2, in $67$~seconds at
+clauses~1--4. It contains every one of the $39\,182$ found before
+the repair and $580$ that the old checker refused, so the repair lost nothing
+and added $580$. The refuter of Section~\ref{sec:dual} refutes none of the
+$580$, and on $260$ of them it exhausts its quotient graph. They are, however,
+the weakest certificates in this note. Like every certificate here they are
+theorems about rigid motion only, and none of the $39\,762$ is certified for
+non-rigid motion; that is a silence, not a refutation. Unlike the others, the
+$580$ are certified only from the initial configurations of
+Section~\ref{sec:model}, where each robot is about to \Look{}. A stricter check starts instead from every abstract configuration in
+which the robots are together or near, mid-cycle included. That is what a
+certificate needs in order to cover the end of a non-rigid execution once the
+robots are close enough that every move lands on target. It certifies exactly
+the $39\,182$ earlier algorithms and none of the $580$. Why it rejects the
+$580$ --- which mid-cycle configuration defeats them, and whether a real
+execution can reach it --- has not been examined. The same census re-derived
+the other certified sets of this note on the cluster and found them unchanged:
+the seven three-colour solutions, from the whole class-$\mathcal{L}$ space as
+well as from the rule; the $162$ two-colour atomic classes; and, with atomic
+lights, the empty set of two-colour class-$\mathcal{L}$ solutions. It also
+re-checked every algorithm it
+certified under safe lights and certified none.
+
+The five-colour regular-light sample of
 Table~\ref{tab:pattern} is a certification count of the same kind, drawn with
 the same checker before the repair, and it has not been re-drawn; it is starred
 for that reason and carries the same exposure. Note that being
@@ -798,8 +823,10 @@ exactly one of the two rules is a \ToOther{} and the other a \Stay{}.
 
 Every four-colour solution found so far satisfies clause~4, and it is vacuous at
 three colours, so adding it costs nothing on either palette. At three colours
-that is a statement about the complete answer; at four it is a statement about a
-census that Section~\ref{sec:defect} has reopened. It is in any case a mined
+that is a statement about the complete answer; at four it is a statement about
+every algorithm of clauses~1--3 that the abstraction certifies, since the
+census over clauses~1--3 and over clauses~1--4 return the same $39\,762$
+(Section~\ref{sec:defect}). It is in any case a mined
 regularity, not a proof: what
 Observation~\ref{obs:frozen} forces is only that \emph{at least} one rule of each
 opposite pair move.
@@ -807,7 +834,7 @@ opposite pair move.
 Clause~4 replaces $3^{\,k^2-2k}$ free moves by $3^k$ (the predecessor rules) times
 $2^{\,k(k-3)/2}$ (one bit per opposite pair), and the tool offers it as
 \texttt{-{}-pattern opp}. On four colours this cuts $136\,048\,896$ candidates to
-$6\,718\,464$ while recovering all $39\,182$ solutions then known --- a
+$6\,718\,464$ while recovering all $39\,762$ certified solutions --- a
 $20\times$ saving for nothing.
 
 \subsection{Enumerating the rule}
@@ -928,9 +955,9 @@ $157\,464$ algorithms obeying Viglietta's retain rule, \emph{none} is certified.
 \label{obs:retain}
 Every regular-light rendezvous algorithm known to us violates the retain rule:
 \textsf{Reg6} (in $15$ of its $36$ rules), \textsf{Reg4}, all $42$ three-colour
-solutions, and all $39\,182$ four-colour solutions of
-Section~\ref{sec:fourcolour} known at the time of the census
-(Section~\ref{sec:defect}). Consequently the retain-rule filter excludes every
+solutions, and all $39\,762$ four-colour solutions of
+Section~\ref{sec:fourcolour}, including the $580$ that only the repaired
+checker certifies (Section~\ref{sec:defect}). Consequently the retain-rule filter excludes every
 regular-light algorithm known to us, and in the one space where it has been
 searched exhaustively it certified none.
 \end{observation}
@@ -958,7 +985,7 @@ already in \Ssync{}.
 colours & lights & candidates & solutions & time \\
 \midrule
 3 & regular & $19\,683$          & $7$            & instant \\
-4 & regular & $6\,718\,464$      & $39\,182^{*}$  & $57$\,s \\
+4 & regular & $6\,718\,464$      & $39\,762$      & $67$\,s \\
 4 & safe    & $6\,718\,464$      & $0$            & $94$\,s \\
 5 & regular & $20\,000\,000$ sampled & $299\,538^{*}$ & $8$\,min \\
 5 & safe    & $100\,000\,000$ sampled & $0$       & $46$\,min \\
@@ -970,10 +997,10 @@ the rule; the five-colour rows are uniform random samples of its
 $5\,904\,900\,000$ candidates. The safe-light row has since been superseded: the
 campaign reported below exhausts the larger clause-1--3 space, which contains
 this one. One of the four-colour solutions was spot-checked with
-\textsc{Spin}. The starred counts are the two regular-light certification counts
-here; both predate the repair of Section~\ref{sec:defect} and are lower bounds.
-The four-colour census is being re-run; the five-colour sample has not been
-re-drawn.}
+\textsc{Spin}. The four-colour regular-light count is the corrected checker's,
+re-run after the repair of Section~\ref{sec:defect}: it keeps all $39\,182$
+found before it and adds $580$. The starred count predates the repair, is a
+lower bound, and has not been re-drawn.}
 \label{tab:pattern}
 \end{table}
 
@@ -1284,12 +1311,16 @@ counter-example --- has been computed outside it.
 The three-colour \emph{safe}-light result now covers the whole distance-aware
 space, for the reason given in Section~\ref{sec:classified}; the regular-light
 one does not, being over class $\mathcal{L}$, which is $9^9$ of the $9^{18}$.
-This is open question~4.
+A sweep of the whole three-colour regular-light distance-aware space is under
+way and about three-quarters done (Section~\ref{sec:status}). It will not
+close the question on its own: $11\,731\,068$ of the algorithms it has
+finished are left \textsc{undecided}. Above three colours nothing has been
+run. This is open question~4.
 \item \emph{Regular lights inside the rule, above three colours.} The bullets
 of Table~\ref{tab:status} are all safe-light rows. At four colours with regular
-lights the abstraction certifies at least $39\,182$ of the $136\,048\,896$
-classes and the dual has not been run there, so the remainder --- at most
-$136\,009\,714$ classes --- is in neither class; at five colours neither
+lights the abstraction certifies $39\,762$ of the $136\,048\,896$
+classes and the dual has not been run there, so the remainder ---
+$136\,009\,134$ classes --- is in neither class; at five colours neither
 procedure has been run at all.
 \item \emph{Six colours and beyond}, where no campaign of either kind has been
 run.
@@ -1330,7 +1361,7 @@ results are over the rule, which covers about $1.8\times10^{-8}$ of the
 four-colour class-$\mathcal{L}$ space and about $5\times10^{-15}$ of the
 five-colour one. What can be said beyond the refutations is that across the
 three palettes the rule is a productive source of regular-light algorithms ---
-seven, at least $39\,182$, and a density measured at $1.5\times 10^{-2}$ before
+seven, $39\,762$, and a density measured at $1.5\times 10^{-2}$ before
 the repair of Section~\ref{sec:defect} --- and yields nothing whatsoever for
 safe lights. The safe-light half of that sentence is the firmer one: it rests on
 completely classified rows, where every algorithm the abstraction does not
@@ -1435,9 +1466,8 @@ performing the \ToOther{} on $(\White{},\Red{})$ advances its own colour by
 
 \begin{observation}
 \label{obs:overshoot}
-In all seven three-colour solutions and in all $39\,182$ four-colour solutions
-found under the rule before the repair of Section~\ref{sec:defect}, the meeting
-colour $h$, upon seeing $\mathit{succ}(h)$,
+In all seven three-colour solutions and in all $39\,762$ four-colour solutions
+found under the rule, the meeting colour $h$, upon seeing $\mathit{succ}(h)$,
 advances by \emph{at least two} steps in the cycle: it never retains its colour
 and never advances by only one.
 \end{observation}
@@ -1519,29 +1549,32 @@ here; \textsf{Reg6} was separately confirmed under \Async{} regular, and
 
 \subsection{Four colours}
 
-The same rule, enumerated at four colours, yields at least $39\,182$ algorithms
-up to colour renaming (Section~\ref{sec:fourcolour}), one of which was
-spot-checked with \textsc{Spin}; the census is being re-run for the reason given
-in Section~\ref{sec:defect}, and everything below is a statement about the
-$39\,182$ it has already produced. Three things are worth saying about that
-family.
+The same rule, enumerated at four colours, yields $39\,762$ algorithms up to
+colour renaming that the corrected abstraction certifies
+(Section~\ref{sec:fourcolour}), one of which was spot-checked with
+\textsc{Spin}. They are the $39\,182$ found before the repair of
+Section~\ref{sec:defect} and $580$ that only the repaired checker certifies;
+that section says why the $580$ carry the weaker certificate. Three things are
+worth saying about the family.
 
 First, it does not contain \textsf{Reg4}, which fails clause~3; so these are
-$39\,182$ four-colour algorithms genuinely different in shape from the one in the
+$39\,762$ four-colour algorithms genuinely different in shape from the one in the
 literature, all of them dispensing with a transient colour in favour of the
 clause~3 colour change.
 
-Second, all $39\,182$ satisfy clause~4 in its sharp asymmetric form, and all of
+Second, all $39\,762$ satisfy clause~4 in its sharp asymmetric form, and all of
 them overshoot: the meeting colour, on seeing its successor, advances by at least
-two steps. Neither was imposed by the enumeration used to find them.
+two steps. Clause~4 is not imposed by the enumeration over clauses~1--3, which
+returns the same $39\,762$, and the overshoot is imposed by neither.
 
 Third, not one of them tolerates safe lights, and here the statement is a
 refutation rather than a silence --- and it does not depend on the census at
 all. Table~\ref{tab:classified} sweeps the whole clause-1--3 space with the dual
 procedure under safe lights and refutes all $136\,048\,896$ classes of it, so
 \emph{every} algorithm of the four-colour rule, certified or not, carries an
-explicit fair gather-free execution under safe lights. Whatever the re-run
-census returns, not one of its members will tolerate them. This is the largest
+explicit fair gather-free execution under safe lights. The re-run census also
+re-checked each of its $39\,762$ members with safe lights and certified none,
+which is consistent with the refutation but weaker than it. This is the largest
 family on which the two procedures speak at once, each member certified with
 regular lights and refuted with safe ones.
 
@@ -1555,7 +1588,7 @@ since clause~4 is vacuous at three colours and biting at four.
 The results above rest on campaigns of three different strengths, and it matters
 which is which. Table~\ref{tab:status} separates them.
 
-\begin{table}[ht]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -1569,21 +1602,24 @@ model & lights & space & status & outcome & cl. \\
 2 colours, distance-aware           & atomic  & $1\,679\,616$       & exhaustive, no reductions & $324$ & $\bullet$ \\
 3 colours, class $\mathcal{L}$      & regular & $387\,420\,489$     & exhaustive                & $\mathbf{42}$ & $\bullet$ \\
 3 colours, class $\mathcal{L}$      & safe    & $387\,420\,489$     & exhaustive                & none & $\bullet$ \\
-4 colours, rule (clauses 1--3)      & regular & $136\,048\,896$     & exhaustive over the rule  & $39\,182^{*}$ & \\
+4 colours, rule (clauses 1--3)      & regular & $136\,048\,896$     & exhaustive over the rule  & $39\,762$ & \\
 4 colours, rule (clauses 1--3)      & safe    & $136\,048\,896$     & exhaustive over the rule  & none &$\bullet$ \\
-4 colours, rule (clauses 1--4)      & regular & $6\,718\,464$       & exhaustive over the rule  & $39\,182^{*}$ & \\
+4 colours, rule (clauses 1--4)      & regular & $6\,718\,464$       & exhaustive over the rule  & $39\,762$ & \\
 4 colours, rule (clauses 1--4)      & safe    & $6\,718\,464$       & exhaustive over the rule  & none &$\bullet$ \\
 5 colours, rule (clauses 1--4)      & regular & $5\,904\,900\,000$  & sample of $2\times10^7$   & $299\,538^{*}$ & \\
 5 colours, rule (clauses 1--4)      & safe    & $5\,904\,900\,000$  & exhaustive, subsumed below & none & $\bullet$ \\
 5 colours, rule (clauses 1--3)      & safe    & $1.09\times10^{13}$ & exhaustive, $59$ core-days both ways & none & $\bullet$ \\
 \midrule
+3 colours, distance-aware           & regular & $2.08\times10^{11}$ & in progress, $396$ of $537$ parts & $\geq 1.14\times10^{9}$ & \\
 5 colours, rule (clauses 1--3)      & regular & $1.09\times10^{13}$ & not run --- a census, not an answer & --- & \\
 \bottomrule
 \end{tabular}
-\caption{Every campaign behind this note. Starred outcomes predate the repair of
-Section~\ref{sec:defect} and are lower bounds, as in Table~\ref{tab:pattern};
-for the unstarred ones that section records which were re-run and which are
-unaffected by construction. ``Exhaustive'' means over the whole
+\caption{Every campaign behind this note. The starred outcome predates the
+repair of Section~\ref{sec:defect} and is a lower bound, as in
+Table~\ref{tab:pattern}; for the unstarred ones that section records which were
+re-run and which are unaffected by construction. The four-colour regular-light
+outcomes are the census re-run after the repair; $580$ of them are certified
+only from the initial configurations of Section~\ref{sec:model}. ``Exhaustive'' means over the whole
 model; ``exhaustive over the rule'' means over the cyclic phase rule of
 Section~\ref{sec:rule}, which is a restriction; a sample is uniform and with
 replacement. A bullet in the last column marks a space that is
@@ -1605,7 +1641,12 @@ row. The five-colour
 safe-light row over clauses~1--3 is the campaign of
 Section~\ref{sec:fourcolour}; it subsumes the clause-4 row above it, which is why
 that row is marked exhaustive although only a sample of it was ever drawn
-directly. The last row is not run and is unlikely to be worth running: over that
+directly. The three-colour distance-aware row with regular lights is still
+running: its space is the $537 \times 9^9$ algorithms that apart-independence
+leaves of the $9^{18}$ --- every co-located filling of each of $537$
+apart-rule classes, which is also its unit --- and its outcome counts the
+algorithms certified in the $396$ parts finished as of 20 November 2026, so it
+is a lower bound until the sweep ends (see below). The last row is not run and is unlikely to be worth running: over that
 space regular lights are known to be richly solvable, so it would produce a
 census of order $10^8$ algorithms rather than an answer.}
 \label{tab:status}
@@ -1689,6 +1730,76 @@ counter. The solutions file is the only other witness, and the copy we have
 carries no payload --- consistent with the zero, and what an empty file would
 look like, but an empty file cannot corroborate the number it is empty of.
 
+\paragraph{The three-colour distance-aware sweep with regular lights.} This is
+the one campaign still running, and we record where it stood on 20 November
+2026. It starts from the collapse of Section~\ref{sec:classified}, applied
+where it does not settle everything. Re-run with co-located \Look{}s forbidden,
+the regular-light dual refutes all but $537$ of the $64\,580\,166$ apart-rule
+classes --- $1\,879$ survive its first pass, $576$ a larger budget, and $537$
+the flight sampled at its start point only --- so every distance-aware
+algorithm whose apart rules fall in one of the other $64\,579\,629$ classes is
+refuted, whatever its co-located rules. What is left is the \emph{residue}:
+$537$ apart-rule classes, each with all $9^9$ fillings of the co-located rules,
+$537 \times 9^9 = 208\,044\,802\,593$ algorithms in all. The run re-derived the
+residue from scratch, without reading the reference list, and matched it
+exactly.
+
+Each residue part is swept by covering rather than by enumeration. A
+refutation reads only the co-located rules at which one of its \Look{}s caught
+the other robot at the looker's own position --- one to three of the nine in
+practice --- so it refutes every filling that agrees with it there, $9^6$ to
+$9^8$ fillings at once. The sweep walks a part's $9^9$ fillings as a tree,
+prunes every subtree a collected refutation already covers, and runs the two
+procedures only on what is left, which so far is $0.75\%$ of the fillings. Each
+filling ends \textsc{no} (an explicit execution, its own or one that covers it),
+\textsc{yes} (certified by the corrected abstraction, so for rigid motion;
+Section~\ref{sec:defect}), or \textsc{undecided}. The last is split three ways,
+because they are different statements: the dual exhausted the quotient graph,
+or it stopped at its state budget, or it stopped at a cap on successors.
+
+On 20 November $396$ of the $537$ parts were finished. Over their
+$153\,418\,513\,644$ fillings:
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textsc{no}, by coverage or by an execution of their own & $152\,270\,935\,695$ \\
+\textsc{yes} & $1\,135\,846\,881$ \\
+\textsc{undecided}, quotient graph exhausted & $2\,283\,228$ \\
+\textsc{undecided}, state budget reached & $9\,152\,595$ \\
+\textsc{undecided}, successor cap reached & $295\,245$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Only $497\,288$ of the refutations needed a run of their own; the rest
+were covered. Two things follow already. Certified fillings occur in $395$ of
+the $396$ finished parts. Only seven of the $537$ residue classes are the apart
+rules of the class-$\mathcal{L}$ solutions of Section~\ref{sec:sols}, so apart
+rules whose class-$\mathcal{L}$ algorithm is refuted are routinely completed
+into certified algorithms by different co-located rules: the co-located rules
+matter almost everywhere. And \textsc{undecided} is non-empty, in $22$ of the
+finished parts, so unless those are settled the finished sweep will be a
+three-way classification of the space, not a complete one in the sense of
+Section~\ref{sec:classified}.
+
+Coverage is the step that needs watching, since it issues a \textsc{no} without
+running anything on the filling. The run tests it as it goes: it replays each
+borrowed refutation against fillings that agree with it where it read and
+differ everywhere else, and it records $100\,128$ such replays, with no
+failure. It is also checked at each backup rather than trusted. The checkpoint
+is copied off the cluster, each copy is verified byte for byte to extend the
+previous one, and every finished part is re-audited offline with a build of
+the same fingerprint, which re-checks its accounting --- every part's counts
+must sum to $9^9$ --- and its pattern coverage. The run also emits a refutation
+certificate at regular intervals, including for fillings it refuted by
+coverage alone. All $626$ emitted so far replay to a fair gather-free
+execution in the separate exact-rational checker of Section~\ref{sec:dual}.
+None of this says anything about the $141$ unfinished parts, which include the
+most expensive: a single part runs on one thread, finished parts have taken
+from $15$ minutes to $24$ days, and one unfinished part had been running for
+$32$ days.
+
 \paragraph{Cost.} All campaigns of the abstraction except the exhaustive
 five-colour one were run with the checker of Section~\ref{sec:checker} on an
 eight-core Apple M2; that one used the standalone program of \texttt{campaign/}
@@ -1707,7 +1818,14 @@ being the ones dense in solutions. Parallelism is by one worker thread per core,
 with no shared state on the hot path; the measured speed-up on four cores is
 $3.6\times$, and memory is $6$\,MB per thread with regular lights and $12$\,MB
 with safe lights, so campaigns on this scale are bounded by cores rather than by
-memory.
+memory. The census re-run after the repair used the program of
+\texttt{campaign-settle/} on a twenty-four-core node of the LIP6 cluster, as
+$96$ checkpointed shards per search. The distance-aware sweep runs the same
+program on a single twelve-core node of that cluster, and unlike every campaign
+above its cost is dominated by a few parts. The median finished part
+took four hours of one thread, the longest $24$ days. Because an interrupted
+part is recomputed from its start, the completion date cannot be read off the
+part count.
 
 \section{Open questions}
 
@@ -1740,14 +1858,19 @@ enumerate?
 \item \emph{Distance-aware three-colour algorithms.} Settled for safe lights:
 all $9^{18} = 1.5\times10^{17}$ of them are refuted, because the refutations of
 the $9^9$ apart-rule assignments never consult a co-located rule
-(Section~\ref{sec:classified}). For \emph{regular} lights the space is still
-unsearched. The same collapse cannot settle it outright, since the seven
-solutions are certified rather than refuted and a certificate does not transport
-across the co-located rules; but it would reduce the question to the
-distance-aware algorithms whose apart rules are one of those seven, if the
-$64\,580\,159$ refutations also avoid co-located Looks. Failing that, lazy
-counter-example-guided enumeration over partial algorithms is the natural
-approach.
+(Section~\ref{sec:classified}). For \emph{regular} lights the space is being
+swept (Section~\ref{sec:status}). The same collapse cannot settle it outright,
+since the seven solutions are certified rather than refuted and a certificate
+does not transport across the co-located rules. Nor does it reduce the question
+to the apart rules of those seven, as it would have if the refutations all
+avoided co-located \Look{}s. They avoid them for all but $537$ apart-rule
+classes, and in those the co-located rules matter almost everywhere: $395$ of
+the first $396$ swept contain certified algorithms. What the sweep does instead
+is cover each of these parts' $9^9$ fillings with the refutations it collects,
+leaving under $1\%$ of them to check one by one. With $396$ of the $537$ parts
+done it has certified $1.1\times10^9$ algorithms and left $1.2\times10^7$
+\textsc{undecided}. What is open is what the remaining $141$ parts hold, and
+whether the \textsc{undecided} ones can be settled.
 \item \emph{Counter-example validation.} The dual procedure supplies one half of
 this: its counter-examples are realisable by construction. It does not decide
 whether a \emph{given} abstract counter-example is realisable, and it is
@@ -1802,6 +1925,21 @@ cd campaign-dual && rustc -O -o campaign_dual campaign_dual.rs
 # the five-colour sweep, as run: 1024 shards, 662 shard-hours in total
 ./campaign_dual --colors 5 --level free --light safe --shard I/1024 \
     --out survivors-I.txt --state state-I.txt
+
+# the census re-run after the repair, all four columns in one pass
+# (./run.sh jobs lists the searches; 96 shards each, as run)
+cd campaign-settle && ./run.sh selftest && ./run.sh fixtures
+./run.sh run n4-free-regular 96
+./run.sh run n4-opp-regular  96
+cd ..
+
+# the three-colour distance-aware sweep with regular lights, as running:
+# re-derive the 537 residue apart-rule classes, then cover their fillings
+# (one twelve-core node; resumes at part boundaries)
+cd campaign-settle && ./run.sh selftest && ./run.sh fixtures
+./run.sh cover --selftest --threads 12
+./run.sh cover phase0 --threads 4  --out OUT --shard 0/1
+./run.sh cover sweep  --threads 12 --out OUT --shard 0/1
 
 # the cyclic phase rule; --pattern opp adds clause 4, --pattern sub and
 # --pattern strict are the (empty above three colours) tighter levels

@@ -4,18 +4,25 @@ Two independent documents.
 
 ## `two-colour-impossibility.tex`
 
-**Two colours never suffice** for rendezvous in ASYNC with regular lights — all
-1,679,616 two-colour algorithms are refuted. The proof is a *certificate*
-(`../proof/certificate.json`): an explicit fair gather-free execution for each of
-the 1296 apart-rule-sets, validated from first principles by
-`../proof/check_certificate.py`.
+**Two colours never suffice** for rendezvous in ASYNC with regular lights, for
+*arbitrary* algorithms: any function from what a robot sees in its local frame
+to a next colour and a destination. The proof is four explicit adversaries and
+is formalised in Lean 4 (`../lean`, `RegularLights.no_two_colour_algorithm`).
 
-The note is written to be **formalised in Lean**: the model is a transition
-system over exact rationals, the argument reduces to three short lemmas plus a
-decidable replay, and §7 is a road map. Validate the proof with
+Section 9 keeps each robot's unit of length fixed, so that algorithms can react
+to measured distances. Every algorithm whose same-colour moves are
+`Stay`/`ToHalf`/`ToOther` still fails, however its rule depends on the distance
+(`RegularLights.no_rendezvous_classL`). For arbitrary moves with fixed units
+there are partial results, and the general case is open.
+
+The first version of the note covered only the 1,679,616 rule-table algorithms,
+with a *certificate* (`../proof/certificate.json`): an explicit fair gather-free
+execution for each of the 1296 apart-rule-sets. It remains as an independent
+check of that case:
 
 ```
 python3 ../proof/check_certificate.py     # prints ALL CHECKS PASSED
+cd ../lean && lake build                  # checks the Lean development
 ```
 
 ## `regular-lights.tex`
