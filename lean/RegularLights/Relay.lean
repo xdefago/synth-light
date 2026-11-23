@@ -1,13 +1,16 @@
 import RegularLights.Chains
 
 /-!
-# Fixed units: class `L` with distance-dependent rules
+# Fixed units: the three moves, with rules that read the distance
 
 `Chains.lean` shows that an algorithm whose same-colour moves are `Stay`,
 `ToHalf` or `ToOther` can only solve rendezvous if, below some distance `ε`,
 every same-colour reading flips the colour. This file refutes that last case,
-and so every class-`L` algorithm whose rule depends arbitrarily on the measured
-distance (`no_rendezvous_classL`).
+and so every algorithm with these three moves, however its rule depends on the
+measured distance (`no_rendezvous_threeMoves`).
+
+These are the moves of the known algorithms of Viglietta's class `ℒ`. In class
+`ℒ` itself the rule reads the lights only, and `ClassL.lean` covers it directly.
 
 ## The relay
 
@@ -99,7 +102,7 @@ lemma bool_eq_of_ne_not {a b : Bool} (h : a ≠ !b) : a = b := by
 /-- Below `ε`, every same-colour reading flips the colour and moves the robot
 `0`, `1/2` or `1` of the way, and at each distance some colour heads for the
 midpoint. -/
-structure FlipClassL (A : Algorithm) (ε : ℝ) : Prop where
+structure FlipThreeMoves (A : Algorithm) (ε : ℝ) : Prop where
   flip : ∀ κ x, 0 < x → x ≤ ε → ncU A κ x = !κ
   move : ∀ κ x, 0 < x → x ≤ ε → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1
   half : ∀ κ x, 0 < x → x ≤ ε → lamU A κ x ≠ 1 / 2 → lamU A (!κ) x = 1 / 2
@@ -146,7 +149,7 @@ lemma frames_crossSeg (i : Fin 2) (κ : Colour) (u v p : ℝ) (huv : u ≠ v) (h
 /-- The idle robot, of colour `κ`, stands on `v`, the destination of the robot
 frozen at `u`. Unless it heads for `u` with the colours the fatal way round, it
 can leave `v` and the relay invariant holds, with the same frozen robot index. -/
-lemma od_step {ε : ℝ} (hz : FlipClassL A ε) (i : Fin 2) (u v : ℝ) (f κ nQ : Colour)
+lemma od_step {ε : ℝ} (hz : FlipThreeMoves A ε) (i : Fin 2) (u v : ℝ) (f κ nQ : Colour)
     (lP dQ lQ lo hi : ℝ) (huv : u ≠ v) (hbox : hi - lo ≤ ε) (hu : lo ≤ u ∧ u ≤ hi)
     (hv : lo ≤ v ∧ v ≤ hi) (hlive : ¬ (κ = !f ∧ lamU A κ |u - v| = 1)) :
     ∃ l : Seg, SegOK δ A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨v, κ, .look, nQ, dQ, lQ⟩) l ∧
@@ -223,7 +226,7 @@ lemma abs_half_left (u w : ℝ) : |u - (w + (u - w) * (1 / 2))| = |u - w| / 2 :=
 
 /-- The frozen robot `i` lands, the other robot is frozen in its turn, and the
 invariant holds again. -/
-lemma relay_step {ε : ℝ} (hz : FlipClassL A ε) (i : Fin 2) (c : Config) (hc : Relay A ε i c) :
+lemma relay_step {ε : ℝ} (hz : FlipThreeMoves A ε) (i : Fin 2) (c : Config) (hc : Relay A ε i c) :
     ∃ l : Seg, SegOK δ A c l ∧ Relay A ε (other i) (segEnd A c l) ∧ (i, Event.em) ∈ l ∧
       ∀ e ∈ l, UnitFrame (fun _ => 1) e := by
   obtain ⟨u, v, w, f, κ, nQ, lP, dQ, lQ, lo, hi, rfl, huw, hvw, hbox, hu, hv, hw, hbad⟩ := hc
@@ -339,7 +342,7 @@ lemma look_bw_ok (κ n0 n1 : Colour) (a b d0 l0 d1 l1 : ℝ) (hab : a ≠ b) :
 /-- From both robots idle with colour `κ` at distance `d`, unless the entry
 halves while the other colour heads for the other robot at `d / 2`, robot `0`
 Looks and the relay invariant is reached. -/
-lemma relay_entry {ε : ℝ} (hz : FlipClassL A ε) (κ : Colour) {d : ℝ} (hd0 : 0 < d)
+lemma relay_entry {ε : ℝ} (hz : FlipThreeMoves A ε) (κ : Colour) {d : ℝ} (hd0 : 0 < d)
     (hdε : d ≤ ε) (hgood : ¬ (lamU A κ d = 1 / 2 ∧ lamU A (!κ) (d / 2) = 1)) :
     ∃ pre : Seg, SegOK δ A (startAt κ d) pre ∧ (∀ e ∈ pre, UnitFrame (fun _ => 1) e) ∧
       Relay A ε 0 (segEnd A (startAt κ d) pre) := by
@@ -390,7 +393,7 @@ lemma relay_entry {ε : ℝ} (hz : FlipClassL A ε) (κ : Colour) {d : ℝ} (hd0
     · show Relay A ε 0 (segEnd A (cfg2 0 _ _) _)
       rw [segEnd_append, hend]; exact rel2
 
-lemma relay_steps {ε : ℝ} (hz : FlipClassL A ε) (c : Config) (hc : ∃ i, Relay A ε i c)
+lemma relay_steps {ε : ℝ} (hz : FlipThreeMoves A ε) (c : Config) (hc : ∃ i, Relay A ε i c)
     (r : Fin 2) :
     ∃ l : Seg, SegOK δ A c l ∧ (∃ i, Relay A ε i (segEnd A c l)) ∧ (r, Event.em) ∈ l ∧
       ∀ x ∈ l, UnitFrame (fun _ => 1) x := by
@@ -407,17 +410,17 @@ lemma relay_steps {ε : ℝ} (hz : FlipClassL A ε) (c : Config) (hc : ∃ i, Re
       · exact fr1 x h
       · exact fr2 x h
 
-/-- **Flip zone, class `L`.** Suppose that at every distance up to `ε` a robot
+/-- **Flip zone, three moves.** Suppose that at every distance up to `ε` a robot
 that reads its own colour flips it, and stays, heads for the midpoint, or heads
 for the other robot. Then the algorithm does not solve rendezvous, even with a
 common known unit. Nothing is assumed beyond `ε`, nor about the mixed-colour
 entries. -/
-theorem no_rendezvous_of_flip_classL_zone {ε : ℝ} (hε : 0 < ε)
+theorem no_rendezvous_of_flip_threeMoves_zone {ε : ℝ} (hε : 0 < ε)
     (hflip : ∀ κ x, 0 < x → x ≤ ε → ncU A κ x ≠ κ)
     (hL : ∀ κ x, 0 < x → x ≤ ε → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
     ¬ SolvesRendezvousUnitOne δ A := by
   by_cases hC : ∀ x, 0 < x → x ≤ ε → ∃ κ, lamU A κ x = 1 / 2
-  · have hz : FlipClassL A ε := by
+  · have hz : FlipThreeMoves A ε := by
       refine ⟨fun κ x h0 h1 => bool_eq_not_of_ne (hflip κ x h0 h1), hL, ?_⟩
       intro κ x h0 h1 hne
       obtain ⟨κ', hκ'⟩ := hC x h0 h1
@@ -450,7 +453,7 @@ theorem no_rendezvous_of_flip_classL_zone {ε : ℝ} (hε : 0 < ε)
 
 /-- Below `X`, a colour whose same-colour moves are `Stay`, `ToHalf` or `ToOther`
 flips at every small enough distance, if the algorithm solves rendezvous. -/
-lemma classL_flips_near {X : ℝ} (hX : 0 < X)
+lemma threeMoves_flips_near {X : ℝ} (hX : 0 < X)
     (hL : ∀ κ x, 0 < x → x ≤ X → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1)
     (hsolve : SolvesRendezvousUnitOne δ A) (κ : Colour) :
     ∃ ε, 0 < ε ∧ ε ≤ X ∧ ∀ x, 0 < x → x ≤ ε → ncU A κ x ≠ κ := by
@@ -469,20 +472,20 @@ lemma classL_flips_near {X : ℝ} (hX : 0 < X)
     | flip _ hf => exact hf hk
     | keep _ _ hl _ => exact hl h1
 
-/-- **Class `L`, rules depending on the distance.** Suppose that, at every
+/-- **Three moves, rules that read the distance.** Suppose that, at every
 distance up to some `X`, a robot that reads its own colour stays, heads for the
 midpoint, or heads for the other robot's position; which of the three, and its
 next colour, may depend in any way on its colour and on the distance it
 measures. Then the algorithm does not solve rendezvous, even when both robots
 measure distances in one common unit that the algorithm knows. What a robot
 does at larger distances, or on reading the other colour, is unrestricted. -/
-theorem no_rendezvous_classL_near {X : ℝ} (hX : 0 < X)
+theorem no_rendezvous_threeMoves_near {X : ℝ} (hX : 0 < X)
     (hL : ∀ κ x, 0 < x → x ≤ X → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
-  obtain ⟨e0, he0, he0X, h0⟩ := classL_flips_near hX hL hsolve false
-  obtain ⟨e1, he1, -, h1⟩ := classL_flips_near hX hL hsolve true
-  refine no_rendezvous_of_flip_classL_zone (ε := min e0 e1) (lt_min he0 he1) ?_ ?_ hsolve
+  obtain ⟨e0, he0, he0X, h0⟩ := threeMoves_flips_near hX hL hsolve false
+  obtain ⟨e1, he1, -, h1⟩ := threeMoves_flips_near hX hL hsolve true
+  refine no_rendezvous_of_flip_threeMoves_zone (ε := min e0 e1) (lt_min he0 he1) ?_ ?_ hsolve
   · intro κ x hx hxe
     cases κ
     · exact h0 x hx (hxe.trans (min_le_left _ _))
@@ -490,17 +493,17 @@ theorem no_rendezvous_classL_near {X : ℝ} (hX : 0 < X)
   · intro κ x hx hxe
     exact hL κ x hx ((hxe.trans (min_le_left _ _)).trans he0X)
 
-/-- Class `L` at every distance. -/
-theorem no_rendezvous_classL
+/-- The three moves at every distance. -/
+theorem no_rendezvous_threeMoves
     (hL : ∀ κ x, 0 < x → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
     ¬ SolvesRendezvousUnitOne δ A :=
-  no_rendezvous_classL_near one_pos (fun κ x hx _ => hL κ x hx)
+  no_rendezvous_threeMoves_near one_pos (fun κ x hx _ => hL κ x hx)
 
 /-- The same with fixed, possibly different, units chosen by the adversary. -/
-theorem no_rendezvous_classL_fixedUnit
+theorem no_rendezvous_threeMoves_fixedUnit
     (hL : ∀ κ x, 0 < x → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
     ¬ SolvesRendezvousFixedUnit δ A :=
-  fun h => no_rendezvous_classL hL h.unitOne
+  fun h => no_rendezvous_threeMoves hL h.unitOne
 
 end
 

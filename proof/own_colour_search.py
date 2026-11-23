@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fixed units: the OWN-COLOUR adversary against octave algorithms.
 
-`RegularLights.no_rendezvous_classL` (lean/RegularLights/Relay.lean) proves that
+`RegularLights.no_rendezvous_threeMoves` (lean/RegularLights/Relay.lean) proves that
 no two-colour algorithm whose same-colour moves are Stay / ToHalf / ToOther
 solves rendezvous with a common known unit, however the rule depends on the
 measured distance. Every adversary of that proof lets a robot read only its own
@@ -29,13 +29,13 @@ Modes
                  the other robot stands; the robots get mirror-image orientations
                  (lean/RegularLights/Oriented*.lean). With the side alone (--m 1)
                  the Lean development covers every table
-                 (`no_mirror_of_side_only_classL`). With distance bands it covers
+                 (`no_mirror_of_side_only_threeMoves`). With distance bands it covers
                  only part of them; `--sides --classify` says which.
 
 Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3
       python3 proof/own_colour_search.py --m 4 --sample 20000
-      python3 proof/own_colour_search.py --m 2 --moves SHOAT      # outside class L
+      python3 proof/own_colour_search.py --m 2 --moves SHOAT      # other moves    
       python3 proof/own_colour_search.py --m 3 --no-flight
       python3 proof/own_colour_search.py --m 3 --monotone
       python3 proof/own_colour_search.py --m 3 --classify
@@ -227,7 +227,7 @@ def show(f, m):
 
 # ----------------------------------------------------------- classification
 def classify(same, m):
-    """the Lean theorem that refutes a class-L same-colour table (moves S, H, O)"""
+    """the Lean theorem that refutes a three-move same-colour table (moves S, H, O)"""
     keep = lambda k, b: same[k][b][0] == k
     mv = lambda k, b: same[k][b][1]
     adj = {}
@@ -301,7 +301,7 @@ def classify_zone(same, m):
 
 
 def classify_sides(same, m):
-    """the Lean theorem (Oriented*.lean) that refutes a side-aware class-L table, or 'open'"""
+    """the Lean theorem (Oriented*.lean) that refutes a side-aware three-move table, or 'open'"""
     c = classify_zone(same, m)
     if c != 'open':
         return c

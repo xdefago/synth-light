@@ -17,8 +17,22 @@ The proof is complete. It depends on the three standard axioms only
 (`propext`, `Classical.choice`, `Quot.sound`), with no `sorry` and no
 `native_decide`. It uses no certificate file and no search.
 
+**Viglietta's class `ℒ`** is the special case in which a robot uses its lights
+only: its next colour, and the fraction of the way it moves towards the other
+robot, are functions of the two colours. Such an algorithm does not read its
+frame. So for class `ℒ` the impossibility holds unchanged when each robot
+keeps its unit, its orientation, or both: `RegularLights.no_classL_mirror` and
+its corollaries, in `RegularLights/ClassL.lean`, which follow from
+`no_mirror_of_frameFree` for every algorithm that does not read its frame.
+
+Everything below about fixed units and fixed frames concerns algorithms
+**outside** class `ℒ`, which read the distance or the side. *Three-move* means
+that, on reading its own colour, a robot stays, heads for the midpoint or heads
+for the other robot (`Stay`/`ToHalf`/`ToOther`); the choice among the three may
+depend on more than the lights.
+
 With **fixed units** each robot keeps its unit of length, so an algorithm can
-react to the distances it measures. `RegularLights.no_rendezvous_classL` (in
+react to the distances it measures. `RegularLights.no_rendezvous_threeMoves` (in
 `RegularLights/Relay.lean`) proves the same impossibility for every algorithm
 whose same-colour moves are `Stay`/`ToHalf`/`ToOther`, however the rule depends
 on the measured distance, even when both robots share a known unit. For
@@ -26,18 +40,18 @@ arbitrary moves with fixed units there are partial results, and the general
 case is open (see "Fixed units" below).
 
 With a **fixed orientation** a robot can also read on which side it sees the
-other robot. That extra bit does not help class `L`:
+other robot. That extra bit does not help the three moves either:
 
-- `no_mirror_of_side_only_classL` (`RegularLights/OrientedSide.lean`): if the
+- `no_mirror_of_side_only_threeMoves` (`RegularLights/OrientedSide.lean`): if the
   same-colour moves are `Stay`/`ToHalf`/`ToOther` and the rule reads the
   colours and the side, but not the distance, the algorithm fails, even when
   each robot keeps its unit and its orientation;
-- `no_oriented_classL` (`RegularLights/OrientedOnly.lean`): class `L` fails
-  when each robot keeps its orientation and the adversary chooses the unit.
+- `no_oriented_threeMoves` (`RegularLights/OrientedOnly.lean`): the three moves
+  fail when each robot keeps its orientation and the adversary chooses the unit.
 
 When the rule reads the side **and** the distance (fixed frames, the strongest
 model), there is a general criterion (`no_mirror_of_closed`) and several
-families of algorithms that fail, but the class-`L` theorem is open (see "Fixed
+families of algorithms that fail, but the three-move theorem is open (see "Fixed
 frames" below).
 
 ## Build
@@ -95,14 +109,15 @@ frames").
 | `FixedUnit.lean` | Fixed units: the model, unit Looks, and the adaptive adversary for algorithms without a halve-and-flip entry. |
 | `Zones.lean` | Fixed units, arbitrary moves: keep-runs, one robot frozen in a flipping write window, and the "flip zone" theorems. |
 | `Uniform.lean` | Fixed units: the in-flight livelock with unit Looks, and distance-independent same-colour entries. |
-| `Chains.lean` | Fixed units: the endless simple run, the keep-and-halve chain, and what a class-`L` solution must look like. |
-| `Relay.lean` | Fixed units: the relay in a flip zone, and the class-`L` theorem. |
+| `Chains.lean` | Fixed units: the endless simple run, the keep-and-halve chain, and what a three-move solution must look like. |
+| `Relay.lean` | Fixed units: the relay in a flip zone, and the three-move theorem. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
-| `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a class-`L` solution would have to look like. |
+| `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
 | `OrientedSteps.lean` | Fixed frames: macro-steps between idle configurations, the closed-set criterion, and a relay that stays on one side. |
-| `OrientedSide.lean` | Fixed frames: class `L` when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
-| `OrientedOnly.lean` | Fixed orientation with free units: the model, and the class-`L` theorem. |
+| `OrientedSide.lean` | Fixed frames: the three moves when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
+| `OrientedOnly.lean` | Fixed orientation with free units: the model, and the three-move theorem. |
+| `ClassL.lean` | Algorithms that do not read their frame, Viglietta's class `ℒ` among them: the main theorem holds for them whatever frames the robots keep. |
 
 The case analysis in `Main.lean`:
 
@@ -134,6 +149,36 @@ The two non-atomic powers are each used in exactly one case. The in-flight read
 of a moving robot is used only by the Viglietta-shape case. The ambiguous
 regular-light read is used only by the write-window case.
 
+## Class `ℒ`, whatever the frames (`ClassL.lean`)
+
+```lean
+def FrameFree (A : Algorithm) : Prop :=
+  ∀ (r : Robot) (γ : Colour) (p s t s' t' : ℝ), s ≠ 0 → s' ≠ 0 →
+    r.after A (.look γ p s t) = r.after A (.look γ p s' t')
+
+theorem no_mirror_of_frameFree (hA : FrameFree A) : ¬ SolvesRendezvousMirror δ A
+
+def classL (R : Colour → Colour → Colour × ℝ) : Algorithm :=
+  fun κ γ x y => ((R κ γ).1, (1 - (R κ γ).2) * x + (R κ γ).2 * y)
+
+theorem no_classL_mirror (R : Colour → Colour → Colour × ℝ) :
+    ¬ SolvesRendezvousMirror δ (classL R)
+```
+
+`classL R` is Viglietta's class `ℒ`: the rule `R` maps the two lights to the
+next colour and to the fraction `λ`, and the robot heads for
+`(1 - λ) * own + λ * other`. `ruleTable R T` adds the test "do the two robots
+stand together?", as in the rule tables of the first version. Both are
+`FrameFree`: a Look has the same effect in every frame. Any execution can then
+be rewritten with whatever frames a model prescribes, so the main theorem
+applies. `SolvesRendezvousMirror` (mirror-image frames of unit `1`, defined
+below) is the weakest requirement of the development; the corollaries
+`no_classL_fixedUnit`, `no_classL_unitOne`, `no_classL_fixedFrame` and
+`no_classL_oriented` restate the result for the other models.
+
+So class `ℒ` is settled in every model. The two sections that follow are about
+algorithms that do read their frame.
+
 ## Fixed units
 
 Here each robot keeps one unit for the whole execution: every frame of robot
@@ -156,21 +201,23 @@ to the other robot) for a robot of colour `κ` that reads `κ` at distance `x`.
 Every Look reads the looker's own colour; the mixed-colour entries are never
 used and are unrestricted.
 
-### The class-`L` theorem (`Relay.lean`)
+### The three-move theorem (`Relay.lean`)
 
 ```lean
-theorem no_rendezvous_classL
+theorem no_rendezvous_threeMoves
     (hL : ∀ κ x, 0 < x → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
     ¬ SolvesRendezvousUnitOne δ A
 ```
 
 If a robot that reads its own colour always stays, heads for the midpoint or
 heads for the other robot, the algorithm fails, **however the choice and the
-next colour depend on the colour and on the measured distance**. This is
-Viglietta's class `L` with distance-dependent rules; it contains every "octave
-algorithm" of `proof/fixed_unit_search.py`, for any number of bands.
-`no_rendezvous_classL_near` only needs the hypothesis below some distance `X`,
-and `no_rendezvous_classL_fixedUnit` is the fixed-unit corollary.
+next colour depend on the colour and on the measured distance**. These are the
+three moves of the rule tables, chosen by a rule that may read the distance:
+a larger family than Viglietta's class `ℒ`, where the rule reads the lights
+only. It contains every "octave algorithm" of `proof/fixed_unit_search.py`,
+for any number of bands. `no_rendezvous_threeMoves_near` only needs the
+hypothesis below some distance `X`, and `no_rendezvous_threeMoves_fixedUnit`
+is the fixed-unit corollary.
 
 The proof has three adversaries.
 
@@ -178,9 +225,9 @@ The proof has three adversaries.
 |---|---|---|---|
 | `no_rendezvous_of_endless_simple_run` | `Chains.lean` | from some colour and distance, synchronous steps (entry not heading for the midpoint) and solo steps (entry keeping the colour) can go on for ever without meeting a halve-and-flip entry | the adaptive adversary of `FixedUnit.lean`, run from that start |
 | `no_rendezvous_of_keep_halve_nearby` | `Chains.lean` | some colour is kept, heading for the midpoint, at arbitrarily small distances | both robots head for the midpoint; the first to land sidesteps twice while it sees the other **in flight**; the colour never changes. The two Looks see the same flight at points out of order, which `ReadablePos` allows; nothing else in the development reads a flight twice |
-| `no_rendezvous_of_flip_classL_zone` | `Relay.lean` | below some `ε`, every same-colour reading flips, with fraction `0`, `1/2` or `1` | the relay: one robot is always frozen inside a flipping write window |
+| `no_rendezvous_of_flip_threeMoves_zone` | `Relay.lean` | below some `ε`, every same-colour reading flips, with fraction `0`, `1/2` or `1` | the relay: one robot is always frozen inside a flipping write window |
 
-`classL_necessary` (`Chains.lean`) combines the first two: a class-`L`
+`threeMoves_necessary` (`Chains.lean`) combines the first two: a three-move
 algorithm that solved rendezvous would flip at every small enough distance.
 The relay then refutes it. Its invariant `Relay` says: one robot is frozen at
 `u`, owing a move to `v`; the other is idle at `w`, away from `u` and `v`; and
@@ -193,7 +240,7 @@ the only in-flight read of the relay.
 
 ### Arbitrary moves (`Zones.lean`, `Uniform.lean`)
 
-For algorithms outside class `L` the question is open in general. These
+For algorithms with other moves the question is open in general. These
 theorems make no assumption on the moves unless stated. Say that colour `κ`
 *flips up to `x`* (`FlipZone A κ x`) if a `κ`-robot reading `κ` flips at every
 distance in `(0, x]`.
@@ -222,11 +269,11 @@ keep-run).
 
 - A stricter model in which successive Looks see a robot in flight at
   successive points. There the keep-and-halve chain is not available, and
-  the class-`L` theorem is proved only when it follows from the other two
+  the three-move theorem is proved only when it follows from the other two
   adversaries or from `no_rendezvous_of_convex`. `proof/own_colour_search.py
   --monotone` still refutes every band table with two or three bands.
 
-- Algorithms outside class `L` that satisfy none of the hypotheses above. By
+- Algorithms with other moves that satisfy none of the hypotheses above. By
   the theorems, such an algorithm has a halve-and-flip entry, its same-colour
   entries depend on the distance, and some colour `κ` flips up to some `x`
   where `κ` heads for the other robot or the other colour flips in place.
@@ -245,7 +292,7 @@ well. Robot `i` Looks only in frames `z ↦ o i * z + t`, with one signed scale
   `sg 1 = -1` only. `SolvesRendezvousFixedFrame` implies it, and so does
   `SolvesRendezvousUnitOne`.
 
-Every theorem below except `no_oriented_classL` refutes
+Every theorem below except `no_oriented_threeMoves` refutes
 `SolvesRendezvousMirror`, the weakest of all the requirements. The
 orientations must be opposite: with one common orientation the robots would
 see each other on different sides, and "go to the other robot if it is on your
@@ -259,7 +306,7 @@ shared bit than with fixed units, the *side*. The same-colour entries
 entries at `y` and `-y` are unrelated: in effect the algorithm has two
 distance-indexed tables, one per side.
 
-**The class-`L` theorem is proved for fixed frames only when the rule does
+**The three-move theorem is proved for fixed frames only when the rule does
 not read the distance** (below). Three steps of the fixed-unit proof rely on
 the adversary choosing orientations:
 
@@ -293,7 +340,7 @@ robot is about to move away from the idle one, which already has the colour
 the frozen robot is taking. The frozen robot then takes off, and the idle
 robot reads it **in flight** at the midpoint of its path.
 
-`classL_mirror_necessary` puts the three results together. A class-`L`
+`threeMoves_mirror_necessary` puts the three results together. A three-move
 algorithm that solved rendezvous with mirror-image frames would have:
 
 - an entry that flips and heads for the midpoint;
@@ -319,7 +366,7 @@ idle with colour `κ`, seeing each other at the signed coordinate `y`.
 | `hop` | `(κ, y)` keeps and reaches; `(κ, -θ·y)` and `(κ, -y)` flip | the same after two moves that keep the colour |
 
 `θ ∈ (0, 1]` is the adversary's choice of where a robot is seen in flight. The
-fractions are arbitrary reals: nothing here is specific to class `L`.
+fractions are arbitrary reals: nothing here is specific to the three moves.
 
 ```lean
 theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 0 ∧ G κ y)
@@ -339,7 +386,7 @@ other side. The frozen robot owes no move, so the robots never change side.
 ### Rules that read the side only (`OrientedSide.lean`)
 
 ```lean
-theorem no_mirror_of_side_only_classL (hside : SideOnly A)
+theorem no_mirror_of_side_only_threeMoves (hside : SideOnly A)
     (hL : ∀ κ y, y ≠ 0 → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1) :
     ¬ SolvesRendezvousMirror δ A
 ```
@@ -367,7 +414,7 @@ carry no information, so every algorithm acts like a table with four
 same-colour entries, those at the coordinates `1` and `-1`.
 
 ```lean
-theorem no_oriented_classL
+theorem no_oriented_threeMoves
     (hL : ∀ κ, (lamU A κ 1 = 0 ∨ lamU A κ 1 = 1 / 2 ∨ lamU A κ 1 = 1) ∧
       (lamU A κ (-1) = 0 ∨ lamU A κ (-1) = 1 / 2 ∨ lamU A κ (-1) = 1)) :
     ¬ SolvesRendezvousOriented δ A
@@ -381,9 +428,9 @@ the frame with the same orientation and the distance as unit
 
 ### What is open with fixed frames
 
-Whether every class-`L` algorithm fails when its rule reads **both** the side
+Whether every three-move algorithm fails when its rule reads **both** the side
 and the distance. `proof/own_colour_search.py --sides --classify` counts which
-theorem covers each class-`L` table that reads the colour, the side and one of
+theorem covers each three-move table that reads the colour, the side and one of
 two distance bands (the theorems are tried in this order; for the closed sets
 the script searches for a cycle of macro-steps, with `θ` in a fixed list):
 
@@ -408,7 +455,7 @@ the endless simple run, `no_mirror_of_convex` and `no_mirror_of_flip_move_zone`
 leave out. No counter-example is known. That is evidence, not proof.
 
 Two further questions are open. With a fixed orientation and free units,
-class `L` is settled, but algorithms whose four entries use other fractions
+the three moves are settled, but algorithms whose four entries use other fractions
 are not. And every result of this section uses mirror-image orientations and a
 common unit; the adversary could also give the robots different units.
 

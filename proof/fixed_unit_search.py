@@ -5,7 +5,7 @@ The Lean development proves that no two-colour algorithm solves rendezvous when
 the adversary picks every robot's frame afresh at every Look
 (`RegularLights.no_two_colour_algorithm`). This script was written to try to
 break the same claim with fixed units before attempting to prove it. Since
-then `RegularLights.no_rendezvous_classL` (lean/RegularLights/Relay.lean) has
+then `RegularLights.no_rendezvous_threeMoves` (lean/RegularLights/Relay.lean) has
 proved it for every algorithm whose same-colour moves are Stay / ToHalf /
 ToOther, whatever the dependence on the distance: that covers every octave
 algorithm below with the default moves. The script remains as an independent

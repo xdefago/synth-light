@@ -36,7 +36,7 @@ own colour, in particular every algorithm without lights.
 
 `Zones.lean`, `Uniform.lean`, `Chains.lean` and `Relay.lean` go further, up to
 every algorithm whose same-colour moves are `Stay`, `ToHalf` or `ToOther`
-(`no_rendezvous_classL`).
+(`no_rendezvous_threeMoves`).
 -/
 
 namespace RegularLights

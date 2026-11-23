@@ -11,8 +11,9 @@ The adversary still chooses the unit, and the origin, at every Look
 
 In that model distances carry no information, and every algorithm acts like a
 table with four same-colour entries: one per colour and per side on which the
-robot sees the other. So the case analysis of `OrientedSide.lean` settles class
-`L` completely: `no_oriented_classL`.
+robot sees the other. So the case analysis of `OrientedSide.lean` settles the
+algorithms with the three moves (stay, midpoint, other robot):
+`no_oriented_threeMoves`.
 
 The reduction goes through `scaleFree A`, the algorithm that rescales what it
 sees so that the other robot stands at distance `1` and then applies `A`. A Look
@@ -189,18 +190,18 @@ lemma SolvesRendezvousOriented.scaleFree (h : SolvesRendezvousOriented δ A) :
 
 /-! ## The theorem -/
 
-/-- **Class `L` with fixed orientation.** Let each robot keep its orientation,
+/-- **Three moves with fixed orientation.** Let each robot keep its orientation,
 the adversary choosing the unit at every Look. Suppose that, when a robot reads
 its own colour and sees the other robot at distance `1` in its frame, on either
 side, it stays, heads for the midpoint or heads for the other robot. Then the
 algorithm does not solve rendezvous. The choice among the three moves and the
 next colour may depend on the colour and on the side in any way. -/
-theorem no_oriented_classL
+theorem no_oriented_threeMoves
     (hL : ∀ κ, (lamU A κ 1 = 0 ∨ lamU A κ 1 = 1 / 2 ∨ lamU A κ 1 = 1) ∧
       (lamU A κ (-1) = 0 ∨ lamU A κ (-1) = 1 / 2 ∨ lamU A κ (-1) = 1)) :
     ¬ SolvesRendezvousOriented δ A := by
   intro h
-  refine no_mirror_of_side_only_classL sideOnly_scaleFree ?_ h.scaleFree
+  refine no_mirror_of_side_only_threeMoves sideOnly_scaleFree ?_ h.scaleFree
   intro κ y hy
   unfold lamU
   rw [ruleU_scaleFree κ κ hy, div_abs_self hy]

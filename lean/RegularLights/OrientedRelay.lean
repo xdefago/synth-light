@@ -357,7 +357,7 @@ theorem no_fixedFrame_of_flip_move_zone {ε : ℝ} (hε : 0 < ε)
     ¬ SolvesRendezvousFixedFrame δ A :=
   fun hs => no_mirror_of_flip_move_zone hε hflip hmove hs.mirror
 
-/-- **Class `L` with fixed frames: what a solution must look like.** Suppose
+/-- **Three moves with fixed frames: what a solution must look like.** Suppose
 that on reading its own colour a robot always stays, heads for the midpoint or
 heads for the other robot, the choice and the next colour depending in any way
 on the colour and on the signed coordinate. If such an algorithm solves
@@ -369,7 +369,7 @@ rendezvous with fixed frames, then
 * at arbitrarily small distances some entry keeps the colour or stays put.
 
 Whether such an algorithm exists is open. -/
-theorem classL_mirror_necessary
+theorem threeMoves_mirror_necessary
     (hL : ∀ κ y, y ≠ 0 → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1)
     (hsolve : SolvesRendezvousMirror δ A) :
     (∃ κ y, y ≠ 0 ∧ lamU A κ y = 1 / 2 ∧ ncU A κ y ≠ κ) ∧

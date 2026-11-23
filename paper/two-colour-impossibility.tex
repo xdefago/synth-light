@@ -84,28 +84,33 @@ note covered only the $1\,679\,616$ algorithms built from the moves \Stay,
 \ToHalf{} and \ToOther, with one machine-found certificate per rule-set. That
 result is now a corollary.
 
-The proof lets the adversary choose a robot's unit of length at every Look.
-If instead each robot keeps a fixed unit, it can measure distances, and an
-algorithm may act differently at different distances. For that model we prove,
-also in Lean, that no algorithm of class~$\mathcal{L}$ solves rendezvous. If a
-robot that reads its own colour always stays, heads for the midpoint or heads
-for the other robot, the algorithm fails, however the choice and the next
-colour depend on the measured distance, and even when both robots share a known
-unit. This covers every table of such rules indexed by distance bands. For
-arbitrary moves we prove the same under several hypotheses, and the general
-case is open.
+The proof lets the adversary choose a robot's frame at every Look. Viglietta's
+class~$\mathcal{L}$, the algorithms that use their lights only, does not depend
+on that choice: such an algorithm does not read its frame, so the theorem
+applies to it unchanged when each robot keeps a fixed unit of length, a fixed
+orientation, or both.
+
+Fixed frames matter for algorithms outside class~$\mathcal{L}$. With a fixed
+unit a robot can measure distances, and an algorithm may act differently at
+different distances. For that model we prove, also in Lean, a result on the
+algorithms that keep the three moves above: if a robot that reads its own
+colour always stays, heads for the midpoint or heads for the other robot, the
+algorithm fails, however the
+choice and the next colour depend on the measured distance, and even when both
+robots share a known unit. This covers every table of such rules indexed by
+distance bands. For arbitrary moves we prove the same under several hypotheses,
+and the general case is open.
 
 If each robot also keeps its orientation, an algorithm can in addition use the
 side on which it sees the other robot. We prove, again in Lean, that this extra
-bit does not help class~$\mathcal{L}$: if a robot that reads its own colour
-stays, heads for the midpoint or heads for the other robot, the choice and the
-next colour depending on its colour and on that side, the algorithm fails. In
-particular class~$\mathcal{L}$ fails when each robot keeps its orientation and
-the adversary chooses only the unit. When the rule may depend on the side and
-on the distance together, we give a general criterion and several classes of
-algorithms that fail, but class~$\mathcal{L}$ is open; an exhaustive search
-over the tables that read the side and one of two distance bands finds no
-algorithm.
+bit does not help the three moves either: if the choice and the next colour
+depend on the robot's colour and on that side, the algorithm fails. In
+particular the three moves fail when each robot keeps its orientation and the
+adversary chooses only the unit. When the rule may depend on the side and on
+the distance together, we give a general criterion and several classes of
+algorithms that fail, but the question is open even for the three moves; an
+exhaustive search over the tables that read the side and one of two distance
+bands finds no algorithm.
 \end{abstract}
 
 \tableofcontents
@@ -157,19 +162,32 @@ explicit execution, found by search, that returns to its starting configuration
 up to an affine map of the line. The present proof covers every algorithm and
 needs no search. Section~\ref{sec:table} explains how the two relate.
 
+\paragraph{Class $\mathcal{L}$.} In Viglietta's class~$\mathcal{L}$ a robot
+uses its lights only: its next colour, and the fraction of the way it moves
+towards the other robot, are functions of its own colour and of the colour it
+reads. It is a special case of Definition~\ref{def:algorithm}, so
+Theorem~\ref{thm:main} covers it. An algorithm of class~$\mathcal{L}$ does not
+read its frame, so it makes no difference to it whether the adversary chooses
+the frame at every Look or each robot keeps one.
+Corollary~\ref{cor:framefree} extends the theorem to class~$\mathcal{L}$ in all
+these models. Sections~\ref{sec:fixed} and~\ref{sec:oriented} are about
+algorithms \emph{outside} class~$\mathcal{L}$, which read the distance or the
+side.
+
 \paragraph{Fixed units.} Section~\ref{sec:fixed} keeps each robot's unit
 fixed, so that an algorithm can react to distances. It proves the theorem for
-every algorithm of class~$\mathcal{L}$ whose rule depends on the measured
-distance (Theorem~\ref{thm:classL}), and for several classes of algorithms with
-arbitrary moves. For arbitrary algorithms with fixed units the question is
-open.
+every algorithm that keeps the three moves \Stay, \ToHalf{} and \ToOther,
+whatever the way its rule depends on the measured distance
+(Theorem~\ref{thm:threeMoves}), and for
+several classes of algorithms with arbitrary moves. For arbitrary algorithms
+with fixed units the question is open.
 
 \paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
-robot's orientation. The proof of Theorem~\ref{thm:classL} lets the adversary
+robot's orientation. The proof of Theorem~\ref{thm:threeMoves} lets the adversary
 turn a robot's frame around between two Looks, and does not apply. The section
-proves the impossibility for every algorithm of class~$\mathcal{L}$ whose rule
+proves the impossibility for every algorithm with the three moves whose rule
 reads the side on which the robot sees its partner but not the distance
-(Theorem~\ref{thm:sideonly}), and hence for class~$\mathcal{L}$ when each robot
+(Theorem~\ref{thm:sideonly}), and hence for the three moves when each robot
 keeps its orientation but not its unit (Theorem~\ref{thm:orient}). For rules
 that read both the side and the distance it gives a general criterion
 (Theorem~\ref{thm:closed}) and three families of algorithms that fail; that
@@ -274,6 +292,19 @@ the special case
 where $(\kappa', \mu)$ is looked up in a table indexed by $\kappa$, $\gamma$ and
 whether $x = y$. The values $\mu = 0, \frac12, 1$ are \Stay, \ToHalf{} and
 \ToOther. These algorithms do not depend on the frame.
+
+\paragraph{Class $\mathcal{L}$.} Viglietta's class~$\mathcal{L}$ is the class
+of algorithms in which a robot uses its lights only. They are the special case
+\[
+  A(\kappa, \gamma, x, y) = \bigl(\kappa',\ (1 - \lambda)\,x + \lambda\,y\bigr),
+\]
+where the next colour $\kappa'$ and the fraction $\lambda \in \mathbb{R}$ are
+functions of $\kappa$ and $\gamma$ alone. Such a robot does not use the
+distance, and cannot even tell whether the two robots stand together. The
+rule-table algorithms above are the algorithms of class~$\mathcal{L}$ with the
+fractions $0$, $\frac12$ and $1$, extended by that one test. An algorithm of
+class~$\mathcal{L}$ does not depend on the frame either;
+Corollary~\ref{cor:framefree} draws the consequence.
 
 \subsection{The transition relation}
 
@@ -658,13 +689,14 @@ file & content & lines \\
 \texttt{Zones.lean} & Theorem~\ref{thm:zones}, Corollary~\ref{cor:zones}, Theorem~\ref{thm:window}(1) & $656$ \\
 \texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
 \texttt{Chains.lean} & Lemmas~\ref{lem:simple} and~\ref{lem:chain} & $289$ \\
-\texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:classL} & $507$ \\
+\texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:threeMoves} & $510$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
 \texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemma~\ref{lem:oneside} & $451$ \\
 \texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
-\texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $215$ \\
+\texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $216$ \\
+\texttt{ClassL.lean} & Definition~\ref{def:framefree}, Corollary~\ref{cor:framefree} & $186$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -677,8 +709,9 @@ $\lambda$. \verb|#print axioms| reports only \texttt{propext},
 \texttt{sorry}, no \texttt{native\_decide} and no external data.
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The next
-five prove the results of Section~\ref{sec:fixed}, in $1928$ lines, and the
-last six those of Section~\ref{sec:oriented}, in $2398$ lines.
+five prove the results of Section~\ref{sec:fixed}, in $1931$ lines, and the
+next six those of Section~\ref{sec:oriented}, in $2399$ lines. The last file
+derives Corollary~\ref{cor:framefree} from Theorem~\ref{thm:main}.
 
 What a reader must check by hand is that \texttt{Model.lean} says what
 Section~\ref{sec:model} says and, for Section~\ref{sec:fixed}, that the
@@ -752,14 +785,18 @@ atomic adversary.
 \section{Fixed units}\label{sec:fixed}
 
 Section~\ref{sec:model} lets the adversary choose a robot's frame afresh at
-every Look, unit included. This section keeps each robot's unit fixed. A robot
-can then measure distances, and an algorithm may behave differently at
-different distances. The main result is that this does not help the algorithms
-of class~$\mathcal{L}$, in which a robot that reads its own colour stays, heads
-for the midpoint, or heads for the other robot. Which of the three it does,
-and its next colour, may depend on the measured distance in any way
-(Theorem~\ref{thm:classL}). For arbitrary moves we prove the same under several
-hypotheses (Section~\ref{sec:beyond}). The general case is open.
+every Look, unit included. This section keeps each robot's unit fixed. For an
+algorithm of class~$\mathcal{L}$, which does not read its frame, nothing
+changes (Corollary~\ref{cor:framefree}). But a robot can now measure distances,
+and an algorithm \emph{outside} class~$\mathcal{L}$ may behave differently at
+different distances. The main result is about the algorithms that keep the
+three moves of the rule tables: a robot that reads its own colour stays, heads
+for the midpoint, or heads for the other robot. We
+call them \emph{three-move} algorithms. Which of the three moves a robot makes,
+and its next colour, may depend on the measured distance in any way; the
+algorithm still fails (Theorem~\ref{thm:threeMoves}). For arbitrary moves we
+prove the same under several hypotheses (Section~\ref{sec:beyond}). The general
+case is open.
 
 \subsection{The model}
 
@@ -780,6 +817,41 @@ of Section~\ref{sec:model} implies solving it with fixed units, which implies
 solving it with a common known unit. With a common known unit the algorithm can
 use absolute distances. An impossibility for a common known unit is therefore
 the strongest of the three, and every result of this section is of that kind.
+
+\subsection{Class $\mathcal{L}$: nothing changes}\label{sec:framefree}
+
+\begin{definition}[Frame-free algorithms]\label{def:framefree}
+$A$ is \emph{frame-free} if what a Look makes a robot do does not depend on its
+frame: for every robot, every colour and every position read, the next colour
+and the destination, as a point of the line, are the same in all frames.
+\end{definition}
+
+An algorithm of class~$\mathcal{L}$ is frame-free: its next colour depends on
+the two colours only, and its destination is the point $(1 - \lambda)\,q +
+\lambda\,p$ of the line, where $q$ is the robot's place and $p$ the place where
+it sees the other robot, whatever the frame. The rule-table algorithms of
+Section~\ref{sec:table} are frame-free too, because standing together is the
+same in every frame.
+
+\begin{corollary}[Class $\mathcal{L}$, whatever the frames]\label{cor:framefree}
+Let $A$ be frame-free, for instance of class~$\mathcal{L}$. Then, for every
+$\delta$, $A$ does not solve rendezvous with fixed units, nor with a common
+known unit. Nor does it with a fixed orientation, with fixed frames or with
+mirror frames, the models of Section~\ref{sec:oriented}.
+\end{corollary}
+
+\begin{proof}
+Take the execution of Theorem~\ref{thm:main}, and replace the frame of each
+Look by any frame that the model at hand allows. No Look changes its effect, so
+the result is an execution with the same configurations.
+\end{proof}
+
+So keeping its frame helps a robot only if its algorithm reads something of
+that frame: a distance, which needs a unit, or a side, which needs an
+orientation. The rest of this section is about the first, and
+Section~\ref{sec:oriented} about the second.
+
+\subsection{Entries indexed by the distance}
 
 \begin{definition}[Unit Look, distance-indexed entries]\label{def:unit}
 A Look of robot $i$ that reads position $p \neq r_i.\mathit{pos}$ is a
@@ -812,9 +884,9 @@ properties 1--3 of Theorem~\ref{thm:main}, every result holds for every
 $\delta$, and nothing is assumed about what the algorithm does on reading the
 other colour or at co-location.
 
-\subsection{Class $\mathcal{L}$ with distance-dependent rules}
+\subsection{Three moves, with rules that read the distance}
 
-\begin{theorem}\label{thm:classL}
+\begin{theorem}\label{thm:threeMoves}
 Let $A$ be a two-colour algorithm and let $X > 0$. Suppose that
 $\lambda_\kappa(x) \in \{0, \frac12, 1\}$ for both colours $\kappa$ and every
 $0 < x \le X$. Then, for every $\delta$, $A$ does not solve rendezvous with a
@@ -830,8 +902,8 @@ theorem also covers every table indexed by distance bands, such as the octave
 algorithms of Section~\ref{sec:octave}, for any number of bands.
 
 The proof combines three adversaries, Lemmas~\ref{lem:simple},
-\ref{lem:chain} and~\ref{lem:relay}. Only the last one is specific to
-class~$\mathcal{L}$.
+\ref{lem:chain} and~\ref{lem:relay}. Only the last one is specific to the
+three moves.
 
 \subsection{Three adversaries}\label{sec:three}
 
@@ -937,8 +1009,7 @@ than the first did. The definition allows this: each Look may see a robot in
 flight at any point of its path, much as a regular register may return a new
 value and then an old one. A model in which successive Looks see a moving robot
 at successive points would not. No other proof in this note reads a flight
-twice. Under that stricter reading, an algorithm that is of
-class~$\mathcal{L}$ at every distance is still refuted by
+twice. Under that stricter reading, a three-move algorithm is still refuted by
 Lemma~\ref{lem:simple}, Lemma~\ref{lem:relay} or Theorem~\ref{thm:zones},
 unless one colour keeps and halves at arbitrarily small distances while the
 other reaches at the top of a range where it always flips.
@@ -1048,7 +1119,7 @@ Otherwise $(\ov\kappa, d/2)$ reaches: start instead with colour $\ov\kappa$ at
 distance $d/2$.
 \end{proof}
 
-\begin{proof}[Proof of Theorem~\ref{thm:classL}]
+\begin{proof}[Proof of Theorem~\ref{thm:threeMoves}]
 Suppose $A$ solves rendezvous with a common known unit. By
 Corollary~\ref{thm:fixed}(2), no entry keeps and stays, or keeps and reaches.
 So every entry at distance at most $X$ that keeps also halves. By
@@ -1186,9 +1257,9 @@ rely on it. Section~\ref{sec:oriented} treats that model.
 that a Look of robot $i$ has $|s| = u_i$, the requirements
 \texttt{SolvesRendezvousFixedUnit} and \texttt{SolvesRendezvousUnitOne}, and
 the entries \texttt{ncU} and \texttt{lamU}, that is $\nu$ and $\lambda$.
-Theorem~\ref{thm:classL} reads:
+Theorem~\ref{thm:threeMoves} reads:
 \begin{lstlisting}[language={}]
-theorem no_rendezvous_classL_near {X : ℝ} (hX : 0 < X)
+theorem no_rendezvous_threeMoves_near {X : ℝ} (hX : 0 < X)
     (hL : ∀ κ x, 0 < x → x ≤ X →
       lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1) :
     ¬ SolvesRendezvousUnitOne δ A
@@ -1198,13 +1269,15 @@ theorem no_rendezvous_classL_near {X : ℝ} (hX : 0 < X)
 \toprule
 statement & Lean name \\
 \midrule
-Theorem~\ref{thm:classL} & \texttt{no\_rendezvous\_classL\_near} \\
+Corollary~\ref{cor:framefree} & \texttt{no\_mirror\_of\_frameFree} \\
+\quad for class~$\mathcal{L}$ & \texttt{no\_classL\_mirror} \\
+Theorem~\ref{thm:threeMoves} & \texttt{no\_rendezvous\_threeMoves\_near} \\
 Lemma~\ref{lem:simple} & \texttt{no\_rendezvous\_of\_endless\_simple\_run} \\
 Corollary~\ref{thm:fixed}(1) & \texttt{no\_rendezvous\_of\_no\_halve\_flip} \\
 Corollary~\ref{thm:fixed}(2) & \texttt{no\_rendezvous\_of\_endless\_keep\_run} \\
 Corollary~\ref{thm:fixed}(3) & \texttt{no\_rendezvous\_of\_stay\_or\_reach\_at} \\
 Lemma~\ref{lem:chain} & \texttt{no\_rendezvous\_of\_keep\_halve\_nearby} \\
-Lemma~\ref{lem:relay} & \texttt{no\_rendezvous\_of\_flip\_classL\_zone} \\
+Lemma~\ref{lem:relay} & \texttt{no\_rendezvous\_of\_flip\_threeMoves\_zone} \\
 Theorem~\ref{thm:zones} & \texttt{no\_rendezvous\_of\_flip\_zones} \\
 Theorem~\ref{thm:zones}, convex & \texttt{no\_rendezvous\_of\_convex} \\
 Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
@@ -1217,7 +1290,14 @@ Corollary~\ref{cor:const} & \texttt{no\_rendezvous\_of\_distance\_independent} \
 \end{center}
 Each depends on the three standard axioms only. The relay invariant is
 \texttt{Relay}, its step \texttt{relay\_step}, and the crossing
-\texttt{crossSeg}. The statements about atomic lights are argued in the text,
+\texttt{crossSeg}. In \texttt{ClassL.lean}, \texttt{FrameFree} is
+Definition~\ref{def:framefree}, \texttt{classL R} is the algorithm of
+class~$\mathcal{L}$ given by a rule \texttt{R} on the two lights, and
+\texttt{ruleTable} is its extension by the co-location test. The corollary is
+stated for mirror frames, the weakest requirement of
+Section~\ref{sec:oriented}; the other models follow
+(\texttt{no\_classL\_fixedUnit}, \texttt{no\_classL\_unitOne},
+\texttt{no\_classL\_fixedFrame}, \texttt{no\_classL\_oriented}). The statements about atomic lights are argued in the text,
 not formalised.
 
 \subsection{Cross-checks by search}\label{sec:octave}
@@ -1231,7 +1311,7 @@ $\beta(x) = \lfloor \log_2 (x / u_i) \rfloor \bmod m$. It is a table
 \]
 with $\mu$ a fraction of the way towards the other robot, chosen among
 \Stay, \ToHalf{} and \ToOther{} ($\mu = 0, \frac12, 1$). A co-located robot
-stays and keeps its colour. By Theorem~\ref{thm:classL} no octave algorithm
+stays and keeps its colour. By Theorem~\ref{thm:threeMoves} no octave algorithm
 solves rendezvous with a common known unit, for any $m$. The searches below
 were run before that proof was found. They remain as an independent check of
 it, and as evidence about what it does not cover.
@@ -1274,7 +1354,7 @@ $m = 2$, all candidates & no Look in flight & $34\,992$ & $12$ \\
 \end{tabular}
 \end{center}
 The move $\mu = -1$ steps away, doubling the gap, and $\mu = \frac34$ quarters
-it; these tables are outside class~$\mathcal{L}$. The last two rows are
+it; these tables are not three-move tables. The last two rows are
 ablations on the same candidates. With atomic lights the excluded constant
 tables include the atomic solutions $248$ and $798$, and the one survivor
 reached the cap. The twelve survivors without Looks in flight are different:
@@ -1304,7 +1384,7 @@ $m = 3$, all & own colour, flights read in order & $46\,656$ & $0$ \\
 \end{tabular}
 \end{center}
 So the mixed-colour entries play no role in these classes either, as
-Theorem~\ref{thm:classL} says, and this extends to the two extra moves, which
+Theorem~\ref{thm:threeMoves} says, and this extends to the two extra moves, which
 the theorem does not cover. Without Looks in flight some tables survive, with
 closed explorations. For $m = 2$ they are the table in which both colours flip,
 one halving and one reaching, and two tables in which \White{} keeps and halves
@@ -1342,20 +1422,20 @@ readable place, and no configuration is gathered.
 
 Section~\ref{sec:fixed} fixes each robot's unit, but the adversary still
 chooses the orientation of the frame at every Look. This section fixes the
-orientation as well. A robot of class~$\mathcal{L}$ can then read one more
-thing than its own colour and its partner's: the side on which it sees its
-partner. The main result is that this does not help
-(Theorem~\ref{thm:sideonly}): class~$\mathcal{L}$ fails when the rule reads the
-colours and the side. It follows that class~$\mathcal{L}$ fails when each robot
-keeps its orientation and the adversary chooses the unit
-(Theorem~\ref{thm:orient}).
+orientation as well. For class~$\mathcal{L}$ nothing changes, once more
+(Corollary~\ref{cor:framefree}). An algorithm outside class~$\mathcal{L}$ can
+now read one more thing than the two colours: the side on which the robot sees
+its partner. The main result is that this does not help the three-move
+algorithms (Theorem~\ref{thm:sideonly}): they fail when the rule reads the
+colours and the side. It follows that they fail when each robot keeps its
+orientation and the adversary chooses the unit (Theorem~\ref{thm:orient}).
 
 When the rule may read the side and the distance together, the results are
 partial. Three families of algorithms are refuted
 (Corollary~\ref{cor:osimple}, Theorems~\ref{thm:noreach}
 and~\ref{thm:flipmove}), and Theorem~\ref{thm:closed} gives a general
 criterion, in terms of \emph{macro-steps}, on which the main result rests.
-Theorem~\ref{thm:classL} itself is not proved in that generality.
+Theorem~\ref{thm:threeMoves} itself is not proved in that generality.
 Section~\ref{sec:oopen} says what is left out, and reports a search that
 refutes every table it was given.
 
@@ -1418,7 +1498,7 @@ the other colour or at co-location.
 
 \subsection{What does not carry over}\label{sec:olost}
 
-Three steps of the proof of Theorem~\ref{thm:classL} use the freedom to choose
+Three steps of the proof of Theorem~\ref{thm:threeMoves} use the freedom to choose
 orientations.
 \begin{itemize}
 \item \emph{Swaps.} A synchronous step at an entry that reaches swaps the
@@ -1691,11 +1771,11 @@ its write.
 
 \subsection{Rules that read the side only}\label{sec:sideonly}
 
-Fixed orientation adds one bit to what a robot of class~$\mathcal{L}$ can
-read: the side. This section settles the algorithms that read that bit and
-nothing else.
+Fixed orientation adds one bit to what a robot can read: the side. This
+section settles the three-move algorithms whose rule reads the colours and
+that bit, and not the distance.
 
-\begin{theorem}[Class $\mathcal{L}$ with the side]\label{thm:sideonly}
+\begin{theorem}[Three moves, rules that read the side]\label{thm:sideonly}
 Suppose that $\nu_\kappa(y)$ and $\lambda_\kappa(y)$ depend only on $\kappa$
 and on the sign of $y$, and that $\lambda_\kappa(y) \in \{0, \frac12, 1\}$.
 Then, for every $\delta$, $A$ does not solve rendezvous with mirror frames, and
@@ -1766,7 +1846,7 @@ the origin at every Look. Solving rendezvous in the sense of
 Section~\ref{sec:model} implies solving it with fixed orientation, which
 implies solving it with fixed frames.
 
-\begin{theorem}[Class $\mathcal{L}$ with fixed orientation]\label{thm:orient}
+\begin{theorem}[Three moves with fixed orientation]\label{thm:orient}
 Suppose that $\lambda_\kappa(1)$ and $\lambda_\kappa(-1)$ belong to $\{0,
 \frac12, 1\}$ for both colours $\kappa$. Then, for every $\delta$, $A$ does not
 solve rendezvous with fixed orientation.
@@ -1792,16 +1872,16 @@ of $A$, with the same configurations and with orientations $(1, -1)$.
 
 \subsection{What is open}\label{sec:oopen}
 
-Whether every algorithm of class~$\mathcal{L}$ fails with fixed frames when its
-rule reads both the side and the distance. By Theorem~\ref{thm:sideonly} a
+Whether every three-move algorithm fails with fixed frames when its rule reads
+both the side and the distance. By Theorem~\ref{thm:sideonly} a
 counter-example must use the distance, and by Proposition~\ref{prop:needs} it
 would combine entries that reach with entries that keep or stay arbitrarily
 close to $0$.
 
 The script \texttt{proof/\allowbreak own\_\allowbreak colour\_\allowbreak
 search.py}, with the option \texttt{-{}-sides}, measures what is left out and
-tests it. It gives the robots mirror frames and lets a table of
-class~$\mathcal{L}$ read the colour, the side and one of two distance bands as
+tests it. It gives the robots mirror frames and lets a three-move table read
+the colour, the side and one of two distance bands as
 in Section~\ref{sec:octave}. The rows below count the tables to which each
 result applies, taking the results in this order. For Theorem~\ref{thm:closed}
 the script looks for a cycle of macro-steps, with $\theta$ in a fixed list of
@@ -1832,8 +1912,8 @@ read the looking robot's own colour. It refutes every one of the $1\,679\,616$
 tables, those left out included, each by its own execution. It also refutes
 each of $20\,000$ random tables with three bands, drawn among those that
 Lemma~\ref{lem:osimple} and Theorems~\ref{thm:noreach} and~\ref{thm:flipmove}
-leave out. So no table of class~$\mathcal{L}$ that resists the own-colour
-adversary is known. This is evidence that Theorem~\ref{thm:classL} extends to
+leave out. So no three-move table that resists the own-colour adversary is
+known. This is evidence that Theorem~\ref{thm:threeMoves} extends to
 fixed frames. It is not a proof.
 
 What a proof would need is a uniform way to choose the next configuration. In a
@@ -1870,12 +1950,12 @@ coordinate. The requirement of Definition~\ref{def:orient} is
 \texttt{SolvesRendezvousOriented}, in \texttt{OrientedOnly.lean}. The main
 statements read:
 \begin{lstlisting}[language={}]
-theorem no_mirror_of_side_only_classL (hside : SideOnly A)
+theorem no_mirror_of_side_only_threeMoves (hside : SideOnly A)
     (hL : ∀ κ y, y ≠ 0 →
       lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1) :
     ¬ SolvesRendezvousMirror δ A
 
-theorem no_oriented_classL
+theorem no_oriented_threeMoves
     (hL : ∀ κ,
       (lamU A κ 1 = 0 ∨ lamU A κ 1 = 1 / 2 ∨ lamU A κ 1 = 1) ∧
       (lamU A κ (-1) = 0 ∨ lamU A κ (-1) = 1 / 2 ∨ lamU A κ (-1) = 1)) :
@@ -1899,13 +1979,13 @@ Corollary~\ref{cor:osimple}(3) & \texttt{no\_mirror\_of\_both\_stay} \\
 Theorem~\ref{thm:noreach} & \texttt{no\_mirror\_of\_convex} \\
 Theorem~\ref{thm:noreach}, particular case & \texttt{no\_mirror\_of\_no\_reach} \\
 Theorem~\ref{thm:flipmove} & \texttt{no\_mirror\_of\_flip\_move\_zone} \\
-Proposition~\ref{prop:needs} & \texttt{classL\_mirror\_necessary} \\
+Proposition~\ref{prop:needs} & \texttt{threeMoves\_mirror\_necessary} \\
 Definition~\ref{def:macro} & \texttt{MStep} \\
 Theorem~\ref{thm:closed} & \texttt{no\_mirror\_of\_closed} \\
 Lemma~\ref{lem:oneside} & \texttt{no\_mirror\_of\_stay\_halve\_side} \\
-Theorem~\ref{thm:sideonly} & \texttt{no\_mirror\_of\_side\_only\_classL} \\
+Theorem~\ref{thm:sideonly} & \texttt{no\_mirror\_of\_side\_only\_threeMoves} \\
 \quad the enumeration & \texttt{cover} \\
-Theorem~\ref{thm:orient} & \texttt{no\_oriented\_classL} \\
+Theorem~\ref{thm:orient} & \texttt{no\_oriented\_threeMoves} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1916,7 +1996,7 @@ fixedFrame\_\allowbreak of\_\allowbreak no\_\allowbreak reach},
 \texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
 flip\_\allowbreak move\_\allowbreak zone} and \texttt{no\_\allowbreak
 fixedFrame\_\allowbreak of\_\allowbreak side\_\allowbreak only\_\allowbreak
-classL} restate four of them for fixed frames with arbitrary $o$. The relay
+threeMoves} restate four of them for fixed frames with arbitrary $o$. The relay
 invariant of Theorem~\ref{thm:flipmove} is \texttt{RelayO}, and the step of its
 case~2 is \texttt{flightO}.
 
@@ -1940,15 +2020,18 @@ the graph into macro-steps. Theorem~\ref{thm:orient} goes through
 \item The theorem is relative to the model of Section~\ref{sec:model}, and the
   Lean statement to its transcription in \texttt{Model.lean}.
 \item Frames are chosen by the adversary at every Look. With fixed units
-  (Section~\ref{sec:fixed}) the theorem is proved for class~$\mathcal{L}$ and
+  (Section~\ref{sec:fixed}) the theorem is proved for class~$\mathcal{L}$
+  (Corollary~\ref{cor:framefree}), for three-move algorithms and
   under the hypotheses of Section~\ref{sec:beyond}; for arbitrary algorithms
   it is open. There the orientation is still chosen at every Look. For robots
   that keep their orientation (Section~\ref{sec:oriented}),
-  class~$\mathcal{L}$ is settled when the rule reads the side but not the
+  three-move algorithms are settled when the rule reads the side but not the
   distance (Theorems~\ref{thm:sideonly} and~\ref{thm:orient}). When it reads
   both, only Theorems~\ref{thm:noreach}, \ref{thm:flipmove}
   and~\ref{thm:closed}, Corollary~\ref{cor:osimple} and
-  Lemma~\ref{lem:oneside} are proved, and class~$\mathcal{L}$ is open.
+  Lemma~\ref{lem:oneside} are proved, and the question is open even for three
+  moves. Class~$\mathcal{L}$ itself is covered in every one of these models
+  (Corollary~\ref{cor:framefree}).
 \item Algorithms are deterministic. Randomised algorithms are not covered.
 \item Two conventions carry weight. A Look may read a robot in flight at an
   interior point of its path (Definition~\ref{def:places}); only case 4 uses
@@ -1977,13 +2060,14 @@ lake build                  # checks the whole development
 # print the axioms of the main theorem:
 echo 'import RegularLights
 #print axioms RegularLights.no_two_colour_algorithm
-#print axioms RegularLights.no_rendezvous_classL_near
+#print axioms RegularLights.no_classL_mirror
+#print axioms RegularLights.no_rendezvous_threeMoves_near
 #print axioms RegularLights.no_rendezvous_of_flip_zones
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone
 #print axioms RegularLights.no_mirror_of_closed
-#print axioms RegularLights.no_mirror_of_side_only_classL
-#print axioms RegularLights.no_oriented_classL' > Axioms.lean
+#print axioms RegularLights.no_mirror_of_side_only_threeMoves
+#print axioms RegularLights.no_oriented_threeMoves' > Axioms.lean
 lake env lean Axioms.lean
 
 # the certificate of the first version (rule-table algorithms only)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fixed units: an independent run of the relay adversary of Relay.lean.
 
-`RegularLights.no_rendezvous_of_flip_classL_zone` refutes every algorithm in
+`RegularLights.no_rendezvous_of_flip_threeMoves_zone` refutes every algorithm in
 which, below some distance, a robot that reads its own colour flips it and
 stays, heads for the midpoint, or heads for the other robot. Its adversary is a
 relay: one robot is always frozen inside a colour-flipping write window. This

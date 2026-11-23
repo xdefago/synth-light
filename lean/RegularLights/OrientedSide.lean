@@ -4,8 +4,8 @@ import RegularLights.OrientedSteps
 # Fixed frames: rules that read the side but not the distance
 
 With fixed frames (`Oriented.lean`) a robot sees on which side the other robot
-stands, and at what distance. This file settles the algorithms of class `L`
-that use the first and not the second: on reading its own colour a robot stays,
+stands, and at what distance. This file settles the algorithms with the three
+moves that use the first and not the second: on reading its own colour a robot stays,
 heads for the midpoint or heads for the other robot, and that choice and the
 next colour depend on its colour and on the side only.
 
@@ -16,7 +16,7 @@ the macro-steps of `OrientedSteps.lean` (`no_mirror_of_closed`), or the relay
 on one side applies (`no_mirror_of_stay_halve_side`). The case analysis is
 carried out by evaluation (`cover`).
 
-Main result: `no_mirror_of_side_only_classL`.
+Main result: `no_mirror_of_side_only_threeMoves`.
 -/
 
 namespace RegularLights
@@ -27,7 +27,7 @@ variable {δ : ℝ} {A : Algorithm}
 
 /-! ## Kinds of entries, and tables -/
 
-/-- The six kinds of entries of class `L`: keep (`K`) or flip (`F`) the colour;
+/-- The six kinds of entries with the three moves: keep (`K`) or flip (`F`) the colour;
 stay (`0`), head for the midpoint (`H`) or reach the other robot (`1`). -/
 inductive Kind
   | K0 | KH | K1 | F0 | FH | F1
@@ -342,7 +342,7 @@ theorem cover (wp wm bp bm : Kind) : coveredB (tb4 wp wm bp bm) = true := by
 
 /-! ## The theorems -/
 
-/-- An algorithm that follows a table of class `L` indexed by colour and side
+/-- An algorithm that follows a table of such entries indexed by colour and side
 does not solve rendezvous with fixed frames. -/
 theorem no_mirror_of_table (T : Bool → Bool → Kind) (hA : Agrees A T) :
     ¬ SolvesRendezvousMirror δ A := by
@@ -404,7 +404,7 @@ not on the distance. -/
 def SideOnly (A : Algorithm) : Prop :=
   ∀ κ y y', 0 < y * y' → ncU A κ y = ncU A κ y' ∧ lamU A κ y = lamU A κ y'
 
-/-- The kind of an entry of class `L`. -/
+/-- The kind of an entry with one of the three moves. -/
 def kindOf (keep : Prop) [Decidable keep] (l : ℝ) : Kind :=
   if keep then (if l = 0 then .K0 else if l = 1 / 2 then .KH else .K1)
   else (if l = 0 then .F0 else if l = 1 / 2 then .FH else .F1)
@@ -427,13 +427,13 @@ lemma hasKind_congr {κ : Colour} {y y' : ℝ} {k : Kind} (hn : ncU A κ y = ncU
     (hl : lamU A κ y = lamU A κ y') (h : HasKind A κ y' k) : HasKind A κ y k := by
   cases k <;> simpa [HasKind, hn, hl] using h
 
-/-- **Class `L` with fixed frames, rules that read the side only.** Suppose
+/-- **Three moves with fixed frames, rules that read the side only.** Suppose
 that on reading its own colour a robot stays, heads for the midpoint or heads
 for the other robot, and that this choice and the next colour depend on its
 colour and on the side on which it sees the other robot, not on the distance.
 Then the algorithm does not solve rendezvous, even when each robot keeps its
 unit and its orientation. -/
-theorem no_mirror_of_side_only_classL (hside : SideOnly A)
+theorem no_mirror_of_side_only_threeMoves (hside : SideOnly A)
     (hL : ∀ κ y, y ≠ 0 → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1) :
     ¬ SolvesRendezvousMirror δ A := by
   refine no_mirror_of_table
@@ -450,10 +450,10 @@ theorem no_mirror_of_side_only_classL (hside : SideOnly A)
   exact hasKind_congr hn hl (hasKind_kindOf κ _ (hL κ _ h0))
 
 /-- The same for every choice of fixed frames. -/
-theorem no_fixedFrame_of_side_only_classL (hside : SideOnly A)
+theorem no_fixedFrame_of_side_only_threeMoves (hside : SideOnly A)
     (hL : ∀ κ y, y ≠ 0 → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1) :
     ¬ SolvesRendezvousFixedFrame δ A :=
-  fun hs => no_mirror_of_side_only_classL hside hL hs.mirror
+  fun hs => no_mirror_of_side_only_threeMoves hside hL hs.mirror
 
 end
 

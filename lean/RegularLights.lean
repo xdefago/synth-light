@@ -14,3 +14,4 @@ import RegularLights.OrientedRelay
 import RegularLights.OrientedSteps
 import RegularLights.OrientedSide
 import RegularLights.OrientedOnly
+import RegularLights.ClassL

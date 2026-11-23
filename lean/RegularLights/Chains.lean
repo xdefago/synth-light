@@ -1,7 +1,7 @@
 import RegularLights.Uniform
 
 /-!
-# Fixed units: two more adversaries, and what a class-`L` solution must look like
+# Fixed units: two more adversaries, and what a three-move solution must look like
 
 * **Endless simple run.** The adaptive adversary of `FixedUnit.lean` only needs
   the halve-and-flip entries to be absent *along its own run*: a synchronous
@@ -16,7 +16,7 @@ import RegularLights.Uniform
   robot farther from its destination than the first: `ReadablePos` lets every
   Look see a robot in flight at any point of its path. This is the only place
   in the development where one flight is read twice.
-* `classL_necessary` collects what is left for algorithms whose same-colour
+* `threeMoves_necessary` collects what is left for algorithms whose same-colour
   moves are `Stay`, `ToHalf` or `ToOther`, chosen as any function of the
   colours and the measured distance.
 -/
@@ -228,12 +228,12 @@ theorem no_rendezvous_of_keep_halve_nearby {κ : Colour}
   rw [hend]
   exact ⟨q2, m, κ, κ, q2, q2, m, m, hq2m, by rw [abs3]; exact hkk, by rw [abs3]; exact hkl, rfl⟩
 
-/-! ## What a class-`L` solution must look like -/
+/-! ## What a three-move solution must look like -/
 
 /-- If the same-colour moves are `Stay`, `ToHalf` or `ToOther` and the algorithm
 solves rendezvous with a common known unit, colour `κ` flips at every small
 enough distance. -/
-lemma classL_flips_nearby
+lemma threeMoves_flips_nearby
     (hL : ∀ κ x, 0 < x → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1)
     (hsolve : SolvesRendezvousUnitOne δ A) (κ : Colour) :
     ∃ ε, 0 < ε ∧ ∀ x, 0 < x → x ≤ ε → ncU A κ x ≠ κ := by
@@ -251,7 +251,7 @@ lemma classL_flips_nearby
     | flip _ hf => exact hf hk
     | keep _ _ hl _ => exact hl h1
 
-/-- **Class `L` with distance-dependent rules.** Suppose that on reading its own
+/-- **Three moves with distance-dependent rules.** Suppose that on reading its own
 colour a robot always stays, heads for the midpoint, or heads for the other
 robot — the choice, and the next colour, depending arbitrarily on the colour and
 on the measured distance. If such an algorithm solves rendezvous with a common
@@ -263,15 +263,15 @@ known unit, then
 * some entry flips and heads for the midpoint.
 
 The mixed-colour entries are unrestricted. -/
-theorem classL_necessary
+theorem threeMoves_necessary
     (hL : ∀ κ x, 0 < x → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1)
     (hsolve : SolvesRendezvousUnitOne δ A) :
     (∃ ε, 0 < ε ∧ ∀ κ x, 0 < x → x ≤ ε → ncU A κ x ≠ κ) ∧
     (∃ κ x, 0 < x ∧ FlipZone A κ x ∧ lamU A κ x = 1) ∧
     (∃ κ x, 0 < x ∧ lamU A κ x = 1 / 2 ∧ ncU A κ x ≠ κ) := by
   refine ⟨?_, ?_, ?_⟩
-  · obtain ⟨e0, he0, h0⟩ := classL_flips_nearby hL hsolve false
-    obtain ⟨e1, he1, h1⟩ := classL_flips_nearby hL hsolve true
+  · obtain ⟨e0, he0, h0⟩ := threeMoves_flips_nearby hL hsolve false
+    obtain ⟨e1, he1, h1⟩ := threeMoves_flips_nearby hL hsolve true
     refine ⟨min e0 e1, lt_min he0 he1, fun κ x hx hxe => ?_⟩
     cases κ
     · exact h0 x hx (hxe.trans (min_le_left _ _))

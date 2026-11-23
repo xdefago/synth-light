@@ -9,21 +9,28 @@ Two independent documents.
 to a next colour and a destination. The proof is four explicit adversaries and
 is formalised in Lean 4 (`../lean`, `RegularLights.no_two_colour_algorithm`).
 
+Viglietta's class `L` (a robot uses its lights only) is a special case, and
+such an algorithm does not read its frame. So for class `L` the result holds
+unchanged when each robot keeps its unit, its orientation or both
+(`RegularLights.no_classL_mirror`). Sections 9 and 10 are about algorithms
+outside class `L`, which read the distance or the side.
+
 Section 9 keeps each robot's unit of length fixed, so that algorithms can react
 to measured distances. Every algorithm whose same-colour moves are
 `Stay`/`ToHalf`/`ToOther` still fails, however its rule depends on the distance
-(`RegularLights.no_rendezvous_classL`). For arbitrary moves with fixed units
-there are partial results, and the general case is open.
+(`RegularLights.no_rendezvous_threeMoves`). For arbitrary moves with fixed
+units there are partial results, and the general case is open.
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
 which side it sees its partner. That bit does not help: every algorithm whose
 same-colour moves are `Stay`/`ToHalf`/`ToOther`, chosen by colour and side,
-fails (`RegularLights.no_mirror_of_side_only_classL`), and so class `L` fails
-when each robot keeps its orientation and the adversary chooses the unit
-(`RegularLights.no_oriented_classL`). When the rule reads the side and the
-distance together there is a general criterion and several families of
-algorithms that fail, but class `L` is open; a search refutes every class-`L`
-table that reads the side and one or two distance bands.
+fails (`RegularLights.no_mirror_of_side_only_threeMoves`), and so do these
+three moves when each robot keeps its orientation and the adversary chooses the
+unit (`RegularLights.no_oriented_threeMoves`). When the rule reads the side
+and the distance together there is a general criterion and several families of
+algorithms that fail, but the question is open even for these three moves; a
+search refutes every such table that reads the side and one or two distance
+bands.
 
 The first version of the note covered only the 1,679,616 rule-table algorithms,
 with a *certificate* (`../proof/certificate.json`): an explicit fair gather-free
