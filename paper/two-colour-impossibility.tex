@@ -15,6 +15,7 @@
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{remark}[theorem]{Remark}
@@ -31,7 +32,8 @@
   literate={λ}{{$\lambda$}}1 {δ}{{$\delta$}}1 {γ}{{$\gamma$}}1 {ℝ}{{$\mathbb{R}$}}1
            {¬}{{$\neg$}}1 {→}{{$\to$}}1 {×}{{$\times$}}1 {≠}{{$\neq$}}1
            {↦}{{$\mapsto$}}1 {∀}{{$\forall$}}1 {κ}{{$\kappa$}}1
-           {≤}{{$\le$}}1 {∨}{{$\lor$}}1,
+           {≤}{{$\le$}}1 {∨}{{$\lor$}}1 {∧}{{$\land$}}1 {ε}{{$\varepsilon$}}1
+           {∃}{{$\exists$}}1,
 }
 \lstset{style=code}
 
@@ -92,6 +94,18 @@ colour depend on the measured distance, and even when both robots share a known
 unit. This covers every table of such rules indexed by distance bands. For
 arbitrary moves we prove the same under several hypotheses, and the general
 case is open.
+
+If each robot also keeps its orientation, an algorithm can in addition use the
+side on which it sees the other robot. We prove, again in Lean, that this extra
+bit does not help class~$\mathcal{L}$: if a robot that reads its own colour
+stays, heads for the midpoint or heads for the other robot, the choice and the
+next colour depending on its colour and on that side, the algorithm fails. In
+particular class~$\mathcal{L}$ fails when each robot keeps its orientation and
+the adversary chooses only the unit. When the rule may depend on the side and
+on the distance together, we give a general criterion and several classes of
+algorithms that fail, but class~$\mathcal{L}$ is open; an exhaustive search
+over the tables that read the side and one of two distance bands finds no
+algorithm.
 \end{abstract}
 
 \tableofcontents
@@ -149,6 +163,17 @@ every algorithm of class~$\mathcal{L}$ whose rule depends on the measured
 distance (Theorem~\ref{thm:classL}), and for several classes of algorithms with
 arbitrary moves. For arbitrary algorithms with fixed units the question is
 open.
+
+\paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
+robot's orientation. The proof of Theorem~\ref{thm:classL} lets the adversary
+turn a robot's frame around between two Looks, and does not apply. The section
+proves the impossibility for every algorithm of class~$\mathcal{L}$ whose rule
+reads the side on which the robot sees its partner but not the distance
+(Theorem~\ref{thm:sideonly}), and hence for class~$\mathcal{L}$ when each robot
+keeps its orientation but not its unit (Theorem~\ref{thm:orient}). For rules
+that read both the side and the distance it gives a general criterion
+(Theorem~\ref{thm:closed}) and three families of algorithms that fail; that
+case is open, and a search finds no algorithm.
 
 \section{The model}\label{sec:model}
 
@@ -634,6 +659,12 @@ file & content & lines \\
 \texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
 \texttt{Chains.lean} & Lemmas~\ref{lem:simple} and~\ref{lem:chain} & $289$ \\
 \texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:classL} & $507$ \\
+\texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
+\texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
+\texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
+\texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemma~\ref{lem:oneside} & $451$ \\
+\texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
+\texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $215$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -645,14 +676,17 @@ $\lambda$. \verb|#print axioms| reports only \texttt{propext},
 \texttt{Classical.choice} and \texttt{Quot.sound}. There is no
 \texttt{sorry}, no \texttt{native\_decide} and no external data.
 
-The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The last
-five prove the results of Section~\ref{sec:fixed}, in $1928$ lines.
+The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The next
+five prove the results of Section~\ref{sec:fixed}, in $1928$ lines, and the
+last six those of Section~\ref{sec:oriented}, in $2398$ lines.
 
 What a reader must check by hand is that \texttt{Model.lean} says what
 Section~\ref{sec:model} says and, for Section~\ref{sec:fixed}, that the
 definitions at the head of \texttt{FixedUnit.lean} say what
-Definition~\ref{def:unit} and the one before it say. Everything else is checked
-by Lean's kernel.
+Definition~\ref{def:unit} and the one before it say. For
+Section~\ref{sec:oriented} the definitions to compare are at the head of
+\texttt{Oriented.lean} and of \texttt{OrientedOnly.lean}. Everything else is
+checked by Lean's kernel.
 \texttt{Model.lean} is written to be read against this text: the definitions
 \texttt{ReadableCol}, \texttt{ReadablePos}, \texttt{Enabled},
 \texttt{Robot.after}, \texttt{Settled}, \texttt{Gathered}, \texttt{Initial} and
@@ -667,7 +701,8 @@ Lemma~\ref{lem:rounds} is \texttt{not\_solves\_of\_rounds}. Its general form,
 \texttt{exists\_\allowbreak execution\_\allowbreak of\_\allowbreak rounds},
 also carries a property of every event
 of the rounds to the infinite execution; Section~\ref{sec:fixed} uses it to
-keep every frame at unit~$1$.
+keep every frame at unit~$1$, and Section~\ref{sec:oriented} to keep every
+frame of a robot at that robot's signed scale.
 
 \section{The rule-table case and the certificate}\label{sec:table}
 
@@ -731,6 +766,7 @@ hypotheses (Section~\ref{sec:beyond}). The general case is open.
 Fix units $u_0, u_1 > 0$. An execution has \emph{units $u$} if every Look of
 robot $i$ uses a frame $\varphi(z) = s z + t$ with $|s| = u_i$. The orientation
 (the sign of $s$) and the origin $t$ are still chosen at every Look.
+Section~\ref{sec:oriented} fixes the orientation too.
 
 \begin{definition}[Fixed units]
 $A$ solves rendezvous \emph{with fixed units} if, for all $u_0, u_1 > 0$, every
@@ -1140,13 +1176,9 @@ absolute length, whatever the distance at which it sees its partner. Reading a
 robot in flight at a different point then no longer changes the destination,
 and that is what the adversaries use to keep two destinations apart.
 
-A second open variant keeps each robot's \emph{orientation} as well as its
-unit. The adversaries above choose the orientation at every Look. If the two
-robots have fixed mirror-image orientations, each sees on which side the other
-stands, the two always agree on it, and it changes when the robots swap places,
-which the relay and the simple runs make them do. An algorithm could use that
-side as a shared bit. Section~\ref{sec:octave} reports a search that finds no
-such algorithm.
+A second variant keeps each robot's \emph{orientation} as well as its unit.
+The adversaries above choose the orientation at every Look, and some of them
+rely on it. Section~\ref{sec:oriented} treats that model.
 
 \subsection{In Lean}
 
@@ -1306,14 +1338,601 @@ the exact distance, not a band table. Over about $10\,000$ runs of $40$ relay
 steps each, every event is enabled, every Look reads the robot's own colour at a
 readable place, and no configuration is gathered.
 
-\paragraph{Fixed orientation.} For the second open variant of
-Section~\ref{sec:beyond}, \texttt{own\_\allowbreak colour\_\allowbreak
-search.py} can give the robots fixed mirror-image orientations and let the
-table also read the side on which the other robot stands (option
-\texttt{-{}-sides}). With the side alone, all $1296$ same-colour
-tables are refuted by the own-colour adversary. With two bands and the side, a
-random sample of $30\,000$ of the $6^8$ same-colour tables is refuted. This is
-evidence only.
+\section{Fixed orientation}\label{sec:oriented}
+
+Section~\ref{sec:fixed} fixes each robot's unit, but the adversary still
+chooses the orientation of the frame at every Look. This section fixes the
+orientation as well. A robot of class~$\mathcal{L}$ can then read one more
+thing than its own colour and its partner's: the side on which it sees its
+partner. The main result is that this does not help
+(Theorem~\ref{thm:sideonly}): class~$\mathcal{L}$ fails when the rule reads the
+colours and the side. It follows that class~$\mathcal{L}$ fails when each robot
+keeps its orientation and the adversary chooses the unit
+(Theorem~\ref{thm:orient}).
+
+When the rule may read the side and the distance together, the results are
+partial. Three families of algorithms are refuted
+(Corollary~\ref{cor:osimple}, Theorems~\ref{thm:noreach}
+and~\ref{thm:flipmove}), and Theorem~\ref{thm:closed} gives a general
+criterion, in terms of \emph{macro-steps}, on which the main result rests.
+Theorem~\ref{thm:classL} itself is not proved in that generality.
+Section~\ref{sec:oopen} says what is left out, and reports a search that
+refutes every table it was given.
+
+\subsection{The model}
+
+\begin{definition}[Fixed frames]\label{def:frames}
+Fix nonzero reals $o_0, o_1$. An execution has \emph{frames $o$} if every Look
+of robot $i$ uses a frame $\varphi(z) = o_i z + t$. $A$ solves rendezvous
+\emph{with fixed frames} if, for all nonzero $o_0, o_1$, every fair infinite
+execution with frames $o$ from an initial configuration reaches a gathered
+configuration. $A$ solves rendezvous \emph{with mirror frames} if this holds
+for $o_0 = 1$ and $o_1 = -1$.
+\end{definition}
+
+Robot $i$ keeps its unit $|o_i|$ and its orientation, the sign of $o_i$. Only
+the origin $t$ is still chosen at every Look. An execution with frames $o$ has
+units $|o_0|$ and $|o_1|$. So solving rendezvous with fixed units implies
+solving it with fixed frames, which implies solving it with mirror frames.
+Solving it with a common known unit also implies solving it with mirror
+frames. Every result of this section except Theorem~\ref{thm:orient} refutes
+rendezvous with mirror frames, the weakest requirement of this note.
+
+The two orientations must be opposite. If both robots had the same one, each
+would see the other on a different side, and the rule ``go to the other robot
+if it is on your positive side, otherwise stay'' would gather them without any
+light.
+
+\begin{definition}[Mirror Look, signed entries]\label{def:mirror}
+Let $\sigma_0 = 1$ and $\sigma_1 = -1$. A Look of robot $i$ that reads position
+$p \neq r_i.\mathit{pos}$ is a \emph{mirror Look} when its frame is
+$\varphi(z) = r_i.\mathit{pos} + \sigma_i z$. The robot then stands at $0$ and
+sees the other robot at the \emph{signed coordinate} $y = \sigma_i\,(p -
+r_i.\mathit{pos}) \neq 0$. For a colour $\kappa$ and $y \neq 0$, define
+$\nu_\kappa(y)$ and $\lambda_\kappa(y)$ by the formula of
+Definition~\ref{def:unit},
+\[
+  A(\kappa, \kappa, 0, y) = \bigl(\nu_\kappa(y),\ y\,\lambda_\kappa(y)\bigr),
+\]
+and say as before that the entry $(\kappa, y)$ keeps or flips, and that it
+stays, halves or reaches.
+\end{definition}
+
+A robot that reads its own colour $\kappa$ in a mirror Look adopts
+$\nu_\kappa(y)$ and heads for the point a fraction $\lambda_\kappa(y)$ of the
+way towards the place where it sees the other robot. If each robot sees the
+other where it stands, both read the same coordinate, $y = r_1.\mathit{pos} -
+r_0.\mathit{pos}$. Its absolute value is the distance. Its sign, the
+\emph{side}, changes exactly when the robots swap places. So with mirror
+frames the algorithm reads one more shared bit than with a common known unit.
+The entries at $y$ and at $-y$ are unrelated: in effect the algorithm has two
+distance-indexed tables, one per side, and the two robots always consult the
+same one. An algorithm that ignores the side is one of those of
+Section~\ref{sec:fixed}.
+
+All executions below have mirror frames and take only mirror Looks. They move
+the robots rigidly and let every Look read the looking robot's own colour. So
+they have properties 1--3 of Theorem~\ref{thm:main}, every result holds for
+every $\delta$, and nothing is assumed about what the algorithm does on reading
+the other colour or at co-location.
+
+\subsection{What does not carry over}\label{sec:olost}
+
+Three steps of the proof of Theorem~\ref{thm:classL} use the freedom to choose
+orientations.
+\begin{itemize}
+\item \emph{Swaps.} A synchronous step at an entry that reaches swaps the
+  robots. With a free orientation the next Looks consult the same entry, and
+  the swap repeats for ever: this gave Corollary~\ref{thm:fixed}(2) and~(3).
+  With mirror frames the robots now see each other at $-y$, where the entry may
+  be different. So an algorithm may have entries that keep and reach, and
+  statement~\eqref{eq:half}, on which the relay rests, no longer follows.
+\item \emph{The chain.} A round of Lemma~\ref{lem:chain} ends with the two
+  robots on swapped sides. Its proof would need arbitrarily small distances at
+  which the entries of both sides keep and halve.
+\item \emph{Stays.} The relay uses~\eqref{eq:half} whenever the frozen robot
+  owes no move. Without it, the relay has other states to avoid besides the
+  fatal one of Lemma~\ref{lem:relay}. For example: the frozen robot owes no
+  move, the active robot has the colour the frozen one is leaving, and both
+  colours reach at the coordinate at which the two see each other.
+\end{itemize}
+
+\subsection{Three results}
+
+Simple runs are defined as in Section~\ref{sec:three}, with signed
+coordinates. From both robots idle with a common colour $\kappa$, seeing each
+other at the coordinate $y$, a synchronous step is allowed when
+$\lambda_\kappa(y) \neq \frac12$. It leads to the colour $\nu_\kappa(y)$ and
+the coordinate $(1 - 2\lambda_\kappa(y))\,y$. A solo step is allowed when the
+entry keeps and $\lambda_\kappa(y) \neq 1$. It leads to the coordinate $(1 -
+\lambda_\kappa(y))\,y$. A step changes the side exactly when its factor is
+negative.
+
+\begin{lemma}[Endless simple run, mirror frames]\label{lem:osimple}
+If some colour and signed coordinate start an infinite simple run, $A$ does not
+solve rendezvous with mirror frames.
+\end{lemma}
+
+\begin{proof}
+As for Lemma~\ref{lem:simple}. Both robots see the same coordinate, so in a
+synchronous step they consult the same entry, and either of them may take a
+solo step.
+\end{proof}
+
+\begin{corollary}\label{cor:osimple}
+$A$ does not solve rendezvous with mirror frames in each of these cases:
+\begin{enumerate}
+\item $A$ has no halve-and-flip entry;
+\item some entry keeps and stays;
+\item at some coordinate, both colours stay.
+\end{enumerate}
+\end{corollary}
+
+Case~1 again covers robots without lights. Compared with
+Corollary~\ref{thm:fixed}, the entries that reach have gone from cases~2
+and~3. A synchronous step at such an entry leads to the coordinate $-y$, and
+the run is endless only if it meets no halve-and-flip entry from there.
+
+\begin{theorem}[No reach]\label{thm:noreach}
+Suppose that
+\begin{enumerate}
+\item $0 \le \lambda_\kappa(y) \le 1$ for every entry,
+\item no entry keeps and reaches, and
+\item no entry $(\kappa, y)$ reaches when $\kappa$ flips at every coordinate
+  $\theta y$ with $0 < \theta \le 1$.
+\end{enumerate}
+Then $A$ does not solve rendezvous with mirror frames. In particular, this
+holds when $0 \le \lambda_\kappa(y) < 1$ for every entry.
+\end{theorem}
+
+The particular case reads: if a robot that reads its own colour always moves
+to a point of the segment towards the other robot, and never all the way, the
+algorithm fails with fixed frames. The next colour and the fraction may depend
+in any way on the colour, the distance and the side.
+
+\begin{proof}[Proof sketch]
+This is the convex case of Theorem~\ref{thm:zones}, with the same invariant and
+the same adversary. Each of its steps consults an entry at the coordinate at
+which a robot actually sees the other, standing or in flight. So the argument
+goes through with signed coordinates in place of distances, and ``$\kappa$
+flips up to $x$'' becomes ``$\kappa$ flips at every coordinate between $0$ and
+$y$''. Hypothesis~2 replaces Corollary~\ref{thm:fixed}(2), which is lost. With
+it, Lemma~\ref{lem:osimple} lets us assume that every run of solo steps ends
+at an entry that flips.
+\end{proof}
+
+\begin{theorem}[Flip and move]\label{thm:flipmove}
+Suppose that, for some $\varepsilon > 0$, every entry $(\kappa, y)$ with $0 <
+|y| \le \varepsilon$ flips and has $\lambda_\kappa(y) \in \{\frac12, 1\}$. Then
+$A$ does not solve rendezvous with mirror frames.
+\end{theorem}
+
+\begin{proof}
+We run the relay of Lemma~\ref{lem:relay} without~\eqref{eq:half}. Relay
+states and handovers are as there. Let $y$ be the signed coordinate at which
+the active robot sees the frozen one, $\lambda = \lambda_c(y)$ and $D = w +
+\lambda(u - w)$. The state is \emph{fatal} if $c = f$, $v$ is the midpoint of
+$u$ and $w$, the entry $(c, y)$ halves and the entry $(\ov c, y/2)$ reaches. No
+entry stays, so $D \neq w$, and a frozen robot always owes a real move. Let $I$
+be the set of relay states with $u \neq v$ that are not fatal. The robots stay
+within the segment they span at the start, of length at most $\varepsilon$, so
+every entry consulted is one of the hypothesis. From a state of $I$ the
+adversary proceeds as follows.
+
+\emph{Case 1: $D \neq v$, and the state $(w, D, v)$ is not fatal.} A handover
+leads to $I$.
+
+\emph{Case 2: $D \neq v$, and the state $(w, D, v)$ is fatal.} Then $D$ is the
+midpoint of $w$ and $v$, and $c = \ov f$: the active robot already has the
+colour the frozen robot is taking. Since $u \neq v$, we have $\lambda = 1$ and
+$v = 2u - w$, so the frozen robot is about to move away from the active one.
+It ends its write and takes off. The active robot Looks at it \emph{in flight},
+at the midpoint of its path, and performs its \BW. This Look reads its own
+colour, truthfully. Then the flying robot lands on $v$. The new frozen robot
+stands at $w$ and owes a move to $w + \frac34(u - w)$ or to $w + \frac32(u -
+w)$. The new active robot is at $v = w + 2(u - w)$. Neither destination is $w$,
+$v$, or the midpoint $u$ of $w$ and $v$, so the state is in $I$.
+
+\emph{Case 3: $D = v$.} Then $\lambda = \frac12$, and $v$ is the midpoint of
+$u$ and $w$. After a handover, the robot that has just landed stands on $v$,
+which is the destination of the new frozen robot, at $w$. It has colour $\ov
+f$, it sees the frozen robot at the coordinate $y/2$, and the frozen robot is
+leaving $c$. If $(\ov f, y/2)$ halves, it completes a cycle, to the midpoint of
+$v$ and $w$. If $(\ov f, y/2)$ reaches, then $c = \ov f$, because the state we
+started from is not fatal, and the robots cross as in case~3 of
+Lemma~\ref{lem:relay}, with an in-flight Look one third of the way. The state
+reached is in $I$ for the reasons given there; after a crossing the frozen
+robot owes a real move, since no entry stays.
+
+To enter $I$, start from both robots idle with colour $\kappa$ at a coordinate
+$g$ with $|g| \le \varepsilon$, and let robot $0$ Look and perform its \BW. If
+$(\kappa, g)$ halves and $(\ov\kappa, g/2)$ does not reach, this is a state of
+$I$. If $(\kappa, g)$ reaches, robot $1$ stands on robot $0$'s destination with
+the colour robot $0$ is leaving, and the crossing leads to $I$. Otherwise
+$(\ov\kappa, g/2)$ reaches: start instead with colour $\ov\kappa$ at the
+coordinate $g/2$.
+\end{proof}
+
+Theorem~\ref{thm:flipmove} is Lemma~\ref{lem:relay} with fixed frames, minus
+the entries that stay. The step of case~2 is new. With a free orientation its
+situation contradicts~\eqref{eq:half}; here it is a second use of a Look in
+flight.
+
+\begin{proposition}\label{prop:needs}
+Suppose that $\lambda_\kappa(y) \in \{0, \frac12, 1\}$ for both colours and
+every $y \neq 0$, and that $A$ solves rendezvous with mirror frames. Then
+\begin{enumerate}
+\item some entry flips and halves;
+\item some entry reaches, and either it keeps, or its colour flips at every
+  coordinate between $0$ and it;
+\item for every $\varepsilon > 0$, some entry $(\kappa, y)$ with $|y| \le
+  \varepsilon$ keeps or stays.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Otherwise Corollary~\ref{cor:osimple}(1), Theorem~\ref{thm:noreach} or
+Theorem~\ref{thm:flipmove} applies.
+\end{proof}
+
+\subsection{Macro-steps}\label{sec:macro}
+
+Each of the three results above assumes something about a whole range of
+coordinates. The tool of this section assumes nothing of that kind. Write
+$[\kappa, y]$ for a configuration in which both robots are idle with colour
+$\kappa$ and see each other at the signed coordinate $y \neq 0$. A
+\emph{macro-step} is a finite execution from $[\kappa, y]$ to some $[\kappa',
+y']$ that never gathers and lets both robots complete a cycle. It consults
+finitely many entries, and what it needs of them is its only hypothesis.
+
+\begin{definition}[Macro-steps]\label{def:macro}
+There is a macro-step from $[\kappa, y]$ to $[\kappa', y']$ in each of the
+following cases. In the last four, $\theta$ is any real with $0 < \theta \le
+1$; the adversary chooses it.
+\begin{enumerate}
+\item \emph{Sync.} $\lambda_\kappa(y) \neq \frac12$, $\kappa' = \nu_\kappa(y)$
+  and $y' = (1 - 2\lambda_\kappa(y))\,y$.
+\item \emph{Solo.} The entry $(\kappa, y)$ keeps, $\lambda_\kappa(y) \neq 1$,
+  $\kappa' = \kappa$ and $y' = (1 - \lambda_\kappa(y))\,y$. Here one robot only
+  completes a cycle; the adversary chooses which.
+\item \emph{Escape.} The entry $(\kappa, y)$ flips and halves, and the entry
+  $(\ov\kappa, \theta y/2)$ keeps, with a fraction $\mu \neq 0$. Then $\kappa'
+  = \ov\kappa$ and $y' = -\mu\,\theta\,y/2$.
+\item \emph{Window.} The entry $(\kappa, y)$ flips and halves; the entry
+  $(\ov\kappa, y/2)$ flips, with a fraction $\lambda_1 \neq 1$; the entry
+  $(\kappa, (1 - \lambda_1)\,y/2)$ flips, with a fraction $\lambda_2$; and $c =
+  \lambda_1 + (1 - \lambda_1)\lambda_2 \neq 0$. Then $\kappa' = \ov\kappa$ and
+  $y' = -c\,y/2$.
+\item \emph{Stagger.} The entry $(\kappa, y)$ flips and reaches; the entries
+  $(\ov\kappa, -\theta y)$ and $(\ov\kappa, -y)$ flip, with fractions
+  $\lambda_2$ and $\lambda_3$; and $\lambda_2\theta + \lambda_3 \neq 1$. Then
+  $\kappa' = \kappa$ and $y' = (\lambda_2\theta + \lambda_3 - 1)\,y$.
+\item \emph{Hop.} The entry $(\kappa, y)$ keeps and reaches; the entries
+  $(\kappa, -\theta y)$ and $(\kappa, -y)$ flip, with fractions $\lambda_2$ and
+  $\lambda_3$; and $\lambda_2\theta + \lambda_3 \neq 1$. Then $\kappa' =
+  \ov\kappa$ and $y' = (\lambda_2\theta + \lambda_3 - 1)\,y$.
+\end{enumerate}
+\end{definition}
+
+Sync and solo are the simple steps of Lemma~\ref{lem:osimple}. The other four
+are executions of the following shapes.
+
+\emph{Escape and window.} Both robots Look, and both head for the midpoint
+$m$. One moves there; the other stays frozen inside its write window. In an
+escape, the frozen robot ends its write and takes off, and the robot on $m$
+Looks at it in flight, at the coordinate $\theta y/2$. It keeps its colour and
+steps off $m$ before the other lands there. In a window step, the robot on $m$
+completes a cycle while the other is frozen, reading its own colour through the
+window: it flips and moves a fraction $\lambda_1$ of the way. It Looks again,
+which flips it back, and both robots complete their moves. These are the two
+ways out used in Theorem~\ref{thm:zones}.
+
+\emph{Stagger.} Both robots Look, and each heads for the other's place. The
+first lands on the second's place while the second still owes its move, and
+the second takes off. The first Looks at it in flight, at the coordinate
+$-\theta y$, and enters its write window. The second lands, and Looks at the
+first inside that window, at the coordinate $-y$. Both have now flipped twice.
+The two Looks see different coordinates, so they send the robots to different
+points even if both entries halve. This is the idea of the in-flight livelock
+of Section~\ref{sec:flight}.
+
+\emph{Hop.} The same, after two moves that keep the colour. Robot $0$ keeps
+its colour and flies to robot $1$. Robot $1$ sees it at its starting point,
+keeps its colour too, and flies there. Robot $0$ lands and reads robot $1$ in
+flight at $-\theta y$; robot $1$ lands and reads robot $0$ inside its window at
+$-y$.
+
+In each case the final condition of the definition says that the two robots
+end at different points, and one checks that no intermediate configuration is
+gathered: when the robots stand together, one of them still owes a move.
+
+\begin{theorem}[Closed sets]\label{thm:closed}
+Let $G$ be a non-empty set of pairs $(\kappa, y)$ with $y \neq 0$, such that
+from every $[\kappa, y]$ with $(\kappa, y) \in G$ some macro-step leads to a
+$[\kappa', y']$ with $(\kappa', y') \in G$. Then $A$ does not solve rendezvous
+with mirror frames.
+\end{theorem}
+
+\begin{proof}
+Lemma~\ref{lem:rounds}, with every Look a mirror Look, applied to the set of
+configurations $[\kappa, y]$ with $(\kappa, y) \in G$. A round is two
+macro-steps; if the first is a solo step, robot $0$ takes it, and if the second
+is, robot $1$ does.
+\end{proof}
+
+Nothing is assumed about the moves of $A$ here: the fractions in
+Definition~\ref{def:macro} are arbitrary reals. Lemma~\ref{lem:osimple} is the
+case where $G$ is closed under sync and solo steps alone.
+
+One family of tables needs a relay that never passes through a configuration
+$[\kappa, y]$.
+
+\begin{lemma}[Relay on one side]\label{lem:oneside}
+Let $\sigma$ be a side and $\varepsilon > 0$. Suppose that, for some colour
+$o$ and every coordinate $y$ on the side $\sigma$ with $|y| \le \varepsilon$,
+the entry $(o, y)$ flips and stays, and the entry $(\ov o, y)$ flips with a
+fraction strictly between $0$ and $1$. Then $A$ does not solve rendezvous with
+mirror frames, whatever its entries on the other side.
+\end{lemma}
+
+\begin{proof}
+Let $I$ be the set of configurations in which one robot is frozen, flipping
+from $o$ and owing no move, and the other is idle with colour $o$ and sees it
+on the side $\sigma$, at distance at most $\varepsilon$. From such a
+configuration the idle robot Looks: it will flip and stay. The frozen robot
+ends its write, without moving; it now has colour $\ov o$. The other robot
+enters its write window. The first robot reads $\ov o$ through that window,
+flips back to $o$ and moves part of the way towards the other. Now the roles
+are exchanged, the configuration is in $I$ again, and the side has not changed,
+because the only move stopped short of the other robot. To enter $I$, start
+from $[o, y]$ with $y$ on the side $\sigma$ and let one robot Look and begin
+its write.
+\end{proof}
+
+\subsection{Rules that read the side only}\label{sec:sideonly}
+
+Fixed orientation adds one bit to what a robot of class~$\mathcal{L}$ can
+read: the side. This section settles the algorithms that read that bit and
+nothing else.
+
+\begin{theorem}[Class $\mathcal{L}$ with the side]\label{thm:sideonly}
+Suppose that $\nu_\kappa(y)$ and $\lambda_\kappa(y)$ depend only on $\kappa$
+and on the sign of $y$, and that $\lambda_\kappa(y) \in \{0, \frac12, 1\}$.
+Then, for every $\delta$, $A$ does not solve rendezvous with mirror frames, and
+so not with fixed frames either.
+\end{theorem}
+
+Such an algorithm is a table with four same-colour entries, one per colour and
+side. Each entry keeps or flips, and stays, halves or reaches, so there are
+$6^4 = 1296$ tables. The entries on reading the other colour, or at
+co-location, are arbitrary and may depend on anything.
+
+\begin{proof}
+Consider the graph whose four nodes are the pairs (colour, side), with the
+following edges. They depend on the kinds of the entries only; $-s$ is the side
+opposite to $s$.
+\begin{center}
+\begin{tabular}{@{}llp{5.3cm}l@{}}
+\toprule
+entry $(\kappa, s)$ & edge to & provided that & macro-step \\
+\midrule
+keeps; stays or halves & $(\kappa, s)$ & & solo \\
+keeps and reaches & $(\kappa, -s)$ & & sync \\
+ & $(\ov\kappa, -s)$ & $(\kappa, -s)$ flips and halves & hop \\
+flips and stays & $(\ov\kappa, s)$ & & sync \\
+flips and reaches & $(\ov\kappa, -s)$ & & sync \\
+ & $(\kappa, -s)$ & $(\ov\kappa, -s)$ flips and halves & stagger \\
+flips and halves & $(\ov\kappa, -s)$ & $(\ov\kappa, s)$ keeps; halves or reaches & escape \\
+ & $(\ov\kappa, -s)$ & $(\ov\kappa, s)$ flips; stays or halves & window \\
+\bottomrule
+\end{tabular}
+\end{center}
+By Definition~\ref{def:macro}, with $\theta = 1$ for an escape and $\theta =
+\frac12$ for a stagger or a hop, an edge from $(\kappa, s)$ to $(\kappa', s')$
+gives, for every $y$ on the side $s$, a macro-step from $[\kappa, y]$ to some
+$[\kappa', y']$ with $y'$ on the side $s'$. So if some non-empty set of nodes
+is closed, in the sense that each of its nodes has an edge into it,
+Theorem~\ref{thm:closed} applies to the set $G$ of pairs $(\kappa, y)$ whose
+colour and side form one of these nodes.
+
+It remains to enumerate the tables. For $1292$ of them the graph has a closed
+set of nodes: for $1171$ already with the solo and sync edges, which is an
+endless simple run, and for $121$ more with the other edges. In the four
+remaining tables, on one side one colour flips and stays and the other flips
+and halves, and Lemma~\ref{lem:oneside} applies.
+\end{proof}
+
+The enumeration is carried out inside Lean, by evaluation
+(Section~\ref{sec:olean}). The $121$ tables use every kind of edge. The
+stagger is needed, for instance, for the table of case~4 of
+Section~\ref{sec:proof} used on both sides: \White{} flips and reaches,
+\Black{} flips and halves. The hop is needed when \White{} flips and reaches
+on both sides, and \Black{} flips and halves on the positive side but keeps
+and reaches on the negative one.
+
+Theorem~\ref{thm:sideonly} has a consequence in a model that lies between
+Section~\ref{sec:model} and fixed frames.
+
+\begin{definition}[Fixed orientation]\label{def:orient}
+Fix nonzero reals $o_0, o_1$. An execution has \emph{orientations $o$} if every
+Look of robot $i$ uses a frame $\varphi(z) = s z + t$ in which $s$ has the sign
+of $o_i$. $A$ solves rendezvous \emph{with fixed orientation} if, for all
+nonzero $o_0, o_1$, every fair infinite execution with orientations $o$ from an
+initial configuration reaches a gathered configuration.
+\end{definition}
+
+Each robot keeps its orientation, and the adversary still chooses the unit and
+the origin at every Look. Solving rendezvous in the sense of
+Section~\ref{sec:model} implies solving it with fixed orientation, which
+implies solving it with fixed frames.
+
+\begin{theorem}[Class $\mathcal{L}$ with fixed orientation]\label{thm:orient}
+Suppose that $\lambda_\kappa(1)$ and $\lambda_\kappa(-1)$ belong to $\{0,
+\frac12, 1\}$ for both colours $\kappa$. Then, for every $\delta$, $A$ does not
+solve rendezvous with fixed orientation.
+\end{theorem}
+
+The hypothesis is about four entries of $A$: what a robot does when it reads
+its own colour and sees the other robot at distance $1$ in its frame, on either
+side. In this model nothing else matters, because the adversary can always
+choose the unit that puts the other robot at distance $1$.
+
+\begin{proof}
+Let $A^\circ$ be the algorithm that rescales its snapshot so that the other
+robot stands at distance $1$, applies $A$, and scales the move back. Its
+same-colour entries are $\nu^\circ_\kappa(y) = \nu_\kappa(\pm 1)$ and
+$\lambda^\circ_\kappa(y) = \lambda_\kappa(\pm 1)$, with the sign of $y$. So
+$A^\circ$ satisfies the hypotheses of Theorem~\ref{thm:sideonly}, and some fair
+execution of $A^\circ$ with mirror frames never gathers. A mirror Look of
+$A^\circ$ by a robot that sees the other at distance $d > 0$ computes what $A$
+computes in the frame with the same orientation, the robot at the origin, and
+unit $d$. Replacing each Look in this way turns the execution into an execution
+of $A$, with the same configurations and with orientations $(1, -1)$.
+\end{proof}
+
+\subsection{What is open}\label{sec:oopen}
+
+Whether every algorithm of class~$\mathcal{L}$ fails with fixed frames when its
+rule reads both the side and the distance. By Theorem~\ref{thm:sideonly} a
+counter-example must use the distance, and by Proposition~\ref{prop:needs} it
+would combine entries that reach with entries that keep or stay arbitrarily
+close to $0$.
+
+The script \texttt{proof/\allowbreak own\_\allowbreak colour\_\allowbreak
+search.py}, with the option \texttt{-{}-sides}, measures what is left out and
+tests it. It gives the robots mirror frames and lets a table of
+class~$\mathcal{L}$ read the colour, the side and one of two distance bands as
+in Section~\ref{sec:octave}. The rows below count the tables to which each
+result applies, taking the results in this order. For Theorem~\ref{thm:closed}
+the script looks for a cycle of macro-steps, with $\theta$ in a fixed list of
+ten values; the pairs of such a cycle, and their multiples by powers of $4$,
+form a closed set.
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+ & two bands and side \\
+\midrule
+an endless simple run (Lemma~\ref{lem:osimple}) & $1\,550\,991$ \\
+Theorem~\ref{thm:noreach} & $5\,649$ \\
+Theorem~\ref{thm:flipmove} & $80$ \\
+Lemma~\ref{lem:oneside} & $1\,776$ \\
+Theorem~\ref{thm:closed}, a closed set found & $109\,000$ \\
+none of these & $12\,120$ \\
+\midrule
+all tables & $1\,679\,616$ \\
+refuted by the explorer & $1\,679\,616$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The $12\,120$ tables left out form $1520$ classes up to exchanging the
+colours, exchanging the sides and shifting the bands. Before
+Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside} there were $122\,896$. The
+last row is the explorer of Section~\ref{sec:octave}, restricted to Looks that
+read the looking robot's own colour. It refutes every one of the $1\,679\,616$
+tables, those left out included, each by its own execution. It also refutes
+each of $20\,000$ random tables with three bands, drawn among those that
+Lemma~\ref{lem:osimple} and Theorems~\ref{thm:noreach} and~\ref{thm:flipmove}
+leave out. So no table of class~$\mathcal{L}$ that resists the own-colour
+adversary is known. This is evidence that Theorem~\ref{thm:classL} extends to
+fixed frames. It is not a proof.
+
+What a proof would need is a uniform way to choose the next configuration. In a
+table that reads the side only, the same four entries come back at every scale,
+and a cycle in a graph with four nodes is enough. When the entries change with
+the distance, the adversary must reach, at each step, a configuration from
+which it can go on, and the entries that decide this lie at coordinates it
+does not control. We know two ways in which a configuration $[\kappa, y]$
+whose entry flips and halves is a dead end for an adversary that lets robots
+read only their own colour. In the first, the other colour reaches at half the
+distance and flips at every smaller coordinate on that side, as in the fatal
+state of Lemma~\ref{lem:relay}. In the second, the robot that stands on the
+midpoint flips once inside its partner's write window and then meets an entry
+that keeps and reaches before it can flip back. The stagger and the hop go
+around such configurations in the tables that read the side only. We do not
+know how to go around them in general.
+
+Two further questions are open. In the model of
+Definition~\ref{def:orient}, an algorithm is four entries with arbitrary real
+fractions. Definition~\ref{def:macro} and Theorem~\ref{thm:closed} apply to
+them as they stand, but the enumeration behind Theorem~\ref{thm:sideonly} is
+for the fractions $0$, $\frac12$ and $1$; the other algorithms are not covered.
+And every execution of this section gives the robots mirror frames with a
+common unit: the adversary could also give them different units, which no
+argument here uses.
+
+\subsection{In Lean}\label{sec:olean}
+
+\texttt{Oriented.lean} defines \texttt{FixedFrame o}, the property of an event
+that a Look of robot $i$ has scale $o_i$, and the requirements
+\texttt{SolvesRendezvousFixedFrame} and \texttt{SolvesRendezvousMirror}. The
+entries are \texttt{ncU} and \texttt{lamU} again, now used at every nonzero
+coordinate. The requirement of Definition~\ref{def:orient} is
+\texttt{SolvesRendezvousOriented}, in \texttt{OrientedOnly.lean}. The main
+statements read:
+\begin{lstlisting}[language={}]
+theorem no_mirror_of_side_only_classL (hside : SideOnly A)
+    (hL : ∀ κ y, y ≠ 0 →
+      lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1) :
+    ¬ SolvesRendezvousMirror δ A
+
+theorem no_oriented_classL
+    (hL : ∀ κ,
+      (lamU A κ 1 = 0 ∨ lamU A κ 1 = 1 / 2 ∨ lamU A κ 1 = 1) ∧
+      (lamU A κ (-1) = 0 ∨ lamU A κ (-1) = 1 / 2 ∨ lamU A κ (-1) = 1)) :
+    ¬ SolvesRendezvousOriented δ A
+
+theorem no_mirror_of_closed (G : Colour → ℝ → Prop)
+    (h0 : ∃ κ y, y ≠ 0 ∧ G κ y)
+    (hstep : ∀ κ y, y ≠ 0 → G κ y →
+      ∃ κ' y', G κ' y' ∧ MStep A κ y κ' y') :
+    ¬ SolvesRendezvousMirror δ A
+\end{lstlisting}
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+statement & Lean name \\
+\midrule
+Lemma~\ref{lem:osimple} & \texttt{no\_mirror\_of\_endless\_simple\_run} \\
+Corollary~\ref{cor:osimple}(1) & \texttt{no\_mirror\_of\_no\_halve\_flip} \\
+Corollary~\ref{cor:osimple}(2) & \texttt{no\_mirror\_of\_keep\_stay} \\
+Corollary~\ref{cor:osimple}(3) & \texttt{no\_mirror\_of\_both\_stay} \\
+Theorem~\ref{thm:noreach} & \texttt{no\_mirror\_of\_convex} \\
+Theorem~\ref{thm:noreach}, particular case & \texttt{no\_mirror\_of\_no\_reach} \\
+Theorem~\ref{thm:flipmove} & \texttt{no\_mirror\_of\_flip\_move\_zone} \\
+Proposition~\ref{prop:needs} & \texttt{classL\_mirror\_necessary} \\
+Definition~\ref{def:macro} & \texttt{MStep} \\
+Theorem~\ref{thm:closed} & \texttt{no\_mirror\_of\_closed} \\
+Lemma~\ref{lem:oneside} & \texttt{no\_mirror\_of\_stay\_halve\_side} \\
+Theorem~\ref{thm:sideonly} & \texttt{no\_mirror\_of\_side\_only\_classL} \\
+\quad the enumeration & \texttt{cover} \\
+Theorem~\ref{thm:orient} & \texttt{no\_oriented\_classL} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each depends on the three standard axioms at most. The theorems
+\texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
+no\_\allowbreak halve\_\allowbreak flip}, \texttt{no\_\allowbreak
+fixedFrame\_\allowbreak of\_\allowbreak no\_\allowbreak reach},
+\texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
+flip\_\allowbreak move\_\allowbreak zone} and \texttt{no\_\allowbreak
+fixedFrame\_\allowbreak of\_\allowbreak side\_\allowbreak only\_\allowbreak
+classL} restate four of them for fixed frames with arbitrary $o$. The relay
+invariant of Theorem~\ref{thm:flipmove} is \texttt{RelayO}, and the step of its
+case~2 is \texttt{flightO}.
+
+\texttt{MStep} is an inductive relation with one constructor per macro-step,
+and \texttt{mstep\_seg} realises each of them by an explicit segment; those of
+the stagger and of the hop are twenty events long. The enumeration behind
+Theorem~\ref{thm:sideonly} is the theorem \texttt{cover}. A table is four
+values of a type with six constructors. A Boolean function,
+\texttt{coveredB}, computes whether one of the fifteen non-empty sets of nodes
+is closed in the graph \texttt{aedge}, or whether Lemma~\ref{lem:oneside}
+applies, and \texttt{cover} states that it returns \texttt{true} on every
+table. Lean proves this by evaluating the $1296$ cases in its kernel; there is
+no \texttt{native\_decide}. The lemma \texttt{aedge\_sound} turns the edges of
+the graph into macro-steps. Theorem~\ref{thm:orient} goes through
+\texttt{scaleFree A}, the algorithm $A^\circ$ of its proof, and the lemma
+\texttt{after\_rescale}.
 
 \section{Scope, and what is not claimed}\label{sec:scope}
 
@@ -1323,21 +1942,29 @@ evidence only.
 \item Frames are chosen by the adversary at every Look. With fixed units
   (Section~\ref{sec:fixed}) the theorem is proved for class~$\mathcal{L}$ and
   under the hypotheses of Section~\ref{sec:beyond}; for arbitrary algorithms
-  it is open. There too the orientation is chosen at every Look: robots that
-  also keep their orientation are not covered.
+  it is open. There the orientation is still chosen at every Look. For robots
+  that keep their orientation (Section~\ref{sec:oriented}),
+  class~$\mathcal{L}$ is settled when the rule reads the side but not the
+  distance (Theorems~\ref{thm:sideonly} and~\ref{thm:orient}). When it reads
+  both, only Theorems~\ref{thm:noreach}, \ref{thm:flipmove}
+  and~\ref{thm:closed}, Corollary~\ref{cor:osimple} and
+  Lemma~\ref{lem:oneside} are proved, and class~$\mathcal{L}$ is open.
 \item Algorithms are deterministic. Randomised algorithms are not covered.
 \item Two conventions carry weight. A Look may read a robot in flight at an
   interior point of its path (Definition~\ref{def:places}); only case 4 uses
   this, and with fixed units Lemmas~\ref{lem:chain} and~\ref{lem:relay} and
-  Theorem~\ref{thm:zones}. Lemma~\ref{lem:chain} also lets two Looks see one
+  Theorem~\ref{thm:zones}, and with fixed frames Theorems~\ref{thm:noreach}
+  and~\ref{thm:flipmove} and the macro-steps of Definition~\ref{def:macro}
+  other than sync, solo and window. Lemma~\ref{lem:chain} also lets two Looks
+  see one
   flight at points out of order. Transient coincidence is not rendezvous
   (Definition~\ref{def:gathered}); this convention is the generous reading, and
   only makes the theorem stronger.
 \item Nothing is claimed about more than two robots, more than one dimension
   or more than two colours.
 \item No step of any proof relies on a search failing to find something. The
-  searches of Section~\ref{sec:octave} are cross-checks, and evidence about
-  the open cases.
+  searches of Sections~\ref{sec:octave} and~\ref{sec:oopen} are cross-checks,
+  and evidence about the open cases.
 \end{enumerate}
 
 \appendix
@@ -1351,7 +1978,12 @@ lake build                  # checks the whole development
 echo 'import RegularLights
 #print axioms RegularLights.no_two_colour_algorithm
 #print axioms RegularLights.no_rendezvous_classL_near
-#print axioms RegularLights.no_rendezvous_of_flip_zones' > Axioms.lean
+#print axioms RegularLights.no_rendezvous_of_flip_zones
+#print axioms RegularLights.no_mirror_of_convex
+#print axioms RegularLights.no_mirror_of_flip_move_zone
+#print axioms RegularLights.no_mirror_of_closed
+#print axioms RegularLights.no_mirror_of_side_only_classL
+#print axioms RegularLights.no_oriented_classL' > Axioms.lean
 lake env lean Axioms.lean
 
 # the certificate of the first version (rule-table algorithms only)
@@ -1373,9 +2005,14 @@ python3 own_colour_search.py --m 2 --moves SHOAT
 python3 own_colour_search.py --m 3 --no-flight
 python3 own_colour_search.py --m 3 --monotone
 python3 own_colour_search.py --m 3 --classify
-python3 own_colour_search.py --m 1 --sides
-python3 own_colour_search.py --m 2 --sides --sample 30000
 python3 relay_check.py
+
+# Section 10.6, fixed orientation
+python3 own_colour_search.py --m 1 --sides
+python3 own_colour_search.py --m 1 --sides --classify
+python3 own_colour_search.py --m 2 --sides --classify   # 5 minutes on 8 cores
+python3 own_colour_search.py --m 2 --sides              # 35 minutes
+python3 own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
 \end{lstlisting}
 
 \end{document}

@@ -18,14 +18,19 @@ Modes
   default        refute every same-colour table (up to colour swap and band shift)
   --no-flight    the same without in-flight reads: some tables survive
   --classify     which Lean theorem covers each table (no exploration)
+  --hard         with --sides --sample: draw only tables that the three results on
+                 whole ranges of coordinates leave out
   --monotone     in-flight reads of one flight must be consistent in time: once a
                  robot has been seen in flight, later Looks during that flight
                  see it only at its landing point. (The model, and the Lean
                  proof of the keep-and-halve chain, let every Look see a robot
                  in flight at any point of its path.)
   --sides        fixed ORIENTATION as well: the table also reads on which side
-                 the other robot stands; the robots get mirror-image orientations.
-                 This variant is NOT covered by the Lean development.
+                 the other robot stands; the robots get mirror-image orientations
+                 (lean/RegularLights/Oriented*.lean). With the side alone (--m 1)
+                 the Lean development covers every table
+                 (`no_mirror_of_side_only_classL`). With distance bands it covers
+                 only part of them; `--sides --classify` says which.
 
 Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3
@@ -35,7 +40,10 @@ Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3 --monotone
       python3 proof/own_colour_search.py --m 3 --classify
       python3 proof/own_colour_search.py --m 1 --sides
-      python3 proof/own_colour_search.py --m 2 --sides --sample 30000
+      python3 proof/own_colour_search.py --m 1 --sides --classify
+      python3 proof/own_colour_search.py --m 2 --sides --classify  # 5 minutes on 8 cores
+      python3 proof/own_colour_search.py --m 2 --sides             # 35 minutes on 8 cores
+      python3 proof/own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
 """
 import argparse
 import itertools
@@ -181,6 +189,33 @@ def classes(m, acts):
     return sorted(reps)
 
 
+def side_orbits(m, acts):
+    """side-aware same-colour tables up to colour swap, band shift and side swap:
+    yields (representative, number of tables in its class)"""
+    ncell = 2 * m
+    for combo in itertools.product(acts, repeat=2 * ncell):
+        same = (combo[:ncell], combo[ncell:])
+        images = set()
+        for sw in (0, 1):
+            for rot in range(m):
+                for ss in (0, 1):
+                    s2 = [[None] * ncell for _ in (0, 1)]
+                    for k in (W, B):
+                        for b in range(m):
+                            for sd in (0, 1):
+                                c, mv = same[k][2 * b + sd]
+                                s2[k ^ sw][2 * ((b + rot) % m) + (sd ^ ss)] = (c ^ sw, mv)
+                    images.add((tuple(s2[0]), tuple(s2[1])))
+        if min(images) == same:
+            yield same, len(images)
+
+
+def side_classes(m, acts):
+    """representatives only"""
+    for same, _ in side_orbits(m, acts):
+        yield same
+
+
 def show(f, m):
     out = []
     for k in (W, B):
@@ -223,6 +258,152 @@ def classify(same, m):
     return 'relay in the flip zone'
 
 
+def classify_zone(same, m):
+    """one of the three results that assume a whole range of coordinates (endless simple
+    run, no reach, flip and move), or 'open'"""
+    nodes = [(k, b, sd) for k in (W, B) for b in range(m) for sd in (0, 1)]
+    ent = lambda k, b, sd: same[k][2 * b + sd]
+    keep = lambda v: ent(*v)[0] == v[0]
+    mv = lambda v: ent(*v)[1]
+    adj = {}
+    for v in nodes:
+        k, b, sd = v
+        out = []
+        if keep(v):
+            if mv(v) == S: out.append(v)                       # nothing changes
+            if mv(v) == H: out.append((k, (b - 1) % m, sd))    # solo: halve
+            if mv(v) == O: out.append((k, b, 1 - sd))          # synchronous swap: the side changes
+        else:
+            if mv(v) == S: out.append((1 - k, b, sd))
+            if mv(v) == O: out.append((1 - k, b, 1 - sd))
+        adj[v] = out
+    colour = {}
+
+    def cyc(v):
+        colour[v] = 1
+        for w in adj[v]:
+            if colour.get(w) == 1 or (w not in colour and cyc(w)):
+                return True
+        colour[v] = 2
+        return False
+
+    if any(v not in colour and cyc(v) for v in nodes):
+        return 'endless simple run'
+    no_keep_reach = not any(keep(v) and mv(v) == O for v in nodes)
+    rays_ok = all(not (all(not keep((k, b, sd)) for b in range(m))
+                       and any(mv((k, b, sd)) == O for b in range(m)))
+                  for k in (W, B) for sd in (0, 1))
+    if no_keep_reach and rays_ok:
+        return 'no reach on a flip ray (convex)'
+    if all((not keep(v)) and mv(v) in (H, O) for v in nodes):
+        return 'flip and move (relay)'
+    return 'open'
+
+
+def classify_sides(same, m):
+    """the Lean theorem (Oriented*.lean) that refutes a side-aware class-L table, or 'open'"""
+    c = classify_zone(same, m)
+    if c != 'open':
+        return c
+    ent = lambda k, b, sd: same[k][2 * b + sd]
+    if any(all(ent(o, b, sd) == (1 - o, S) and ent(1 - o, b, sd) == (o, H) for b in range(m))
+           for o in (W, B) for sd in (0, 1)):
+        return 'relay on one side'
+    if macro_closed(same, m):
+        return 'closed set of macro-steps'
+    return 'open'
+
+
+# The macro-steps of lean/RegularLights/OrientedSteps.lean (`MStep`), on both-idle states
+# (colour, signed coordinate). The adversary's free parameter theta is taken in THETAS.
+THETAS = [F(1), F(1, 2), F(1, 4), F(3, 4), F(1, 3), F(2, 3), F(1, 8), F(3, 8), F(5, 8), F(7, 8)]
+
+
+def macro_steps(same, m, k, y):
+    def ent(c, z):
+        nc, mv = same[c][2 * (fus.log2floor(abs(z)) % m) + (0 if z > 0 else 1)]
+        return nc == c, LAM[mv]
+    out = []
+    kp, lam = ent(k, y)
+    if lam != F(1, 2):                                   # sync
+        out.append((k if kp else 1 - k, (1 - 2 * lam) * y))
+    if kp and lam != 1:                                  # solo
+        out.append((k, (1 - lam) * y))
+    o = 1 - k
+    if (not kp) and lam == F(1, 2):
+        for th in THETAS:                                # escape
+            kp2, l2 = ent(o, th * (y / 2))
+            if kp2 and l2 != 0:
+                out.append((o, -(l2 * (th * (y / 2)))))
+        kp1, l1 = ent(o, y / 2)                          # window
+        if (not kp1) and l1 != 1:
+            kp2, l2 = ent(k, (1 - l1) * (y / 2))
+            if (not kp2) and l1 + (1 - l1) * l2 != 0:
+                out.append((o, -((l1 + (1 - l1) * l2) * (y / 2))))
+    if lam == 1:
+        c = o if not kp else k                           # stagger (flip) or hop (keep)
+        kp3, l3 = ent(c, -y)
+        if not kp3:
+            for th in THETAS:
+                kp2, l2 = ent(c, -(th * y))
+                if (not kp2) and l2 * th + l3 != 1:
+                    out.append((1 - c, (l2 * th + l3 - 1) * y))
+    return out
+
+
+def macro_closed(same, m, cap=3000):
+    """a cycle of macro-steps: its states, with their multiples by powers of 2^m, form a
+    closed set in the sense of `no_mirror_of_closed`"""
+    def norm(k, y):
+        return k, y * fus.pow2(-m * (fus.log2floor(abs(y)) // m))
+    index, order, adj = {}, [], []
+    for k in (W, B):
+        for y0 in (F(1), F(3, 2), F(5, 4), F(7, 4)):
+            for sg in (1, -1):
+                for b in range(m):
+                    st = norm(k, sg * y0 * fus.pow2(b))
+                    if st not in index:
+                        index[st] = len(order); order.append(st); adj.append([])
+    qi = 0
+    while qi < len(order) and len(order) <= cap:
+        k, y = order[qi]
+        for nk, ny in macro_steps(same, m, k, y):
+            st = norm(nk, ny)
+            j = index.get(st)
+            if j is None:
+                j = len(order); index[st] = j; order.append(st); adj.append([])
+            adj[qi].append(j)
+        qi += 1
+    n = qi
+    colour = [0] * n
+    for r in range(n):
+        if colour[r]:
+            continue
+        stack = [(r, 0)]
+        colour[r] = 1
+        while stack:
+            v, pi = stack[-1]
+            if pi < len(adj[v]):
+                stack[-1] = (v, pi + 1)
+                w = adj[v][pi]
+                if w >= n:
+                    continue
+                if colour[w] == 1:
+                    return True
+                if colour[w] == 0:
+                    colour[w] = 1
+                    stack.append((w, 0))
+            else:
+                colour[v] = 2
+                stack.pop()
+    return False
+
+
+def classify_job(args):
+    same, size, m = args
+    return classify_sides(same, m), size
+
+
 def init(m, moves, flight, sides, mono=False):
     global SIDES, MONO
     SIDES, MONO = sides, mono
@@ -241,28 +422,50 @@ def main():
     ap.add_argument('--classify', action='store_true')
     ap.add_argument('--sides', action='store_true')
     ap.add_argument('--monotone', action='store_true')
+    ap.add_argument('--hard', action='store_true')
     a = ap.parse_args()
     moves = tuple(fus.MOVE.index(ch) for ch in a.moves)
     acts = [(c, mv) for c in (W, B) for mv in moves]
     init(a.m, moves, not a.no_flight, a.sides, a.monotone)
     if a.classify:
         cnt = {}
-        for combo in itertools.product(acts, repeat=2 * a.m):
-            c = classify((combo[:a.m], combo[a.m:]), a.m)
-            cnt[c] = cnt.get(c, 0) + 1
-        print(f"m={a.m}: {sum(cnt.values())} same-colour tables")
+        ncls = {}
+        n1 = a.m * (2 if a.sides else 1)
+        if a.sides:
+            jobs = [(same, size, a.m) for same, size in side_orbits(a.m, acts)]
+            with mp.Pool(a.procs, initializer=init,
+                         initargs=(a.m, moves, not a.no_flight, a.sides, a.monotone)) as pool:
+                for c, size in pool.imap_unordered(classify_job, jobs, chunksize=64):
+                    cnt[c] = cnt.get(c, 0) + size
+                    ncls[c] = ncls.get(c, 0) + 1
+        else:
+            for combo in itertools.product(acts, repeat=2 * n1):
+                same = (combo[:n1], combo[n1:])
+                c = classify(same, a.m)
+                cnt[c] = cnt.get(c, 0) + 1
+        print(f"m={a.m} sides={a.sides}: {sum(cnt.values())} same-colour tables")
         for k, v in sorted(cnt.items(), key=lambda kv: -kv[1]):
-            print(f"  {v:>9}  {k}")
+            extra = f"  ({ncls[k]} classes)" if k in ncls else ""
+            print(f"  {v:>9}  {k}{extra}")
         return
     ncell = a.m * (2 if a.sides else 1)
     rng = random.Random(a.seed)
-    if a.sample:
+    if a.sample and a.hard and a.sides:
+        tabs, tried = [], 0
+        while len(tabs) < a.sample:
+            tried += 1
+            t = tuple(tuple(rng.choice(acts) for _ in range(ncell)) for _ in (W, B))
+            if classify_zone(t, a.m) == 'open':
+                tabs.append(t)
+        what = (f"{a.sample} random same-colour tables left out by the simple runs, the "
+                f"no-reach theorem and the flip-and-move relay (out of {tried} drawn)")
+    elif a.sample:
         tabs = [tuple(tuple(rng.choice(acts) for _ in range(ncell)) for _ in (W, B))
                 for _ in range(a.sample)]
         what = f"{a.sample} random same-colour tables"
     elif a.sides:
-        tabs = [(c[:ncell], c[ncell:]) for c in itertools.product(acts, repeat=2 * ncell)]
-        what = f"all {len(tabs)} same-colour tables"
+        tabs = list(side_classes(a.m, acts))
+        what = f"all {len(acts) ** (2 * ncell)} same-colour tables ({len(tabs)} classes)"
     else:
         tabs = classes(a.m, acts)
         what = f"all {len(acts) ** (2 * a.m)} same-colour tables ({len(tabs)} classes)"

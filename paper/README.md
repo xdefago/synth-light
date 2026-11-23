@@ -15,6 +15,16 @@ to measured distances. Every algorithm whose same-colour moves are
 (`RegularLights.no_rendezvous_classL`). For arbitrary moves with fixed units
 there are partial results, and the general case is open.
 
+Section 10 also fixes each robot's orientation, which lets a robot read on
+which side it sees its partner. That bit does not help: every algorithm whose
+same-colour moves are `Stay`/`ToHalf`/`ToOther`, chosen by colour and side,
+fails (`RegularLights.no_mirror_of_side_only_classL`), and so class `L` fails
+when each robot keeps its orientation and the adversary chooses the unit
+(`RegularLights.no_oriented_classL`). When the rule reads the side and the
+distance together there is a general criterion and several families of
+algorithms that fail, but class `L` is open; a search refutes every class-`L`
+table that reads the side and one or two distance bands.
+
 The first version of the note covered only the 1,679,616 rule-table algorithms,
 with a *certificate* (`../proof/certificate.json`): an explicit fair gather-free
 execution for each of the 1296 apart-rule-sets. It remains as an independent

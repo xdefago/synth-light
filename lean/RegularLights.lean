@@ -8,3 +8,9 @@ import RegularLights.Zones
 import RegularLights.Uniform
 import RegularLights.Chains
 import RegularLights.Relay
+import RegularLights.Oriented
+import RegularLights.OrientedZones
+import RegularLights.OrientedRelay
+import RegularLights.OrientedSteps
+import RegularLights.OrientedSide
+import RegularLights.OrientedOnly

@@ -197,6 +197,192 @@ lemma initial_startGap (κ : Colour) {g : ℝ} (hg : g ≠ 0) : Initial (startGa
   · fin_cases i <;> simp [startGap, cfg2]
   · simp [startGap, cfg2, hg.symm]
 
+/-! ## Steps from both robots idle
+
+Robot `0` stands at `a`, robot `1` at `b`, both idle with colour `κ`. Both see
+the other at the signed coordinate `b - a`. -/
+
+/-- Synchronous step: both Look at once, then both move. -/
+def syncO (A : Algorithm) (κ : Colour) (a b : ℝ) : Seg :=
+  [(0, oLook 0 κ b a), (1, oLook 1 κ a b), (0, .bw), (0, .ew),
+   (0, .bm (a + (b - a) * lamU A κ (b - a))), (0, .em), (1, .bw), (1, .ew),
+   (1, .bm (b + (a - b) * lamU A κ (b - a))), (1, .em)]
+
+/-- Robot `0` completes a cycle alone. -/
+def soloO0 (A : Algorithm) (κ : Colour) (a b : ℝ) : Seg :=
+  [(0, oLook 0 κ b a), (0, .bw), (0, .ew), (0, .bm (a + (b - a) * lamU A κ (b - a))), (0, .em)]
+
+/-- Robot `1` completes a cycle alone. -/
+def soloO1 (A : Algorithm) (κ : Colour) (a b : ℝ) : Seg :=
+  [(1, oLook 1 κ a b), (1, .bw), (1, .ew), (1, .bm (b + (a - b) * lamU A κ (b - a))), (1, .em)]
+
+lemma syncO_ok (κ n0 n1 : Colour) (a b d0 l0 d1 l1 : ℝ) (hab : a ≠ b)
+    (hl : lamU A κ (b - a) ≠ 1 / 2) :
+    SegOK δ A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩) (syncO A κ a b) ∧
+    segEnd A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩) (syncO A κ a b) =
+      cfg2 0 ⟨a + (b - a) * lamU A κ (b - a), ncU A κ (b - a), .look, ncU A κ (b - a),
+          a + (b - a) * lamU A κ (b - a), a + (b - a) * lamU A κ (b - a)⟩
+        ⟨b + (a - b) * lamU A κ (b - a), ncU A κ (b - a), .look, ncU A κ (b - a),
+          b + (a - b) * lamU A κ (b - a), b + (a - b) * lamU A κ (b - a)⟩ := by
+  have hba : b ≠ a := hab.symm
+  set ℓ := lamU A κ (b - a) with hℓ
+  have h1 : ¬(a + (b - a) * ℓ = b ∧ b + (a - b) * ℓ = a + (b - a) * ℓ) := by
+    rintro ⟨h1, h2⟩
+    have h3 : (b - a) * (ℓ - 1) = 0 := by linarith
+    rcases mul_eq_zero.1 h3 with h | h
+    · exact hab (by linarith)
+    · have : ℓ = 1 := by linarith
+      rw [this] at h2
+      exact hab (by linarith)
+  have h2 := fsync_sep hab hl
+  simp only [segsimp, syncO, hab, hba, h1, h2, ← hℓ]
+
+lemma soloO0_ok (κ n0 n1 : Colour) (a b d0 l0 d1 l1 : ℝ) (hab : a ≠ b)
+    (hl : lamU A κ (b - a) ≠ 1) :
+    SegOK δ A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩) (soloO0 A κ a b) ∧
+    segEnd A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩) (soloO0 A κ a b) =
+      cfg2 0 ⟨a + (b - a) * lamU A κ (b - a), ncU A κ (b - a), .look, ncU A κ (b - a),
+          a + (b - a) * lamU A κ (b - a), a + (b - a) * lamU A κ (b - a)⟩
+        ⟨b, κ, .look, n1, d1, l1⟩ := by
+  have hba : b ≠ a := hab.symm
+  have h1 : a + (b - a) * lamU A κ (b - a) ≠ b := by
+    intro h
+    have h3 : (b - a) * (lamU A κ (b - a) - 1) = 0 := by linarith
+    rcases mul_eq_zero.1 h3 with h | h
+    · exact hab (by linarith)
+    · exact hl (by linarith)
+  simp only [segsimp, soloO0, hab, hba, h1]
+
+lemma soloO1_ok (κ n0 n1 : Colour) (a b d0 l0 d1 l1 : ℝ) (hab : a ≠ b)
+    (hl : lamU A κ (b - a) ≠ 1) :
+    SegOK δ A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩) (soloO1 A κ a b) ∧
+    segEnd A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩) (soloO1 A κ a b) =
+      cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩
+        ⟨b + (a - b) * lamU A κ (b - a), ncU A κ (b - a), .look, ncU A κ (b - a),
+          b + (a - b) * lamU A κ (b - a), b + (a - b) * lamU A κ (b - a)⟩ := by
+  have h1 : a ≠ b + (a - b) * lamU A κ (b - a) := by
+    intro h
+    have h3 : (a - b) * (lamU A κ (b - a) - 1) = 0 := by linarith
+    rcases mul_eq_zero.1 h3 with h | h
+    · exact hab (by linarith)
+    · exact hl (by linarith)
+  simp only [segsimp, soloO1, hab, h1]
+
+lemma frames_syncO (κ : Colour) (a b : ℝ) : ∀ x ∈ syncO A κ a b, FixedFrame sg x := by
+  simp [syncO, FixedFrame, oLook]
+
+lemma frames_soloO0 (κ : Colour) (a b : ℝ) : ∀ x ∈ soloO0 A κ a b, FixedFrame sg x := by
+  simp [soloO0, FixedFrame, oLook]
+
+lemma frames_soloO1 (κ : Colour) (a b : ℝ) : ∀ x ∈ soloO1 A κ a b, FixedFrame sg x := by
+  simp [soloO1, FixedFrame, oLook]
+
+/-! ## Endless simple runs -/
+
+/-- Every run of synchronous steps (entry not heading for the midpoint) and solo
+steps (entry keeping the colour, not heading for the other robot) from both
+robots idle with colour `κ`, seeing each other at the signed coordinate `y`,
+reaches a halve-and-flip entry. A synchronous step multiplies the coordinate by
+`1 - 2λ`, a solo step by `1 - λ`; the sign changes when the robots swap sides. -/
+inductive HaltsO (A : Algorithm) : Colour → ℝ → Prop
+  | mk (κ : Colour) (y : ℝ) :
+      (ncU A κ y = κ → lamU A κ y ≠ 1 → HaltsO A κ ((1 - lamU A κ y) * y)) →
+      (lamU A κ y ≠ 1 / 2 → HaltsO A (ncU A κ y) ((1 - 2 * lamU A κ y) * y)) →
+      HaltsO A κ y
+
+/-- Both robots idle with one colour, at a signed coordinate from which some
+simple run never ends. -/
+def SimpleIdleO (A : Algorithm) (c : Config) : Prop :=
+  ∃ (a b : ℝ) (κ n0 n1 : Colour) (d0 l0 d1 l1 : ℝ), a ≠ b ∧ ¬ HaltsO A κ (b - a) ∧
+    c = cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩
+
+lemma simple_stepO (c : Config) (hc : SimpleIdleO A c) (r : Fin 2) :
+    ∃ l : Seg, SegOK δ A c l ∧ SimpleIdleO A (segEnd A c l) ∧ (r, Event.em) ∈ l ∧
+      ∀ x ∈ l, FixedFrame sg x := by
+  obtain ⟨a, b, κ, n0, n1, d0, l0, d1, l1, hab, hnh, rfl⟩ := hc
+  by_cases hsolo : ncU A κ (b - a) = κ ∧ lamU A κ (b - a) ≠ 1 ∧
+      ¬ HaltsO A κ ((1 - lamU A κ (b - a)) * (b - a))
+  · obtain ⟨hk, h1, hnext⟩ := hsolo
+    fin_cases r
+    · obtain ⟨ok, hend⟩ := soloO0_ok (δ := δ) (A := A) κ n0 n1 a b d0 l0 d1 l1 hab h1
+      refine ⟨soloO0 A κ a b, ok, ?_, by simp [soloO0], frames_soloO0 κ a b⟩
+      rw [hend, hk]
+      refine ⟨_, _, κ, _, _, _, _, _, _, ?_, ?_, rfl⟩
+      · intro h
+        have h3 : (b - a) * (lamU A κ (b - a) - 1) = 0 := by linarith
+        rcases mul_eq_zero.1 h3 with h | h
+        · exact hab (by linarith)
+        · exact h1 (by linarith)
+      · have : b - (a + (b - a) * lamU A κ (b - a)) = (1 - lamU A κ (b - a)) * (b - a) := by
+          ring
+        rw [this]; exact hnext
+    · obtain ⟨ok, hend⟩ := soloO1_ok (δ := δ) (A := A) κ n0 n1 a b d0 l0 d1 l1 hab h1
+      refine ⟨soloO1 A κ a b, ok, ?_, by simp [soloO1], frames_soloO1 κ a b⟩
+      rw [hend, hk]
+      refine ⟨_, _, κ, _, _, _, _, _, _, ?_, ?_, rfl⟩
+      · intro h
+        have h3 : (a - b) * (lamU A κ (b - a) - 1) = 0 := by linarith
+        rcases mul_eq_zero.1 h3 with h | h
+        · exact hab (by linarith)
+        · exact h1 (by linarith)
+      · have : b + (a - b) * lamU A κ (b - a) - a = (1 - lamU A κ (b - a)) * (b - a) := by
+          ring
+        rw [this]; exact hnext
+  · have hsync : lamU A κ (b - a) ≠ 1 / 2 ∧
+        ¬ HaltsO A (ncU A κ (b - a)) ((1 - 2 * lamU A κ (b - a)) * (b - a)) := by
+      by_contra hcon
+      refine hnh (HaltsO.mk _ _ (fun hk h1 => ?_) (fun hl => ?_))
+      · by_contra hn
+        exact hsolo ⟨hk, h1, hn⟩
+      · by_contra hn
+        exact hcon ⟨hl, hn⟩
+    obtain ⟨hl, hnext⟩ := hsync
+    obtain ⟨ok, hend⟩ := syncO_ok (δ := δ) (A := A) κ n0 n1 a b d0 l0 d1 l1 hab hl
+    refine ⟨syncO A κ a b, ok, ?_, by fin_cases r <;> simp [syncO], frames_syncO κ a b⟩
+    rw [hend]
+    refine ⟨_, _, _, _, _, _, _, _, _, fsync_sep hab hl, ?_, rfl⟩
+    have : b + (a - b) * lamU A κ (b - a) - (a + (b - a) * lamU A κ (b - a)) =
+        (1 - 2 * lamU A κ (b - a)) * (b - a) := by ring
+    rw [this]; exact hnext
+
+/-- **Endless simple run, fixed frames.** If from some colour and signed
+coordinate the adversary can go on for ever with synchronous and solo steps
+without meeting a halve-and-flip entry, the algorithm fails, even when each
+robot keeps its unit and its orientation. -/
+theorem no_mirror_of_endless_simple_run {κ : Colour} {y : ℝ} (hy : y ≠ 0)
+    (h : ¬ HaltsO A κ y) : ¬ SolvesRendezvousMirror δ A := by
+  refine not_mirror_of_steps (SimpleIdleO A) (startGap κ y) (initial_startGap κ hy) [] trivial
+    (fun _ hx => absurd hx (List.not_mem_nil)) ?_ (fun c hc r => simple_stepO c hc r)
+  exact ⟨0, y, κ, κ, κ, 0, 0, y, y, hy.symm, by simpa using h, rfl⟩
+
+/-- **No halve-and-flip entry, fixed frames.** If no robot, on reading its own
+colour at any signed coordinate, both heads for the midpoint and changes colour,
+the algorithm does not solve rendezvous, even when each robot keeps its unit and
+its orientation. -/
+theorem no_mirror_of_no_halve_flip
+    (hH : ∀ κ y, y ≠ 0 → lamU A κ y = 1 / 2 → ncU A κ y = κ) :
+    ¬ SolvesRendezvousMirror δ A := by
+  have key : ∀ κ y, HaltsO A κ y → y ≠ 0 → False := by
+    intro κ y h
+    induction h with
+    | mk κ y _ _ ih1 ih2 =>
+      intro hy
+      by_cases hl : lamU A κ y = 1 / 2
+      · have hk := hH κ y hy hl
+        have h1 : lamU A κ y ≠ 1 := by rw [hl]; norm_num
+        refine ih1 hk h1 (mul_ne_zero ?_ hy)
+        rw [hl]; norm_num
+      · refine ih2 hl (mul_ne_zero ?_ hy)
+        intro h0
+        exact hl (by linarith)
+  exact no_mirror_of_endless_simple_run (κ := false) one_ne_zero (fun h => key _ _ h one_ne_zero)
+
+/-- The same for every choice of fixed frames. -/
+theorem no_fixedFrame_of_no_halve_flip
+    (hH : ∀ κ y, y ≠ 0 → lamU A κ y = 1 / 2 → ncU A κ y = κ) :
+    ¬ SolvesRendezvousFixedFrame δ A :=
+  fun h => no_mirror_of_no_halve_flip hH h.mirror
+
 end
 
 end RegularLights
