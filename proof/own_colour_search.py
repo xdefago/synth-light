@@ -30,7 +30,8 @@ Modes
                  (lean/RegularLights/Oriented*.lean). With the side alone (--m 1)
                  the Lean development covers every table
                  (`no_mirror_of_side_only_threeMoves`). With distance bands it covers
-                 only part of them; `--sides --classify` says which.
+                 every table without a trap (`no_mirror_of_no_trap`), and some of
+                 the others; `--sides --classify` says which.
 
 Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3
@@ -300,11 +301,36 @@ def classify_zone(same, m):
     return 'open'
 
 
+def bad_pairs(same, m):
+    """the bad pairs of a side-aware band table: (t, band, side) such that colour t flips in
+    place there while the other colour flips and heads for the midpoint"""
+    ent = lambda k, b, sd: same[k][2 * b + sd]
+    return [(t, b, sd) for t in (W, B) for b in range(m) for sd in (0, 1)
+            if ent(t, b, sd) == (1 - t, S) and ent(1 - t, b, sd) == (t, H)]
+
+
+def has_trap(same, m):
+    """a trap (`Trap` in lean/RegularLights/OrientedFlight.lean): a bad pair at y, both colours
+    reaching the other robot at y/2, and both colours flipping at every coordinate between 0
+    and y/2. For a band table: a bad pair in band b on a side where every entry flips, with
+    both colours reaching in band b - 1."""
+    ent = lambda k, b, sd: same[k][2 * b + sd]
+    for t, b, sd in bad_pairs(same, m):
+        if all(ent(k, bb, sd)[0] != k for k in (W, B) for bb in range(m)) and \
+           all(ent(k, (b - 1) % m, sd)[1] == O for k in (W, B)):
+            return True
+    return False
+
+
 def classify_sides(same, m):
     """the Lean theorem (Oriented*.lean) that refutes a side-aware three-move table, or 'open'"""
     c = classify_zone(same, m)
     if c != 'open':
         return c
+    if not bad_pairs(same, m):
+        return 'no bad pair (one robot always in flight)'
+    if not has_trap(same, m):
+        return 'no trap (flight, and stay relay at the bad pairs)'
     ent = lambda k, b, sd: same[k][2 * b + sd]
     if any(all(ent(o, b, sd) == (1 - o, S) and ent(1 - o, b, sd) == (o, H) for b in range(m))
            for o in (W, B) for sd in (0, 1)):

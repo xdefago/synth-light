@@ -50,9 +50,22 @@ other robot. That extra bit does not help the three moves either:
   fail when each robot keeps its orientation and the adversary chooses the unit.
 
 When the rule reads the side **and** the distance (fixed frames, the strongest
-model), there is a general criterion (`no_mirror_of_closed`) and several
-families of algorithms that fail, but the three-move theorem is open (see "Fixed
-frames" below).
+model), the three-move theorem is open, but a solution is now pinned down to
+one shape. `no_mirror_of_no_trap` (`RegularLights/OrientedFlight.lean`): a
+three-move algorithm fails with fixed frames unless, at arbitrarily small
+distances, it has a *trap*:
+
+- a coordinate `y` at which one colour flips in place while the other flips and
+  heads for the midpoint (a *bad pair*);
+- at `y / 2`, both colours flip and reach the other robot;
+- between `0` and `y / 2`, both colours always flip.
+
+In particular a three-move algorithm fails if it never stays
+(`no_mirror_of_never_stay`), if it has no bad pair
+(`no_mirror_of_no_bad_pair`), or if its moves read the side but not the
+distance, whatever its colours read (`no_mirror_of_side_only_moves`). A
+solution must have a whole side on which both colours flip near zero
+(`threeMoves_mirror_flip_side`). See "Fixed frames" below.
 
 ## Build
 
@@ -115,6 +128,7 @@ frames").
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
 | `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
 | `OrientedSteps.lean` | Fixed frames: macro-steps between idle configurations, the closed-set criterion, and a relay that stays on one side. |
+| `OrientedFlight.lean` | Fixed frames: the adversary that keeps one robot in flight, the stay relay at a bad pair, and the theorem that a three-move solution needs a trap. |
 | `OrientedSide.lean` | Fixed frames: the three moves when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
 | `OrientedOnly.lean` | Fixed orientation with free units: the model, and the three-move theorem. |
 | `ClassL.lean` | Algorithms that do not read their frame, Viglietta's class `ℒ` among them: the main theorem holds for them whatever frames the robots keep. |
@@ -306,9 +320,10 @@ shared bit than with fixed units, the *side*. The same-colour entries
 entries at `y` and `-y` are unrelated: in effect the algorithm has two
 distance-indexed tables, one per side.
 
-**The three-move theorem is proved for fixed frames only when the rule does
-not read the distance** (below). Three steps of the fixed-unit proof rely on
-the adversary choosing orientations:
+**The three-move theorem is not proved for fixed frames.** It is proved when
+the moves do not read the distance, and in general every three-move algorithm
+without a *trap* fails ("One robot always in flight" below). Three steps of the
+fixed-unit proof rely on the adversary choosing orientations:
 
 - an entry that keeps the colour and reaches the other robot no longer lets the
   robots swap places for ever, because a swap changes the side;
@@ -326,6 +341,7 @@ What is proved for rules that may read the side and the distance:
 | `no_mirror_of_convex` | `OrientedZones.lean` | every same-colour move has `0 ≤ λ ≤ 1`; no entry keeps and reaches; and no colour that flips at every coordinate between `0` and `y` (`FlipRay`) reaches at `y` | `BothIdle ∨ OnDest`, as in `Zones.lean`, with signed coordinates |
 | `no_mirror_of_no_reach` | `OrientedZones.lean` | every same-colour move has `0 ≤ λ < 1` | special case of the previous one |
 | `no_mirror_of_flip_move_zone` | `OrientedRelay.lean` | up to some `ε` on both sides, every same-colour reading flips and has `λ = 1/2` or `λ = 1` | the relay, with one new step |
+| `no_mirror_of_no_trap` | `OrientedFlight.lean` | up to some `ε` on both sides, the three moves, and no trap | one robot always in flight, and a stay relay at the bad pairs (below) |
 
 In each of them the next colour and the fraction may depend in any way on the
 colour, the distance and the side. `no_fixedFrame_of_no_halve_flip`,
@@ -347,6 +363,11 @@ algorithm that solved rendezvous with mirror-image frames would have:
 - an entry that reaches the other robot, either keeping the colour or at the
   end of a `FlipRay`;
 - at arbitrarily small distances, an entry that keeps the colour or stays put.
+
+`threeMoves_mirror_trap` and `threeMoves_mirror_flip_side`
+(`OrientedFlight.lean`, below) say much more: such an algorithm would have
+traps at arbitrarily small distances, hence a side on which both colours flip
+near zero.
 
 ### Macro-steps and closed sets (`OrientedSteps.lean`)
 
@@ -382,6 +403,85 @@ algorithm fails. `mstep_seg` realises each step by an explicit segment
 if on one side, up to some distance, one colour flips and stays and the other
 flips and moves part of the way, the algorithm fails whatever it does on the
 other side. The frozen robot owes no move, so the robots never change side.
+
+### One robot always in flight (`OrientedFlight.lean`)
+
+The adversaries above return to a configuration with both robots idle, or keep
+one robot frozen in a write window. This one keeps a robot **in flight**. Its
+invariant `Flight` says only: robot `Z` is in flight, robot `X` is idle and not
+on the landing point, and they have one colour. It assumes nothing about the
+entries. What the adversary does next depends on the entry `X` would use if it
+saw `Z` on its landing point:
+
+| Entry at the landing point | What the adversary does | Segment |
+|---|---|---|
+| keeps and halves | `Z` lands, `X` takes off | `idleKeep` |
+| keeps and reaches | `Z` lands; `X` takes off, `Z` sees it on its starting point and takes off once `X` has landed | `idleHop` |
+| flips and reaches | `Z` lands; `X` Looks, `Z` Looks inside the write window of `X`, they swap places | `idleSwap` |
+| flips and halves | `X` reads `Z` **elsewhere on its path**, at a point chosen so that the two destinations differ; if that entry flips, `Z` lands and Looks inside the window of `X` | `elseKeep`, `elseFlip` |
+| flips and stays | `Z` lands, both robots flip in place, and the entry of the other colour at the same coordinate decides, as in the rows above | `idleToggle` |
+
+The flip-and-halve entry is the one that stops the simple runs and the
+macro-steps from both robots idle. Here it costs nothing: a robot in flight can
+be seen at infinitely many points, and at most four of them are excluded
+(`exists_point`).
+
+The last row fails in one case: the other colour flips and halves at that
+coordinate. This is a **bad pair** (`BadPair A t y`: colour `t` flips in place
+at `y`, the other colour flips and heads for the midpoint).
+
+At a bad pair the adversary freezes one robot inside a flipping write window in
+which it owes no move, and lets the other complete its flip (`idleFreeze`).
+This is a second invariant, `Stay`. The idle robot then heads for the midpoint,
+flipping back to `t`, and reads the frozen robot again from there, at the
+coordinate `y / 2` (`stay_step`):
+
+| At `y / 2`, on that side | What the adversary does | Segment |
+|---|---|---|
+| `t` keeps somewhere in `(0, y/2]` | both robots are released and head for the midpoint; the first to land sees the other in flight at that entry and steps off | `stayEscape` |
+| `t` flips and halves | the idle robot takes off, the frozen one completes its stay | `stayHalf` |
+| `t` flips in place | the two robots exchange their roles: `Stay` again if `y / 2` carries a bad pair, both released otherwise | `stayNext`, `release` |
+| `t` flips and reaches; the other colour keeps somewhere in `(0, y/2]` | the robot that was frozen sees the other in flight and steps off | `reachEscape` |
+| `t` flips and reaches; the other colour flips in place | it flips in place, reads the old colour, and the two swap places | `reachToggle` |
+| `t` flips and reaches; the other colour flips and halves | one more cycle at `y / 4`, where `t` flips | `reachHalfToggle`, `reachHalfMove` |
+
+What is left is a **trap**:
+
+```lean
+def Trap (A : Algorithm) (t : Colour) (y : ℝ) : Prop :=
+  BadPair A t y ∧ lamU A t (y / 2) = 1 ∧ lamU A (!t) (y / 2) = 1 ∧
+    FlipRay A t (y / 2) ∧ FlipRay A (!t) (y / 2)
+
+theorem no_mirror_of_no_trap {ε : ℝ} (hε : 0 < ε)
+    (hL : ∀ κ y, y ≠ 0 → |y| ≤ ε → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1)
+    (htrap : ∀ t y, y ≠ 0 → |y| ≤ ε → ¬ Trap A t y) :
+    ¬ SolvesRendezvousMirror δ A
+```
+
+A bad pair at `y`; at `y / 2` both colours reach the other robot; and both
+colours flip at every coordinate between `0` and `y / 2`. The hypotheses are
+needed only up to a distance `ε`, on both sides. Consequences:
+
+| Theorem | Statement |
+|---|---|
+| `threeMoves_mirror_trap` | a three-move solution has traps at arbitrarily small distances |
+| `threeMoves_mirror_flip_side` | so on one side both colours flip at every small enough coordinate |
+| `no_mirror_of_no_bad_pair` | a three-move algorithm without bad pair fails |
+| `no_mirror_of_never_stay` | a three-move algorithm that never stays fails, whatever it does with the colours |
+| `no_mirror_of_side_only_moves` | a three-move algorithm fails if its *moves* read the colour and the side only; the next colour may read the distance too. A trap needs a colour that stays at `y` and reaches at `y / 2` |
+
+The last one contains `no_mirror_of_side_only_threeMoves` below, with a proof
+that does not go through the 1296 tables. Each of these has a
+`no_fixedFrame_…` version.
+
+`proof/flight_check.py` runs this adversary, event by event, on random tables
+whose entries are drawn independently at every coordinate. It never gathers
+the robots and stops only at traps.
+
+At a trap, `stay_step` has no move left. The adversary can still avoid the
+`Stay` configuration there. For instance, a robot that stands on the starting
+point of the other robot's flight can read it halfway and leave on the other
+side. Whether the adversary can always avoid it is the open question.
 
 ### Rules that read the side only (`OrientedSide.lean`)
 
@@ -429,24 +529,32 @@ the frame with the same orientation and the distance as unit
 ### What is open with fixed frames
 
 Whether every three-move algorithm fails when its rule reads **both** the side
-and the distance. `proof/own_colour_search.py --sides --classify` counts which
-theorem covers each three-move table that reads the colour, the side and one of
-two distance bands (the theorems are tried in this order; for the closed sets
-the script searches for a cycle of macro-steps, with `θ` in a fixed list):
+and the distance. By `no_mirror_of_no_trap` the only candidates left are the
+algorithms with traps at arbitrarily small distances, on a side where both
+colours flip near zero.
+
+`proof/own_colour_search.py --sides --classify` counts which theorem covers
+each three-move table that reads the colour, the side and one of two distance
+bands (the theorems are tried in this order; for the closed sets the script
+searches for a cycle of macro-steps, with `θ` in a fixed list):
 
 | | two bands and side |
 |---|---:|
 | endless simple run | 1 550 991 |
 | `no_mirror_of_convex` | 5 649 |
 | `no_mirror_of_flip_move_zone` | 80 |
-| `no_mirror_of_stay_halve_side` | 1 776 |
-| `no_mirror_of_closed`, a closed set found | 109 000 |
-| not covered | 12 120 |
+| `no_mirror_of_no_bad_pair` | 64 240 |
+| `no_mirror_of_no_trap`, with a bad pair | 56 704 |
+| `no_mirror_of_stay_halve_side` | 16 |
+| `no_mirror_of_closed`, a closed set found | 1 680 |
+| not covered | 256 |
 | all tables | 1 679 616 |
 
-The 12 120 uncovered tables form 1520 classes up to exchanging the colours,
-exchanging the sides and shifting the bands. Before `OrientedSteps.lean` there
-were 122 896.
+The 256 uncovered tables form 32 classes up to exchanging the colours,
+exchanging the sides and shifting the bands. Each has a side on which every
+entry flips, with a bad pair in one band and both colours reaching in the
+other. Before `OrientedFlight.lean` there were 12 120 uncovered tables, and
+before `OrientedSteps.lean` 122 896.
 
 `proof/own_colour_search.py --sides` refutes every one of the 1 679 616 tables
 by exploration, the uncovered ones included. With `--m 3 --sample 20000

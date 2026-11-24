@@ -27,10 +27,15 @@ same-colour moves are `Stay`/`ToHalf`/`ToOther`, chosen by colour and side,
 fails (`RegularLights.no_mirror_of_side_only_threeMoves`), and so do these
 three moves when each robot keeps its orientation and the adversary chooses the
 unit (`RegularLights.no_oriented_threeMoves`). When the rule reads the side
-and the distance together there is a general criterion and several families of
-algorithms that fail, but the question is open even for these three moves; a
-search refutes every such table that reads the side and one or two distance
-bands.
+and the distance together the question is open even for these three moves, but
+a solution is pinned down to one shape (`RegularLights.no_mirror_of_no_trap`):
+at arbitrarily small distances it must have a *trap*, a coordinate `y` at which
+one colour flips in place while the other flips and heads for the midpoint,
+with both colours flipping and reaching at `y/2` and always flipping below
+`y/2`. So an algorithm that never stays fails, and so does one whose moves do
+not read the distance, whatever its colours do. A search refutes every table
+that reads the side and one or two distance bands; of the 1,679,616 tables with
+two bands, the Lean theorems cover all but 256.
 
 The first version of the note covered only the 1,679,616 rule-table algorithms,
 with a *certificate* (`../proof/certificate.json`): an explicit fair gather-free

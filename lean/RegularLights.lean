@@ -12,6 +12,7 @@ import RegularLights.Oriented
 import RegularLights.OrientedZones
 import RegularLights.OrientedRelay
 import RegularLights.OrientedSteps
+import RegularLights.OrientedFlight
 import RegularLights.OrientedSide
 import RegularLights.OrientedOnly
 import RegularLights.ClassL

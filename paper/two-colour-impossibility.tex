@@ -107,10 +107,15 @@ bit does not help the three moves either: if the choice and the next colour
 depend on the robot's colour and on that side, the algorithm fails. In
 particular the three moves fail when each robot keeps its orientation and the
 adversary chooses only the unit. When the rule may depend on the side and on
-the distance together, we give a general criterion and several classes of
-algorithms that fail, but the question is open even for the three moves; an
-exhaustive search over the tables that read the side and one of two distance
-bands finds no algorithm.
+the distance together, the question is open even for the three moves, but we
+prove that a solution can have one shape only. At arbitrarily small distances
+it must contain a \emph{trap}: a coordinate $y$ at which one colour flips in
+place while the other flips and heads for the midpoint, such that at $y/2$ both
+colours flip and reach the other robot, and below $y/2$ both colours always
+flip. In particular a three-move algorithm fails if it never stays, or if its
+moves do not depend on the distance, whatever its colours do. An exhaustive
+search over the tables that read the side and one of two distance bands finds
+no algorithm.
 \end{abstract}
 
 \tableofcontents
@@ -189,9 +194,12 @@ proves the impossibility for every algorithm with the three moves whose rule
 reads the side on which the robot sees its partner but not the distance
 (Theorem~\ref{thm:sideonly}), and hence for the three moves when each robot
 keeps its orientation but not its unit (Theorem~\ref{thm:orient}). For rules
-that read both the side and the distance it gives a general criterion
-(Theorem~\ref{thm:closed}) and three families of algorithms that fail; that
-case is open, and a search finds no algorithm.
+that read both the side and the distance the question is open. The section
+proves that a three-move solution must contain a specific pattern, a
+\emph{trap}, at arbitrarily small distances (Theorem~\ref{thm:trap}); that an
+algorithm which never stays fails, and so does one whose moves do not read
+the distance (Corollary~\ref{cor:trap}); and it gives a general criterion
+(Theorem~\ref{thm:closed}). A search finds no algorithm.
 
 \section{The model}\label{sec:model}
 
@@ -694,6 +702,7 @@ file & content & lines \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
 \texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemma~\ref{lem:oneside} & $451$ \\
+\texttt{OrientedFlight.lean} & Definitions~\ref{def:flight} and~\ref{def:trap}, Theorem~\ref{thm:trap}, Corollary~\ref{cor:trap} & $1092$ \\
 \texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
 \texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $216$ \\
 \texttt{ClassL.lean} & Definition~\ref{def:framefree}, Corollary~\ref{cor:framefree} & $186$ \\
@@ -710,7 +719,7 @@ $\lambda$. \verb|#print axioms| reports only \texttt{propext},
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The next
 five prove the results of Section~\ref{sec:fixed}, in $1931$ lines, and the
-next six those of Section~\ref{sec:oriented}, in $2399$ lines. The last file
+next seven those of Section~\ref{sec:oriented}, in $3491$ lines. The last file
 derives Corollary~\ref{cor:framefree} from Theorem~\ref{thm:main}.
 
 What a reader must check by hand is that \texttt{Model.lean} says what
@@ -1434,10 +1443,13 @@ When the rule may read the side and the distance together, the results are
 partial. Three families of algorithms are refuted
 (Corollary~\ref{cor:osimple}, Theorems~\ref{thm:noreach}
 and~\ref{thm:flipmove}), and Theorem~\ref{thm:closed} gives a general
-criterion, in terms of \emph{macro-steps}, on which the main result rests.
-Theorem~\ref{thm:threeMoves} itself is not proved in that generality.
-Section~\ref{sec:oopen} says what is left out, and reports a search that
-refutes every table it was given.
+criterion, in terms of \emph{macro-steps}. The strongest result is
+Theorem~\ref{thm:trap}: a three-move algorithm fails unless it has
+\emph{traps} at arbitrarily small distances. A trap is a pattern of four
+entries above a range of coordinates on which both colours flip
+(Definition~\ref{def:trap}). Theorem~\ref{thm:threeMoves} itself is not proved
+for fixed frames. Section~\ref{sec:oopen} says what is left out, and reports a
+search that refutes every table it was given.
 
 \subsection{The model}
 
@@ -1769,11 +1781,181 @@ from $[o, y]$ with $y$ on the side $\sigma$ and let one robot Look and begin
 its write.
 \end{proof}
 
+\subsection{One robot always in flight}\label{sec:flightinv}
+
+The adversaries above return to a configuration $[\kappa, y]$, or keep one
+robot frozen in a write window. From $[\kappa, y]$ an entry that flips and
+halves is an obstacle: if both robots use it they meet on the midpoint, and
+getting around it takes hypotheses on other entries, as in the escape and the
+window of Definition~\ref{def:macro}. The adversary of this section keeps one
+robot in flight instead. A robot in flight can be seen at infinitely many
+points, so the robot that reads it has a choice.
+
+\begin{definition}[Flight]\label{def:flight}
+A \emph{flight} is a configuration in which one robot, $Z$, is in flight
+towards a point $\ell$ other than its starting point, the other robot, $X$,
+is idle at a point $x \neq \ell$, and both have one colour. Its \emph{landing
+coordinate} is the coordinate at which $X$ sees the point~$\ell$.
+\end{definition}
+
+\begin{definition}[Bad pair, trap]\label{def:trap}
+Let $t$ be a colour and $y \neq 0$. There is a \emph{bad pair} at $y$, with
+\emph{toggling colour} $t$, if the entry $(t, y)$ flips and stays and the
+entry $(\ov t, y)$ flips and halves. There is a \emph{trap} at $y$ if
+moreover both entries at $y/2$ reach, and both colours flip at every
+coordinate $\theta y/2$ with $0 < \theta \le 1$.
+\end{definition}
+
+So a trap is a bad pair at $y$, above a coordinate $y/2$ at which both colours
+flip and reach, above a range $(0, y/2)$, on the same side, in which every
+entry flips.
+
+\begin{theorem}[A solution needs a trap]\label{thm:trap}
+Let $\varepsilon > 0$. Suppose that $\lambda_\kappa(y) \in \{0, \frac12, 1\}$
+for both colours and every $y$ with $0 < |y| \le \varepsilon$, and that there
+is no trap at any such $y$. Then, for every $\delta$, $A$ does not solve
+rendezvous with mirror frames, and so not with fixed frames either.
+\end{theorem}
+
+The next colour and the choice among the three moves may depend in any way on
+the colour, the distance and the side.
+
+\begin{corollary}\label{cor:trap}
+Suppose that $\lambda_\kappa(y) \in \{0, \frac12, 1\}$ for both colours and
+every $y \neq 0$.
+\begin{enumerate}
+\item If $A$ solves rendezvous with mirror frames, it has traps at arbitrarily
+  small distances. In particular, on one side both colours flip at every small
+  enough coordinate.
+\item If $A$ has no bad pair, it does not solve rendezvous with mirror frames.
+  In particular an algorithm that never stays, that is, with
+  $\lambda_\kappa(y) \in \{\frac12, 1\}$ everywhere, fails, whatever it does
+  with the colours.
+\item If $\lambda_\kappa(y)$ depends only on $\kappa$ and on the sign of $y$,
+  then $A$ does not solve rendezvous with mirror frames, even if
+  $\nu_\kappa(y)$ depends on the distance.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+(1) and (2) restate the theorem. For (3): at a trap the toggling colour stays
+at $y$ and reaches at $y/2$, two coordinates on one side.
+\end{proof}
+
+Statement~(3) contains Theorem~\ref{thm:sideonly} below, which was proved
+first and by other means.
+
+\begin{proof}[Proof of Theorem~\ref{thm:trap}]
+An entry that keeps and stays, or a coordinate at which both colours stay,
+refutes $A$ by Corollary~\ref{cor:osimple}. Assume there is none up to
+$\varepsilon$. If every entry up to $\varepsilon$ flips and halves,
+Theorem~\ref{thm:flipmove} applies. Otherwise start from $[\kappa, g]$ with
+$|g| \le \varepsilon$, at an entry that does not flip and halve. No robot
+ever leaves the segment between the two starting points, so every coordinate
+read below is at most $\varepsilon$ in absolute value. The adversary keeps the
+configuration in the union of two sets: the flights, and the \emph{stays}
+defined in step~(d). Each numbered step below ends in that union.
+
+\emph{From both robots idle.} Let $X$ and $Z$ be idle with colour $\kappa$,
+seeing each other at $Y$, at an entry $(\kappa, Y)$ that does not flip and
+halve.
+\begin{itemize}
+\item[(a)] It keeps and halves. $X$ Looks and takes off: a flight.
+\item[(b)] It keeps and reaches. $X$ Looks and takes off for the place of
+  $Z$. Then $Z$ sees $X$ on its starting point, at the coordinate $Y$ again,
+  and heads for the place of $X$. $X$ lands; $Z$, which owes a move, takes
+  off: a flight, with $X$ on its starting point.
+\item[(c)] It flips and reaches. $X$ Looks and begins its write; $Z$ reads the
+  old colour, so it will flip and head for the place of $X$. $X$ completes its
+  cycle and $Z$ takes off: a flight, with the other colour.
+\item[(d)] It flips and stays. $X$ Looks and begins its write, and $Z$ reads
+  the old colour: both will flip in place. The entry $(\ov\kappa, Y)$ does not
+  stay. If it does not flip and halve either, both robots complete their
+  cycle, and (a), (b) or (c) applies with the colour $\ov\kappa$. Otherwise
+  there is a bad pair at $Y$, with toggling colour $\kappa$. Then $X$
+  completes its cycle and $Z$ remains frozen. Call such a configuration a
+  \emph{stay}: one robot is frozen in a write window, leaving the toggling
+  colour $t$ of a bad pair and owing no move; the other is idle with the
+  colour $\ov t$; and they see each other at that bad pair.
+\end{itemize}
+
+\emph{From a flight.} Let $Y$ be its landing coordinate and $\kappa$ its
+colour. If the entry $(\kappa, Y)$ does not flip and halve, $Z$ lands and the
+adversary goes on from both robots idle. If it does, $X$ reads $Z$ at a point
+$p$ of its path, with $p \neq \ell$ and $p \neq x$; let $D$ be its
+destination.
+\begin{itemize}
+\item[(e)] The entry it finds keeps. Then it moves. $Z$ lands and $X$ takes
+  off: a flight, provided $D \neq \ell$.
+\item[(f)] The entry it finds flips. $X$ begins its write. $Z$ lands and
+  reads the old colour of $X$, at the coordinate $Y$: it will flip and head for
+  the midpoint $m$ of $\ell$ and $x$. $X$ completes its cycle, and $Z$ takes
+  off: a flight, provided $D \neq m$.
+\end{itemize}
+$D = \ell$ needs $p = 2\ell - x$, and $D = m$ needs $p = m$, since $D$ is
+$x$, the midpoint of $x$ and $p$, or $p$. The path has other points.
+
+\emph{From a stay.} Let $Z$ be frozen at $u$ and $X$ idle at $w$, seeing each
+other at the bad pair $y$; write $h = \ov t$, and let $m$ be the midpoint. The
+robot $X$ reads the colour $h$ that $Z$ is taking: it flips, halves, and
+completes its cycle. It now stands on $m$ with the colour $t$, sees $Z$ at
+$y/2$, and can read $t$, the colour $Z$ is leaving.
+\begin{itemize}
+\item[(g)] Some entry $(t, \theta y/2)$ with $0 < \theta \le 1$ keeps. Then
+  the adversary does something else from the stay. $Z$ completes its stay.
+  Both robots Look, and will flip and head for $m$. $X$ lands first, with the
+  colour $t$; $Z$ takes off, and $X$ sees it in flight at the coordinate
+  $\theta y/2$: it keeps its colour and moves. $Z$ lands on $m$ and $X$ takes
+  off: a flight.
+\item[(h)] Otherwise $t$ flips at all those coordinates. If $(t, y/2)$ flips
+  and halves, $X$ Looks and takes off, with the colour $h$, and $Z$ completes
+  its stay: a flight.
+\item[(i)] If $(t, y/2)$ flips and stays, $X$ Looks and begins its write, and
+  $Z$ completes its stay. The roles are exchanged, at the coordinate $y/2$.
+  If the entry $(h, y/2)$ flips and halves, this is a stay again. If not, $X$
+  completes its cycle: both robots are idle with the colour $h$, at an entry
+  that does not flip and halve.
+\item[(j)] If $(t, y/2)$ flips and reaches, $X$ Looks and begins its write: it
+  will take the colour $h$ and head for $u$. $Z$ completes its stay; it now
+  stands idle on the destination of $X$, with the colour $h$.
+
+  If some entry $(h, \theta y/2)$ with $0 < \theta \le 1$ keeps, $X$ takes
+  off, $Z$ sees it in flight at the coordinate $\theta y/2$ and steps aside
+  keeping its colour, $X$ lands on $u$, and $Z$ takes off: a flight.
+
+  Otherwise $h$ flips at all those coordinates. If $(h, y/2)$ flips and
+  stays, $Z$ reads the colour $X$ is taking and flips in place, to $t$; it
+  Looks again, reads the colour $X$ is leaving, and finds the entry
+  $(t, y/2)$: both robots are now flipping to $h$ and heading for each
+  other's place, as in (c). If $(h, y/2)$ flips and halves, $Z$ reads the
+  colour $X$ is taking and completes a cycle; it stands on the midpoint $q$
+  of $u$ and $m$ with the colour $t$, and reads the colour $X$ is leaving, at
+  the coordinate $y/4$, where $t$ flips. If that entry stays, $Z$ completes a
+  cycle in place and $X$ takes off for $u$, over $q$: a flight. If it moves,
+  $X$ and $Z$ take off and $X$ lands on $u$: a flight. Finally, if $(h, y/2)$
+  flips and reaches, there is a trap at $y$.
+\end{itemize}
+In every step the robot in flight, or the frozen robot, completes its cycle,
+and after two consecutive steps both robots have completed one. By
+Lemma~\ref{lem:rounds} (with mirror Looks) the steps form a fair execution
+that never gathers.
+\end{proof}
+
+Steps (e) and (f) are where a flight helps. Both robots idle at an entry that
+flips and halves must both use it. A robot that sees the other in flight uses
+another entry, which it chooses among infinitely many, and whatever that entry
+says, a flight follows. The bad pair is the only obstacle to flights. At a bad
+pair that is not a trap, the frozen robot of a stay plays the part of a robot
+in flight: the other robot reads it twice, with its two colours.
+
 \subsection{Rules that read the side only}\label{sec:sideonly}
 
 Fixed orientation adds one bit to what a robot can read: the side. This
 section settles the three-move algorithms whose rule reads the colours and
-that bit, and not the distance.
+that bit, and not the distance. The result also follows from
+Corollary~\ref{cor:trap}(3). The proof given here is the earlier one. It
+shows which macro-steps each table needs, and its enumeration is the test bed
+of Theorem~\ref{thm:closed}.
 
 \begin{theorem}[Three moves, rules that read the side]\label{thm:sideonly}
 Suppose that $\nu_\kappa(y)$ and $\lambda_\kappa(y)$ depend only on $\kappa$
@@ -1873,10 +2055,9 @@ of $A$, with the same configurations and with orientations $(1, -1)$.
 \subsection{What is open}\label{sec:oopen}
 
 Whether every three-move algorithm fails with fixed frames when its rule reads
-both the side and the distance. By Theorem~\ref{thm:sideonly} a
-counter-example must use the distance, and by Proposition~\ref{prop:needs} it
-would combine entries that reach with entries that keep or stay arbitrarily
-close to $0$.
+both the side and the distance. By Corollary~\ref{cor:trap} a counter-example
+has moves that depend on the distance, and traps at arbitrarily small
+distances, on a side where both colours flip near~$0$.
 
 The script \texttt{proof/\allowbreak own\_\allowbreak colour\_\allowbreak
 search.py}, with the option \texttt{-{}-sides}, measures what is left out and
@@ -1895,47 +2076,58 @@ form a closed set.
 an endless simple run (Lemma~\ref{lem:osimple}) & $1\,550\,991$ \\
 Theorem~\ref{thm:noreach} & $5\,649$ \\
 Theorem~\ref{thm:flipmove} & $80$ \\
-Lemma~\ref{lem:oneside} & $1\,776$ \\
-Theorem~\ref{thm:closed}, a closed set found & $109\,000$ \\
-none of these & $12\,120$ \\
+Corollary~\ref{cor:trap}(2), no bad pair & $64\,240$ \\
+Theorem~\ref{thm:trap}, a bad pair but no trap & $56\,704$ \\
+Lemma~\ref{lem:oneside} & $16$ \\
+Theorem~\ref{thm:closed}, a closed set found & $1\,680$ \\
+none of these & $256$ \\
 \midrule
 all tables & $1\,679\,616$ \\
 refuted by the explorer & $1\,679\,616$ \\
 \bottomrule
 \end{tabular}
 \end{center}
-The $12\,120$ tables left out form $1520$ classes up to exchanging the
-colours, exchanging the sides and shifting the bands. Before
-Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside} there were $122\,896$. The
-last row is the explorer of Section~\ref{sec:octave}, restricted to Looks that
-read the looking robot's own colour. It refutes every one of the $1\,679\,616$
-tables, those left out included, each by its own execution. It also refutes
-each of $20\,000$ random tables with three bands, drawn among those that
-Lemma~\ref{lem:osimple} and Theorems~\ref{thm:noreach} and~\ref{thm:flipmove}
-leave out. So no three-move table that resists the own-colour adversary is
-known. This is evidence that Theorem~\ref{thm:threeMoves} extends to
-fixed frames. It is not a proof.
+The $256$ tables left out form $32$ classes up to exchanging the colours,
+exchanging the sides and shifting the bands. In each of them one side has
+only entries that flip, with a bad pair in one band and two entries that reach
+in the other: every coordinate of the first band is a trap. Before
+Theorem~\ref{thm:trap} the results of this section left out $12\,120$ tables,
+and before Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside}, $122\,896$.
+The last row is the explorer of Section~\ref{sec:octave}, restricted to Looks
+that read the looking robot's own colour. It refutes every one of the
+$1\,679\,616$ tables, those left out included, each by its own execution. It
+also refutes each of $20\,000$ random tables with three bands, drawn among
+those that Lemma~\ref{lem:osimple} and Theorems~\ref{thm:noreach}
+and~\ref{thm:flipmove} leave out. So no three-move table that resists the
+own-colour adversary is known. This is evidence that
+Theorem~\ref{thm:threeMoves} extends to fixed frames. It is not a proof.
 
-What a proof would need is a uniform way to choose the next configuration. In a
-table that reads the side only, the same four entries come back at every scale,
-and a cycle in a graph with four nodes is enough. When the entries change with
-the distance, the adversary must reach, at each step, a configuration from
-which it can go on, and the entries that decide this lie at coordinates it
-does not control. We know two ways in which a configuration $[\kappa, y]$
-whose entry flips and halves is a dead end for an adversary that lets robots
-read only their own colour. In the first, the other colour reaches at half the
-distance and flips at every smaller coordinate on that side, as in the fatal
-state of Lemma~\ref{lem:relay}. In the second, the robot that stands on the
-midpoint flips once inside its partner's write window and then meets an entry
-that keeps and reaches before it can flip back. The stagger and the hop go
-around such configurations in the tables that read the side only. We do not
-know how to go around them in general.
+What is missing is a way around the traps. At a trap $y$ with toggling colour
+$t$, three configurations are dead ends for an adversary that lets robots
+read only their own colour: both robots idle at $y$ with the colour $t$, both
+idle at $y$ with the colour $\ov t$, and the stay at $y$. From each of them,
+no fair execution in which the robots read only their own colour avoids
+gathering: the proof of Theorem~\ref{thm:trap} shows no way out, and the
+explorer confirms that there is none in the $32$ classes above. A flight whose
+landing
+coordinate is $y$ and whose colour is $t$ is not always lost. If the idle
+robot stands on the starting point of the flight, it reads the flying robot
+halfway, at the coordinate $y/2$, and heads for the midpoint while the other
+robot lands and flips in place; then both are idle with the colour $\ov t$ at
+$y/2$, where they swap places and leave the side of the trap. If instead the
+flying robot comes towards the idle one from farther away, the idle robot
+reads only coordinates beyond $y$, and the algorithm can make all of them
+flip in place. So the adversary must not let such a flight arise, and the
+entries that decide this lie at coordinates it does not control. In a table
+with two bands it can always do so, as the explorer shows. We do not know how
+to do it in general, nor whether some algorithm with traps escapes every
+adversary.
 
 Two further questions are open. In the model of
 Definition~\ref{def:orient}, an algorithm is four entries with arbitrary real
 fractions. Definition~\ref{def:macro} and Theorem~\ref{thm:closed} apply to
-them as they stand, but the enumeration behind Theorem~\ref{thm:sideonly} is
-for the fractions $0$, $\frac12$ and $1$; the other algorithms are not covered.
+them as they stand, but Theorems~\ref{thm:trap} and~\ref{thm:sideonly} are for
+the fractions $0$, $\frac12$ and $1$; the other algorithms are not covered.
 And every execution of this section gives the robots mirror frames with a
 common unit: the adversary could also give them different units, which no
 argument here uses.
@@ -1966,6 +2158,20 @@ theorem no_mirror_of_closed (G : Colour → ℝ → Prop)
     (hstep : ∀ κ y, y ≠ 0 → G κ y →
       ∃ κ' y', G κ' y' ∧ MStep A κ y κ' y') :
     ¬ SolvesRendezvousMirror δ A
+
+def BadPair (A : Algorithm) (t : Colour) (y : ℝ) : Prop :=
+  ncU A t y = !t ∧ lamU A t y = 0 ∧
+    ncU A (!t) y = t ∧ lamU A (!t) y = 1 / 2
+
+def Trap (A : Algorithm) (t : Colour) (y : ℝ) : Prop :=
+  BadPair A t y ∧ lamU A t (y / 2) = 1 ∧ lamU A (!t) (y / 2) = 1 ∧
+    FlipRay A t (y / 2) ∧ FlipRay A (!t) (y / 2)
+
+theorem no_mirror_of_no_trap {ε : ℝ} (hε : 0 < ε)
+    (hL : ∀ κ y, y ≠ 0 → |y| ≤ ε →
+      lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1)
+    (htrap : ∀ t y, y ≠ 0 → |y| ≤ ε → ¬ Trap A t y) :
+    ¬ SolvesRendezvousMirror δ A
 \end{lstlisting}
 \begin{center}
 \begin{tabular}{@{}ll@{}}
@@ -1983,6 +2189,11 @@ Proposition~\ref{prop:needs} & \texttt{threeMoves\_mirror\_necessary} \\
 Definition~\ref{def:macro} & \texttt{MStep} \\
 Theorem~\ref{thm:closed} & \texttt{no\_mirror\_of\_closed} \\
 Lemma~\ref{lem:oneside} & \texttt{no\_mirror\_of\_stay\_halve\_side} \\
+Definition~\ref{def:trap} & \texttt{BadPair}, \texttt{Trap} \\
+Theorem~\ref{thm:trap} & \texttt{no\_mirror\_of\_no\_trap} \\
+Corollary~\ref{cor:trap}(1) & \texttt{threeMoves\_mirror\_trap}, \texttt{threeMoves\_mirror\_flip\_side} \\
+Corollary~\ref{cor:trap}(2) & \texttt{no\_mirror\_of\_no\_bad\_pair}, \texttt{no\_mirror\_of\_never\_stay} \\
+Corollary~\ref{cor:trap}(3) & \texttt{no\_mirror\_of\_side\_only\_moves} \\
 Theorem~\ref{thm:sideonly} & \texttt{no\_mirror\_of\_side\_only\_threeMoves} \\
 \quad the enumeration & \texttt{cover} \\
 Theorem~\ref{thm:orient} & \texttt{no\_oriented\_threeMoves} \\
@@ -1996,9 +2207,31 @@ fixedFrame\_\allowbreak of\_\allowbreak no\_\allowbreak reach},
 \texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
 flip\_\allowbreak move\_\allowbreak zone} and \texttt{no\_\allowbreak
 fixedFrame\_\allowbreak of\_\allowbreak side\_\allowbreak only\_\allowbreak
-threeMoves} restate four of them for fixed frames with arbitrary $o$. The relay
-invariant of Theorem~\ref{thm:flipmove} is \texttt{RelayO}, and the step of its
-case~2 is \texttt{flightO}.
+threeMoves} restate four of them for fixed frames with arbitrary $o$, and so
+do \texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
+no\_\allowbreak trap}, \texttt{no\_\allowbreak fixedFrame\_\allowbreak
+of\_\allowbreak never\_\allowbreak stay} and \texttt{no\_\allowbreak
+fixedFrame\_\allowbreak of\_\allowbreak side\_\allowbreak only\_\allowbreak
+moves}. The relay invariant of Theorem~\ref{thm:flipmove} is \texttt{RelayO},
+and the step of its case~2 is \texttt{flightO}.
+
+The invariant of Theorem~\ref{thm:trap} is \texttt{FlightOrStay}, the union of
+\texttt{Flight} and \texttt{Stay}. Like the relay invariants it carries a box:
+all positions lie in an interval of length at most $\varepsilon$. The lemma
+\texttt{idle\_step} is the part of the proof that starts from both robots
+idle, \texttt{flight\_step} the part that starts from a flight, and
+\texttt{stay\_step} the part that starts from a stay. Each step of the proof
+is one explicit segment, checked like the rounds of Section~\ref{sec:lean}:
+\texttt{idleKeep}, \texttt{idleHop}, \texttt{idleSwap}, \texttt{idleToggle} and
+\texttt{idleFreeze} for (a)--(d), \texttt{elseKeep} and \texttt{elseFlip} for
+(e) and (f), \texttt{stayEscape}, \texttt{stayHalf} and \texttt{stayNext} for
+(g)--(i), and \texttt{reachEscape}, \texttt{reachToggle},
+\texttt{reachHalfToggle} and \texttt{reachHalfMove} for (j). The point $p$ of
+steps (e) and (f) comes from \texttt{exists\_point}: a segment is infinite, so
+it has a point outside any four given values. The script
+\texttt{proof/\allowbreak flight\_\allowbreak check.py} runs this adversary, event by event, on
+random tables whose entries are drawn independently at every coordinate: it
+never gathers the robots, and it stops only at traps.
 
 \texttt{MStep} is an inductive relation with one constructor per macro-step,
 and \texttt{mstep\_seg} realises each of them by an explicit segment; those of
@@ -2025,20 +2258,25 @@ the graph into macro-steps. Theorem~\ref{thm:orient} goes through
   under the hypotheses of Section~\ref{sec:beyond}; for arbitrary algorithms
   it is open. There the orientation is still chosen at every Look. For robots
   that keep their orientation (Section~\ref{sec:oriented}),
-  three-move algorithms are settled when the rule reads the side but not the
-  distance (Theorems~\ref{thm:sideonly} and~\ref{thm:orient}). When it reads
-  both, only Theorems~\ref{thm:noreach}, \ref{thm:flipmove}
-  and~\ref{thm:closed}, Corollary~\ref{cor:osimple} and
-  Lemma~\ref{lem:oneside} are proved, and the question is open even for three
-  moves. Class~$\mathcal{L}$ itself is covered in every one of these models
-  (Corollary~\ref{cor:framefree}).
+  three-move algorithms are settled when the moves read the side but not the
+  distance (Corollary~\ref{cor:trap}(3), Theorems~\ref{thm:sideonly}
+  and~\ref{thm:orient}). When they read both, a three-move algorithm fails
+  unless it has traps at arbitrarily small distances
+  (Theorem~\ref{thm:trap}); for the algorithms that have them the question is
+  open. The other results for that model, Theorems~\ref{thm:noreach},
+  \ref{thm:flipmove} and~\ref{thm:closed}, Corollary~\ref{cor:osimple} and
+  Lemma~\ref{lem:oneside}, do not settle it either. Class~$\mathcal{L}$ itself
+  is covered in every one of these models (Corollary~\ref{cor:framefree}).
 \item Algorithms are deterministic. Randomised algorithms are not covered.
 \item Two conventions carry weight. A Look may read a robot in flight at an
   interior point of its path (Definition~\ref{def:places}); only case 4 uses
   this, and with fixed units Lemmas~\ref{lem:chain} and~\ref{lem:relay} and
-  Theorem~\ref{thm:zones}, and with fixed frames Theorems~\ref{thm:noreach}
-  and~\ref{thm:flipmove} and the macro-steps of Definition~\ref{def:macro}
-  other than sync, solo and window. Lemma~\ref{lem:chain} also lets two Looks
+  Theorem~\ref{thm:zones}, and with fixed frames Theorems~\ref{thm:noreach},
+  \ref{thm:flipmove} and~\ref{thm:trap} and the macro-steps of
+  Definition~\ref{def:macro} other than sync, solo and window.
+  Theorem~\ref{thm:trap} rests on it throughout: its adversary reads a robot
+  at a point of its path that it chooses. Lemma~\ref{lem:chain} also lets two
+  Looks
   see one
   flight at points out of order. Transient coincidence is not rendezvous
   (Definition~\ref{def:gathered}); this convention is the generous reading, and
@@ -2066,6 +2304,7 @@ echo 'import RegularLights
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone
 #print axioms RegularLights.no_mirror_of_closed
+#print axioms RegularLights.no_mirror_of_no_trap
 #print axioms RegularLights.no_mirror_of_side_only_threeMoves
 #print axioms RegularLights.no_oriented_threeMoves' > Axioms.lean
 lake env lean Axioms.lean
@@ -2091,12 +2330,13 @@ python3 own_colour_search.py --m 3 --monotone
 python3 own_colour_search.py --m 3 --classify
 python3 relay_check.py
 
-# Section 10.6, fixed orientation
+# Section 10.7, fixed orientation
 python3 own_colour_search.py --m 1 --sides
 python3 own_colour_search.py --m 1 --sides --classify
-python3 own_colour_search.py --m 2 --sides --classify   # 5 minutes on 8 cores
+python3 own_colour_search.py --m 2 --sides --classify   # 1 minute on 8 cores
 python3 own_colour_search.py --m 2 --sides              # 35 minutes
 python3 own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
+python3 flight_check.py     # the adversary of Theorem 43 on random tables
 \end{lstlisting}
 
 \end{document}
