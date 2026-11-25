@@ -20,6 +20,9 @@ Modes
   --classify     which Lean theorem covers each table (no exploration)
   --hard         with --sides --sample: draw only tables that the three results on
                  whole ranges of coordinates leave out
+  --traps        with --sides: explore every table that contains a trap, up to symmetry
+                 (the only three-move tables that `no_mirror_of_no_trap` leaves).
+                 `--checkpoint FILE` makes the run resumable.
   --monotone     in-flight reads of one flight must be consistent in time: once a
                  robot has been seen in flight, later Looks during that flight
                  see it only at its landing point. (The model, and the Lean
@@ -45,9 +48,12 @@ Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 2 --sides --classify  # 5 minutes on 8 cores
       python3 proof/own_colour_search.py --m 2 --sides             # 35 minutes on 8 cores
       python3 proof/own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
+      python3 proof/own_colour_search.py --m 2 --sides --traps    # seconds
+      python3 proof/own_colour_search.py --m 3 --sides --traps --checkpoint FILE   # hours
 """
 import argparse
 import itertools
+import json
 import multiprocessing as mp
 import os
 import random
@@ -322,6 +328,29 @@ def has_trap(same, m):
     return False
 
 
+def trap_tables(m):
+    """every side-aware three-move table with a trap, up to exchanging the colours, exchanging the
+    sides and shifting the bands: the trap is on the negative side, its toggling colour is W, its
+    bad pair is in band 0, and both colours reach in band m - 1. The other bands of that side hold
+    any entries that flip. The positive side is arbitrary. Tables with an entry that keeps and
+    stays, or with a band and side in which both colours stay, are left out: they are refuted at
+    once (`no_mirror_of_keep_stay`, `no_mirror_of_both_stay`)."""
+    acts = [(c, mv) for c in (W, B) for mv in (S, H, O)]
+    pos_band = [(eW, eB) for eW in acts for eB in acts
+                if eW != (W, S) and eB != (B, S) and not (eW[1] == S and eB[1] == S)]
+    neg_band = [((B, a), (W, b)) for a in (S, H, O) for b in (S, H, O) if not (a == S and b == S)]
+    for neg in itertools.product(neg_band, repeat=m - 2):
+        for pos in itertools.product(pos_band, repeat=m):
+            same = [[None] * (2 * m), [None] * (2 * m)]
+            for b in range(m):
+                same[W][2 * b], same[B][2 * b] = pos[b]
+            same[W][1], same[B][1] = (B, S), (W, H)
+            same[W][2 * (m - 1) + 1], same[B][2 * (m - 1) + 1] = (B, O), (W, O)
+            for b in range(1, m - 1):
+                same[W][2 * b + 1], same[B][2 * b + 1] = neg[b - 1]
+            yield (tuple(same[W]), tuple(same[B]))
+
+
 def classify_sides(same, m):
     """the Lean theorem (Oriented*.lean) that refutes a side-aware three-move table, or 'open'"""
     c = classify_zone(same, m)
@@ -449,6 +478,9 @@ def main():
     ap.add_argument('--sides', action='store_true')
     ap.add_argument('--monotone', action='store_true')
     ap.add_argument('--hard', action='store_true')
+    ap.add_argument('--traps', action='store_true')
+    ap.add_argument('--checkpoint', default='')
+    ap.add_argument('--chunk', type=int, default=480)
     a = ap.parse_args()
     moves = tuple(fus.MOVE.index(ch) for ch in a.moves)
     acts = [(c, mv) for c in (W, B) for mv in moves]
@@ -485,6 +517,16 @@ def main():
                 tabs.append(t)
         what = (f"{a.sample} random same-colour tables left out by the simple runs, the "
                 f"no-reach theorem and the flip-and-move relay (out of {tried} drawn)")
+    elif a.traps:
+        if not a.sides or a.m < 2 or a.moves != 'SHO':
+            sys.exit('--traps needs --sides, at least two bands and the three moves')
+        every = list(trap_tables(a.m))
+        for t in every[:200]:
+            assert has_trap(t, a.m)
+        tabs = [t for t in every if classify_zone(t, a.m) == 'open']
+        what = (f"the {len(every)} same-colour tables with a trap (up to symmetry): "
+                f"{len(every) - len(tabs)} have an endless simple run, "
+                f"the other {len(tabs)} are explored")
     elif a.sample:
         tabs = [tuple(tuple(rng.choice(acts) for _ in range(ncell)) for _ in (W, B))
                 for _ in range(a.sample)]
@@ -500,14 +542,38 @@ def main():
           f"monotone={a.monotone}: {what}", flush=True)
     t0 = time.time()
     left = []
+    done, spent = 0, 0.0
+    key = {'what': what, 'caps': caps, 'chunk': a.chunk}
+    if a.checkpoint and os.path.exists(a.checkpoint):
+        ck = json.load(open(a.checkpoint))
+        if ck['key'] != key:
+            sys.exit(f"{a.checkpoint} belongs to another run")
+        done, spent = ck['done'], ck['seconds']
+        left = [(None, n, closed, text) for n, closed, text in ck['left']]
+        print(f"resuming after {done} candidates ({len(left)} not refuted so far)", flush=True)
+    step = a.chunk if a.checkpoint else max(1, len(tabs))
     with mp.Pool(a.procs, initializer=init,
                  initargs=(a.m, moves, not a.no_flight, a.sides, a.monotone)) as pool:
-        for f, ref, n, closed in pool.imap_unordered(job, [(t, caps) for t in tabs], chunksize=4):
-            if not ref:
-                left.append((f, n, closed))
-                print(f"NOT REFUTED states={n} closed={closed}  {show(f, a.m)}", flush=True)
+        while done < len(tabs):
+            part = tabs[done:done + step]
+            for f, ref, n, closed in pool.imap_unordered(job, [(t, caps) for t in part],
+                                                         chunksize=4):
+                if not ref:
+                    left.append((f, n, closed, show(f, a.m)))
+                    print(f"NOT REFUTED states={n} closed={closed}  {show(f, a.m)}", flush=True)
+            done += len(part)
+            if a.checkpoint:
+                total = spent + time.time() - t0
+                tmp = a.checkpoint + '.tmp'
+                with open(tmp, 'w') as fh:
+                    json.dump({'key': key, 'done': done, 'seconds': total,
+                               'left': [(n, closed, text) for _, n, closed, text in left]}, fh)
+                os.replace(tmp, a.checkpoint)
+                print(f"  {done}/{len(tabs)} explored, {len(left)} not refuted, "
+                      f"{total:.0f}s so far", flush=True)
     print(f"done: {len(tabs)} candidates, {len(left)} not refuted by the own-colour adversary "
-          f"({sum(1 for x in left if x[2])} with a closed exploration), {time.time() - t0:.0f}s")
+          f"({sum(1 for x in left if x[2])} with a closed exploration), "
+          f"{spent + time.time() - t0:.0f}s")
 
 
 if __name__ == '__main__':
