@@ -16,3 +16,4 @@ import RegularLights.OrientedFlight
 import RegularLights.OrientedSide
 import RegularLights.OrientedOnly
 import RegularLights.ClassL
+import RegularLights.SafeLights

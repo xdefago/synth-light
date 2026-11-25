@@ -557,10 +557,18 @@ other. Before `OrientedFlight.lean` there were 12 120 uncovered tables, and
 before `OrientedSteps.lean` 122 896.
 
 `proof/own_colour_search.py --sides` refutes every one of the 1 679 616 tables
-by exploration, the uncovered ones included. With `--m 3 --sample 20000
---hard` it also refutes 20 000 random three-band tables drawn among those that
-the endless simple run, `no_mirror_of_convex` and `no_mirror_of_flip_move_zone`
-leave out. No counter-example is known. That is evidence, not proof.
+by exploration, the uncovered ones included.
+
+With three bands (6^12 = 2 176 782 336 tables) the answer is exhaustive too,
+thanks to `no_mirror_of_no_trap`: only the tables with a trap are left. Up to
+exchanging the colours, exchanging the sides and shifting the bands there are
+110 592 of them, not counting those with an entry that keeps and stays or with
+both colours staying in one band on one side. 71 032 have an endless simple
+run, and `proof/own_colour_search.py --m 3 --sides --traps` refutes each of
+the other 39 560 by exploration (4 h 35 min on a busy 8-core laptop; the final
+checkpoint is `results/trap-tables-m3.json`). So every table with one, two or
+three bands is refuted, by a Lean theorem unless it has a trap and by the
+explorer otherwise. No counter-example is known. That is evidence, not proof.
 
 Two further questions are open. With a fixed orientation and free units,
 the three moves are settled, but algorithms whose four entries use other fractions

@@ -34,8 +34,9 @@ one colour flips in place while the other flips and heads for the midpoint,
 with both colours flipping and reaching at `y/2` and always flipping below
 `y/2`. So an algorithm that never stays fails, and so does one whose moves do
 not read the distance, whatever its colours do. A search refutes every table
-that reads the side and one or two distance bands; of the 1,679,616 tables with
-two bands, the Lean theorems cover all but 256.
+that reads the side and one, two or three distance bands. Of the 1,679,616
+tables with two bands, the Lean theorems cover all but 256; with three bands
+they cover every table without a trap, and the explorer refutes the others.
 
 The first version of the note covered only the 1,679,616 rule-table algorithms,
 with a *certificate* (`../proof/certificate.json`): an explicit fair gather-free

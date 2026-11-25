@@ -114,8 +114,8 @@ place while the other flips and heads for the midpoint, such that at $y/2$ both
 colours flip and reach the other robot, and below $y/2$ both colours always
 flip. In particular a three-move algorithm fails if it never stays, or if its
 moves do not depend on the distance, whatever its colours do. An exhaustive
-search over the tables that read the side and one of two distance bands finds
-no algorithm.
+search over the tables that read the side and one of two or three distance
+bands finds no algorithm.
 \end{abstract}
 
 \tableofcontents
@@ -2095,11 +2095,21 @@ Theorem~\ref{thm:trap} the results of this section left out $12\,120$ tables,
 and before Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside}, $122\,896$.
 The last row is the explorer of Section~\ref{sec:octave}, restricted to Looks
 that read the looking robot's own colour. It refutes every one of the
-$1\,679\,616$ tables, those left out included, each by its own execution. It
-also refutes each of $20\,000$ random tables with three bands, drawn among
-those that Lemma~\ref{lem:osimple} and Theorems~\ref{thm:noreach}
-and~\ref{thm:flipmove} leave out. So no three-move table that resists the
-own-colour adversary is known. This is evidence that
+$1\,679\,616$ tables, those left out included, each by its own execution.
+
+With three bands there are $6^{12} = 2\,176\,782\,336$ tables, and
+Theorem~\ref{thm:trap} makes an exhaustive answer possible: only the tables
+with a trap are left. Up to exchanging the colours, exchanging the sides and
+shifting the bands, such a table has its trap on the negative side, with
+toggling colour \White{}, its bad pair in the first band and its two reaching
+entries in the last. Leaving out the tables with an entry that keeps and
+stays, or with both colours staying in one band on one side
+(Corollary~\ref{cor:osimple}), this gives $110\,592$ tables. Of these,
+$71\,032$ have an endless simple run (Lemma~\ref{lem:osimple}), and the
+explorer refutes each of the other $39\,560$ (option \texttt{-{}-traps}). So
+every table with one, two or three bands is refuted: by a theorem of this
+section unless it has a trap, and by the explorer otherwise. No three-move
+table that resists the own-colour adversary is known. This is evidence that
 Theorem~\ref{thm:threeMoves} extends to fixed frames. It is not a proof.
 
 What is missing is a way around the traps. At a trap $y$ with toggling colour
@@ -2336,6 +2346,7 @@ python3 own_colour_search.py --m 1 --sides --classify
 python3 own_colour_search.py --m 2 --sides --classify   # 1 minute on 8 cores
 python3 own_colour_search.py --m 2 --sides              # 35 minutes
 python3 own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
+python3 own_colour_search.py --m 3 --sides --traps     # 5 hours on 6 cores
 python3 flight_check.py     # the adversary of Theorem 43 on random tables
 \end{lstlisting}
 
