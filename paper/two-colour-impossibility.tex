@@ -1798,10 +1798,19 @@ consecutive halvings this closes after four scales, with fifteen rounds
 (\texttt{proof/\allowbreak lattice\_\allowbreak gen.py}). With two consecutive
 halvings, at $x/4$ and $x/8$, some windows of nine scales admit no round back
 to the form, which is why case~2 excludes them. If both colours mix the three
-moves, still flipping and with one of them halving at each scale, the form
-``both idle with a colour that does not halve'' cannot always be re-entered
-within a window of six scales. One band table also resists the lattice
-explorer, up to three million configurations: at each scale one colour halves
+moves, still flipping and with one of them halving at each scale, no invariant
+of this kind is found. We searched for the largest set of forms, each made of
+both robots idle with one colour or one robot frozen in its write window with
+the other idle (eight relative destinations), possibly with the entries at the
+current distance, such that from each of them, whatever the entries below, a
+decision tree of rounds leads back into the set, every round letting the robot
+whose turn it is complete a move. That set is empty, with up to ten scales of
+look-ahead (seven when the forms record the entries), even when three
+consecutive scales may not alternate as in the band table below, when exactly
+one colour halves at each scale, or when rounds may Look at twice the distance.
+Each band table we tried has its own cycle, but within that look-ahead we found
+no rounds that lead from the cycle of one pattern to that of the next. One band
+table also resists the lattice explorer, up to three million configurations: at each scale one colour halves
 and the other reaches, the halving colour alternating with the scale. It never
 stays, so its quantized versions are covered by Theorem~\ref{thm:reach}.
 
