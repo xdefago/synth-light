@@ -25,6 +25,17 @@ keeps its unit, its orientation, or both: `RegularLights.no_classL_mirror` and
 its corollaries, in `RegularLights/ClassL.lean`, which follow from
 `no_mirror_of_frameFree` for every algorithm that does not read its frame.
 
+**More than two colours.** `RegularLights/SafeLights.lean` has a model of its
+own, with an arbitrary type of colours, for class `ℒ`:
+
+- `Safe.no_classL_safe`: with **safe** lights, no class-`ℒ` algorithm on a
+  finite set of colours solves rendezvous, whatever its fractions;
+- `Safe.no_classL_regular_of_two_cycle`: with regular lights, a class-`ℒ`
+  algorithm fails if a robot that reads its own colour twice in a row can come
+  back to the colour it had. So the colours of a solution cycle through at
+  least three, and at three colours they form one cycle
+  (`Safe.diag_three_cycle_of_regular`).
+
 Everything below about fixed units and fixed frames concerns algorithms
 **outside** class `ℒ`, which read the distance or the side. *Three-move* means
 that, on reading its own colour, a robot stays, heads for the midpoint or heads
@@ -35,9 +46,44 @@ With **fixed units** each robot keeps its unit of length, so an algorithm can
 react to the distances it measures. `RegularLights.no_rendezvous_threeMoves` (in
 `RegularLights/Relay.lean`) proves the same impossibility for every algorithm
 whose same-colour moves are `Stay`/`ToHalf`/`ToOther`, however the rule depends
-on the measured distance, even when both robots share a known unit. For
-arbitrary moves with fixed units there are partial results, and the general
-case is open (see "Fixed units" below).
+on the measured distance, even when both robots share a known unit.
+`RegularLights.no_rendezvous_of_countable_lengths_near` (in
+`RegularLights/Fractions.lean`) extends it to every algorithm whose same-colour
+moves, at small distances, are fractions of the way towards the other robot in
+`[0, 1]` such that each nonzero **length of move** is used at **countably many
+distances** only, and `RegularLights.no_rendezvous_of_countable_lengths_lt_two`
+to the same with fractions in `[0, 2)` at every distance: the robot stays or
+ends strictly closer to where it saw the other robot, and may overshoot it.
+This holds whenever the fractions take countably many values (finitely many,
+or the rational ones: `no_rendezvous_of_countable_fractions_near`,
+`..._lt_two`), and also for many fractions that vary with the distance, such
+as a move to distance `x²`. `RegularLights.no_rendezvous_of_field_lengths` (in
+`RegularLights/Lengths.lean`) covers **steps of fixed length**: every algorithm
+whose same-colour entries are, at each distance, a fraction of the way that lies
+in a countable field `K` (such as `ℚ`) and is not `1`, or a move whose length
+lies in `K`, with no condition on the range of the fractions
+(`no_rendezvous_of_rational_lengths` for `K = ℚ`; `..._near` versions with
+fractions in `[0, 1]` at small distances). `RegularLights.no_rendezvous_of_field_reach`
+(in `RegularLights/LengthsReach.lean`) adds `ToOther`: the same holds with the
+fraction `1` allowed, unless some colour, on flipping, both stays at one distance
+outside `K` and heads for the other robot at another;
+`RegularLights.no_rendezvous_of_field_stepoff` allows such a colour too, as long
+as the other colour steps off by a fraction of `K` wherever it heads for the
+other robot. `RegularLights.no_rendezvous_of_lattice` (in
+`RegularLights/Lattice.lean`) uses the opposite adversary, which measures only
+the distances `d / 2 ^ n`: an algorithm fails if, at those distances, colour
+`!κ` always flips and halves and colour `κ` always flips and stays or reaches,
+whatever it does elsewhere; `no_rendezvous_of_lattice_halve`
+(`RegularLights/LatticeHalve.lean`) lets `κ` also halve, never at two consecutive
+such distances. With quantized steps this covers a step-off of fixed length.
+For other moves with
+fixed units there are partial results, and the general case is open: a solution
+would need a length of move used at uncountably many distances, as a step of
+fixed length has, or, at some distance, a move away from the other robot or
+past it by at least the distance; and if its moves come from a countable field,
+it needs a colour that, on flipping, stays at uncountably many distances and
+heads exactly for the other robot at uncountably many others, where the other
+colour does not always step off by a fraction (see "Fixed units" below).
 
 With a **fixed orientation** a robot can also read on which side it sees the
 other robot. That extra bit does not help the three moves either:
@@ -105,8 +151,14 @@ disoriented and has no consistent unit or orientation.
 disorientation"). With a unit fixed per robot, an algorithm can react to
 distances measured in its own unit. `no_two_colour_algorithm` does **not**
 cover that stronger class. The files `FixedUnit.lean`, `Zones.lean`,
-`Uniform.lean`, `Chains.lean` and `Relay.lean` do, for every algorithm whose
-same-colour moves are `Stay`/`ToHalf`/`ToOther`, and for other classes (below).
+`Uniform.lean`, `Chains.lean`, `Relay.lean`, `Fractions.lean`, `Lengths.lean`,
+`LengthsReach.lean`, `Lattice.lean` and `LatticeHalve.lean` do, for every algorithm whose same-colour moves are fractions
+in `[0, 1]` near zero or in `[0, 2)` everywhere, each length of move being used at
+countably many distances (among them `Stay`/`ToHalf`/`ToOther`), for every
+algorithm whose moves are fractions or lengths from a countable field (steps of
+fixed length among them) unless a colour flips both in place and with
+`ToOther` where the other colour does not step off by a fraction, and for other
+classes (below).
 The files `Oriented.lean`, `OrientedZones.lean` and `OrientedRelay.lean` also
 fix each robot's orientation. There the results are partial (see "Fixed
 frames").
@@ -124,6 +176,11 @@ frames").
 | `Uniform.lean` | Fixed units: the in-flight livelock with unit Looks, and distance-independent same-colour entries. |
 | `Chains.lean` | Fixed units: the endless simple run, the keep-and-halve chain, and what a three-move solution must look like. |
 | `Relay.lean` | Fixed units: the relay in a flip zone, and the three-move theorem. |
+| `Fractions.lean` | Fixed units: fractions in `[0, 1]` near zero or in `[0, 2)` everywhere, each length of move used at countably many distances (countably many fractions, for instance), by a relay that reads the other robot in flight at chosen points. |
+| `Lengths.lean` | Fixed units: fractions other than `1`, or lengths, from a countable field (steps of fixed length, for instance), any range, by the same relay started at a distance outside the field. |
+| `Lattice.lean` | Fixed units: an adversary that measures only the distances `d / 2 ^ n`, for algorithms that there flip and halve in one colour and flip and stay or reach in the other; four rounds `roundA`–`roundD`. |
+| `LatticeHalve.lean` | The same when the second colour may also halve, never at two consecutive distances `d / 2 ^ n`; fifteen rounds and their decision tree, **generated** by `proof/lattice_gen.py` (do not edit by hand). |
+| `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the other colour does not step off by a fraction; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the step-off is `od_leave` modulo `K`. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
 | `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
@@ -132,6 +189,7 @@ frames").
 | `OrientedSide.lean` | Fixed frames: the three moves when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
 | `OrientedOnly.lean` | Fixed orientation with free units: the model, and the three-move theorem. |
 | `ClassL.lean` | Algorithms that do not read their frame, Viglietta's class `ℒ` among them: the main theorem holds for them whatever frames the robots keep. |
+| `SafeLights.lean` | Any number of colours, class `ℒ`: a model with an arbitrary colour type and a light that is regular or safe; no algorithm with safe lights; the colour cycle of a regular-light solution has at least three colours. |
 
 The case analysis in `Main.lean`:
 
@@ -193,6 +251,72 @@ below) is the weakest requirement of the development; the corollaries
 So class `ℒ` is settled in every model. The two sections that follow are about
 algorithms that do read their frame.
 
+## Any number of colours: class `ℒ` with safe lights (`SafeLights.lean`)
+
+A **safe** light is weaker than a regular one: a Look taken inside a write
+window may return any colour. The rest of the development has two colours and
+regular lights, so this file has its own model:
+
+- colours in an arbitrary type `C`;
+- `Alg C`: a class-`ℒ` algorithm, two functions `col : C → C → C` and
+  `lam : C → C → ℝ`. A robot with colour `c` that reads `d` adopts `col c d`
+  and moves the fraction `lam c d` of the way. The rule is the same when the
+  robots are co-located;
+- events, write windows, non-rigid moves, `Gathered`, `Initial`, `Execution`
+  and `Fair` as in `Model.lean`;
+- a parameter `L : Light`. Inside a write window that changes the colour, a
+  Look reads the old or the new colour (`regular`) or any colour (`safe`);
+- a parameter `fl : Prop`: whether a Look may see a robot inside its flight.
+
+`Solves L fl δ A` asks every fair execution to reach a gathered configuration.
+`SolvesEventually L fl δ A` asks for less: from some time on the robots share
+one position.
+
+```lean
+theorem no_classL_safe [Finite C] [Nonempty C] (fl : Prop) (δ : ℝ) (A : Alg C) :
+    ¬ Solves .safe fl δ A
+
+theorem no_classL_regular_of_two_cycle (fl : Prop) (δ : ℝ) (A : Alg C) (c : C)
+    (h : diag A (diag A c) = c) : ¬ Solves .regular fl δ A
+```
+
+`diag A c = A.col c c` is the colour a robot adopts on reading its own colour.
+Both theorems have a `…_eventually` version for `SolvesEventually`. Two
+corollaries:
+
+| Theorem | Statement |
+|---|---|
+| `no_classL_regular_two_colours` | no two-colour class-`ℒ` algorithm solves rendezvous with regular lights. With `fl = False` this is the main theorem for class `ℒ` without the convention that a Look may see a robot in flight |
+| `diag_three_cycle_of_regular` | in a three-colour class-`ℒ` algorithm that solves rendezvous with regular lights, `diag A` is a cyclic permutation of the colours |
+
+**The adversary** (`exists_execution_of_periodic`). Every Look reads the
+looking robot's own colour, so the colours follow a cycle of `diag A`, which
+exists because `C` is finite (`exists_periodic`). The invariant is `Idle`: both
+robots idle with one colour of that cycle, at distinct points. From it, one of
+four blocks, according to the entry `(c, c)`:
+
+| Entry on `(c, c)` | Block | What happens |
+|---|---|---|
+| fraction `≠ 1/2` | `blockS` | both Look, both complete; the gap is multiplied by `1 - 2λ` |
+| `1/2`, keeps the colour | `blockQ` | one cycle each, one after the other |
+| `1/2`, changes the colour, product around the cycle `≠ 1` | `blockT` | robot 1 Looks and stays frozen inside its write window; robot 0 goes once around the colour cycle and takes one more cycle, reading its own colour through the window (`run_ok`); robot 1 moves |
+| `1/2`, changes the colour, product `= 1` | `blockU` | robot 1 freezes; robot 0 takes all the cycles but one, Looks and freezes in its turn; robot 1 moves and completes the colour cycle through the window of robot 0; robot 0 moves |
+
+The product is `prodFrom A c k`, over the factors `1 - λ` around the cycle. It
+can be `1` only with fractions outside `[0, 1]`.
+
+The light enters through `Window L A c₀` only: inside a write window that takes
+a colour of the cycle to the next one, any colour of the cycle can be read.
+Safe lights have it (`window_safe`). Regular lights have it when the cycle has
+at most two colours (`window_regular`). With three colours or more the proof
+needs safe lights, in line with the three-colour algorithms that tolerate
+regular lights.
+
+What the proof does not cover: algorithms whose colour rule changes when the
+robots are co-located. In `blockT` with a fraction `1` on the cycle, robot 0
+reaches the frozen robot and Looks at it from the same point; its colour must
+go on changing by the ordinary rule.
+
 ## Fixed units
 
 Here each robot keeps one unit for the whole execution: every frame of robot
@@ -252,10 +376,235 @@ there leaves again; if it must leave for the other robot's place, the two swap
 places and the one that lands first reads the other in flight (`crossSeg`),
 the only in-flight read of the relay.
 
+### Countably repeated lengths (`Fractions.lean`)
+
+```lean
+theorem no_rendezvous_of_countable_lengths_near (hX : 0 < X)
+    (hunit : ∀ κ x, 0 < x → x ≤ X → 0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1)
+    (hlevel : ∀ κ (ℓ : ℝ), ℓ ≠ 0 →
+      {x | 0 < x ∧ x ≤ X ∧ x * lamU A κ x = ℓ}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem no_rendezvous_of_countable_lengths_lt_two
+    (hrange : ∀ κ x, 0 < x → 0 ≤ lamU A κ x ∧ lamU A κ x < 2)
+    (hlevel : ∀ κ (ℓ : ℝ), ℓ ≠ 0 → {x | 0 < x ∧ x * lamU A κ x = ℓ}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+`x * lamU A κ x` is the length of the move (`mul_lamU`: the destination the
+rule outputs in the robot's frame). If, at every distance up to `X`, a robot
+that reads its own colour heads for a point between itself and the other robot,
+and each nonzero length of move is used at countably many distances only, the
+algorithm fails, however the fraction and the next colour depend on the colour
+and the distance. The same holds if, at every distance, the fraction lies in
+`[0, 2)`, so that the robot stays or ends strictly closer to where it saw the
+other robot, possibly past it. Countably many fractions are a special case
+(`level_countable`): `no_rendezvous_of_countable_fractions_near` and
+`no_rendezvous_of_countable_fractions_lt_two`. So are many fractions that vary
+with the distance; the file checks a move to distance `x²` (the fraction
+`1 - x`) as an example. The three-move theorem is the case of the fractions
+`0`, `1/2`, `1`, and the file derives it again as a check. Other corollaries:
+`no_rendezvous_of_fractions_in_near` (fractions in a
+countable set `S ⊆ [0, 1]`), `no_rendezvous_of_fractions_in` (`S ⊆ [0, 2)`),
+`no_rendezvous_of_finite_fractions` and `no_rendezvous_of_rational_fractions`
+(in `[0, 2)`), and the fixed-unit versions
+`no_rendezvous_fixedUnit_of_countable_lengths_near`,
+`no_rendezvous_fixedUnit_of_countable_fractions_near` and
+`no_rendezvous_fixedUnit_of_countable_fractions_lt_two`.
+
+The adversary keeps one of two invariants. `Held`: one robot is frozen inside a
+write window that flips its colour, owing a move, and the other is idle, away
+from it and from its destination. `Flying`: one robot is in flight, and the
+other is idle, with the same colour, away from the landing point. The steps
+are the relay handover and **reads in flight**: when the idle robot has the
+colour the frozen robot is writing, the frozen robot takes off and the idle
+robot sees it at a point of its path chosen by the adversary. A point `p` that
+sends a robot at `w` to a given point `c` has `g(|p - w|) = ±(c - w)`, where `g`
+is the length of move; since each length is used at countably many distances,
+all but countably many points of a segment send the idle robot elsewhere than
+to any given point (`bad_countable`, `exists_generic`, using
+`Cardinal.Real.Ioo_countable_iff`); that is how the
+adversary avoids every coincidence, without a case analysis on the fractions.
+A robot that keeps its colour while the other is frozen completes cycles alone
+until an entry flips (`KeepRun`). The adversary is written once, for a set
+of positions closed under the moves (`Fractions`): with fractions in `[0, 1]`,
+the segment `[0, X]` where the robots start (`Box`); with fractions in
+`[0, 2)`, the whole line. The range of the fractions is used at one step only
+(`od_leave`): a robot that steps off the frozen robot's destination must not
+come back to it alone, and each of its cycles multiplies its offset from the
+frozen robot by `1 - λ`, of absolute value at most `1` (`keepRun_factor`).
+With a fraction below `0` or from `2` on it can come back. The proof reads
+every flight at most once. `proof/fractions_check.py` runs the same adversary,
+event by event, on random tables, with fractions in `[0, 1]` and in `[0, 2)`.
+
+### Fractions or lengths from a countable field (`Lengths.lean`)
+
+```lean
+theorem no_rendezvous_of_field_lengths_near (hX : 0 < X) (hK : (K : Set ℝ).Countable)
+    (hunit : ∀ κ x, 0 < x → x ≤ X → 0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1)
+    (hent : ∀ κ x, 0 < x → x ≤ X →
+      (lamU A κ x ∈ K ∧ lamU A κ x ≠ 1) ∨ x * lamU A κ x ∈ K) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem no_rendezvous_of_field_lengths (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → (lamU A κ x ∈ K ∧ lamU A κ x ≠ 1) ∨ x * lamU A κ x ∈ K) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+Here `K : Subfield ℝ` is countable, for instance `ℚ` (`ratField`). At each
+distance, a robot that reads its own colour moves by a fraction of the way that
+lies in `K` and is not `1`, or by a length that lies in `K`. A step of fixed
+length on a whole range of distances is such a move, and it defeats the choice
+of a point of `Fractions.lean`: wherever the other robot is seen on one side,
+the destination is the same. The adversary chooses instead the start distance
+outside `K`. An offset `g ∉ K` stays outside `K` after a move towards the
+target, since the remaining offset is `g * (1 - λ)` with `λ ∈ K`, `λ ≠ 1`, or
+`g - ℓ` with `ℓ ∈ K` (`Lengths.res`). So no move ever reaches the other robot,
+and the forms of `Fractions.lean` hold with every difference outside `K`
+(`HeldK`, `FlyingK`). Reads in flight avoid `c + K` rather than `c`: a point
+sending the robot to `c + m` has a length of move outside `K`, which only
+fractions of `K` produce, at countably many distances (`Lengths.bad_countable`,
+`Lengths.exists_generic`). A handover at a stay compares two destinations that
+differ by `g * (1 - 2λ)`, outside `K` unless `λ = 1/2` (`Lengths.sym`). Since no
+move reaches, the crossing and the robot stepping off a destination never occur,
+and the range of the fractions is used only to keep the robots in `[0, X]` in
+the near version. The start avoids an entry that flips and halves if it can;
+otherwise every entry at a distance outside `K` flips and halves, and the
+invariant is reached after both robots Look at once (`start_halveK`).
+
+Corollaries: `no_rendezvous_of_rational_lengths_near` and
+`no_rendezvous_of_rational_lengths` (rational fractions other than `1`, or
+rational lengths), `no_rendezvous_of_quantized` (`Stay`, `ToHalf`, steps of
+length `2^⌊log₂ x⌋` or half of it, at every distance), and the fixed-unit
+versions `no_rendezvous_fixedUnit_of_field_lengths_near` and
+`no_rendezvous_fixedUnit_of_field_lengths`. What this leaves out is `ToOther` at
+distances outside `K`: a robot that heads exactly for the other one lands where
+it was; if that robot leaves by a length of `K`, the offset falls into `K` and
+steps of fixed length can close it. `proof/lengths_check.py` runs the adversary,
+event by event, on random tables with quantized lengths and fractions inside and
+outside `[0, 1]`, and checks the invariant exactly.
+
+### Fixed lengths and `ToOther` (`LengthsReach.lean`)
+
+```lean
+theorem no_rendezvous_of_field_reach (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hnostay : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y ≠ 0) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+At distances outside `K` each same-colour entry is a fraction of `K`, `1`
+(`ToOther`) included, or a length of `K`; nothing is assumed at distances in
+`K`, nor on the range. The one restriction (`hnostay`): no colour, on flipping,
+heads for the other robot at one distance outside `K` and stays where it is at
+another. It contains `no_rendezvous_of_field_lengths`. Corollaries:
+`no_rendezvous_of_field_reach_near` (fractions in `[0, 1]` up to `X`),
+`no_rendezvous_of_rational_reach` (genericity stated with `Irrational`),
+`no_rendezvous_of_quantized_reach` (`Stay`, `ToHalf`, `ToOther`, steps of
+length `2^⌊log₂ x⌋` or half of it) and `no_rendezvous_fixedUnit_of_field_reach`.
+
+`ToOther` makes a robot land exactly where it saw the other one; if that robot
+meanwhile leaves the point by a length of `K`, or stays and later steps off by
+one, the gap falls into `K`. The adversary of `Lengths.lean` is changed in two
+places. A flight is read only when the landing robot's keep-run towards the
+reader does not end by heading for it; otherwise the **restart**
+(`flying_stepR`): the robot lands, runs that keep-run while the reader waits
+idle (`keepRunSelf_seg`), heads for the reader, and the two cross up to a new
+flight (`crossPre`, `crossing_stepR`). The frozen robot's take-off is a flight
+too (`held_plus_stepR`). When the frozen robot owes no move, the held form
+`HeldR` records that its colour flips in place somewhere outside `K`; by
+`hnostay` the idle robot of that colour then never ends its keep-run by heading
+for it (`held_sminus_stepR`).
+
+```lean
+theorem no_rendezvous_of_field_stepoff (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
+      lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧ lamU A (!κ) x ≠ 1 ∧
+        ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+This drops `hnostay` (Theorem 30 of the note; `no_rendezvous_of_field_reach` is
+now its corollary). A colour `κ` may flip both in place and with `ToOther`; then,
+at each distance `x` outside `K` where `κ` flips with `ToOther`, the other colour
+must **step off** by a fraction `s` of `K`, with `0 < s < 2`, `s ≠ 1` and `κ`'s
+fractions of `K` in `[0, 2]` if it flips (`StepOff`, field `stepoff` of
+`LengthsR`). When the idle robot of colour `κ` ends its keep-run by heading for a
+frozen robot that stays, the handover leaves the latter on the new frozen
+robot's destination; it steps off first (`od_leaveR`). If it keeps its colour,
+the frozen robot takes off next. If it flips to `κ`, its keep-run towards the
+frozen robot multiplies the offset by factors of `K` of absolute value at most
+`1`, up to elements of `K` (`LengthsR.move_factor`, `LengthsR.keepRun_factor`),
+the step-off by `1 - s` with `|1 - s| < 1`, so it never comes back to the point
+modulo `K`: `od_leave` of `Fractions.lean`, modulo `K`. Corollaries:
+`no_rendezvous_of_field_stepoff_near` (fractions in `[0, 1]` up to `X`; the
+step-off then only needs `s ∈ K`, `s ≠ 0, 1` if it flips),
+`no_rendezvous_of_rational_stepoff`, `no_rendezvous_of_quantized_stepoff` (the
+other colour heads for the midpoint wherever such a colour flips with
+`ToOther`) and `no_rendezvous_fixedUnit_of_field_stepoff`. What is left: the
+robot on the point can only step off by a fixed length, flips in place, or
+heads for the frozen robot. `proof/reach_check.py` runs the adversary on the
+octave tables that only these two theorems refute and checks `HeldR` and
+`FlyingK` exactly, the step-offs included.
+
+### The dyadic lattice (`Lattice.lean`)
+
+```lean
+theorem no_rendezvous_of_lattice {κ : Colour} {d : ℝ} (hd : 0 < d)
+    (hH : ∀ n : ℕ, ncU A (!κ) (d / 2 ^ n) = κ ∧ lamU A (!κ) (d / 2 ^ n) = 1 / 2)
+    (hK : ∀ n : ℕ, ncU A κ (d / 2 ^ n) = !κ ∧
+      (lamU A κ (d / 2 ^ n) = 0 ∨ lamU A κ (d / 2 ^ n) = 1)) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+Nothing is assumed at other distances. The adversary keeps both robots idle
+with colour `κ` at a distance `x = d / 2 ^ n` (`LatIdle`) and runs one of four
+rounds, chosen by `κ`'s entries at `x`, `x / 2` and `x / 4`: `roundA` (reaches at
+`x`; a crossing, a read in flight at the midpoint, two halvings) and `roundB`
+(stays at `x` and `x / 2`) end at distance `x / 4`, `roundC` (stays, reaches,
+stays) at `x / 16`, `roundD` (stays, reaches, reaches) at `x / 8`. Each round is
+checked event by event (`roundA_ok` ... `roundD_ok`) with the positions
+`pt a b t = a + (b - a) * t`. At `x = 1 / 2 ^ n` the step `2^⌊log₂ x⌋` has length
+`x` and its half `x / 2`, hence `no_rendezvous_of_lattice_quantized`: if `!κ`
+flips with `ToHalf` or the half step and `κ` flips with `Stay`, `ToOther` or the
+full step at every power of 2 up to `1`, the algorithm fails. In the same way a
+colour that keeps its colour with the half step halves exactly at the powers of
+2, so `no_rendezvous_of_keep_halve_nearby` refutes it. With these two, every
+quantized octave table with two bands is refuted by a theorem.
+
+`no_rendezvous_of_lattice_halve` (`LatticeHalve.lean`) is the case where colour
+`κ` may also flip and halve, as long as it never halves at two consecutive
+distances `d / 2 ^ n`, `d / 2 ^ (n + 1)` (`hHH`). The adversary is the same; it
+needs fifteen rounds (`roundH0` ... `roundH14`, 20 to 50 events), chosen by a
+decision tree on `κ`'s entries at `x`, `x / 2`, `x / 4`, `x / 8`. The file is
+generated by `proof/lattice_gen.py`, which finds the rounds by a breadth-first
+search and writes each one as a segment with its event-by-event check
+(`roundHi_ok`), and the tree as the case analysis; Lean checks all of it. With
+two consecutive halvings some windows have no round back to the form, hence
+`hHH`. Corollary: `no_rendezvous_of_lattice_halve_quantized`. With three bands
+24 quantized tables are left to the explorer, which refutes them.
+`proof/lattice_check.py` runs the rounds of both files on random tables
+(`--halve` for the second) and redoes the round search.
+
 ### Arbitrary moves (`Zones.lean`, `Uniform.lean`)
 
-For algorithms with other moves the question is open in general. These
-theorems make no assumption on the moves unless stated. Say that colour `κ`
+For algorithms with other moves the question is open in general: a solution
+would need a length of move used at uncountably many distances (a step of
+fixed length `ℓ` on a range of distances, the fraction `ℓ / x`, is the typical
+case), or fractions outside `[0, 1]` at arbitrarily small distances and outside
+`[0, 2)` at some distance; and, if its fractions and lengths come from a
+countable field, a colour that, on flipping, both stays and heads for the other
+robot at uncountably many distances, where the other colour does not always step
+off by a fraction (`Lengths.lean`, `LengthsReach.lean`).
+`proof/quantized_search.py` tests the scale-invariant form of such moves (steps
+of length `2^⌊log2 x⌋` or half of it, with such a colour) on octave tables:
+every table with up to three bands is refuted, with two bands by the theorems
+alone (`Lattice.lean` for the last ones). These theorems make no assumption on the moves unless
+stated. Say that colour `κ`
 *flips up to `x`* (`FlipZone A κ x`) if a `κ`-robot reading `κ` flips at every
 distance in `(0, x]`.
 

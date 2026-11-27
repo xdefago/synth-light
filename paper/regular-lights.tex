@@ -108,7 +108,10 @@ what we did not enter: the rule reaches $1.8\times10^{-8}$ of the four-colour
 class-$\mathcal{L}$ space and $5.2\times10^{-15}$ of the five-colour one, the
 three-colour result is over class $\mathcal{L}$ rather than the distance-aware
 space, and six colours are untouched. We say precisely what those restrictions
-are, since a result about a design rule is not a result about a palette. The one
+are, since a result about a design rule is not a result about a palette. For
+class $\mathcal{L}$ the companion note has since removed them by a proof: no
+algorithm of that class tolerates safe lights, whatever its number of colours.
+The one
 exception is a small structural theorem
 (Observation~\ref{obs:frozen}) whose counter-example is a static execution and so
 is realisable in the plane outright; it explains why three colours is a special
@@ -151,7 +154,10 @@ lights yet uses fewer than four colours?
 
 This note answers question~2, settles question~1 negatively for three-colour
 class-$\mathcal{L}$ algorithms and for the cyclic phase rule at four and five
-colours, and reports partial evidence on it elsewhere.
+colours, and reports partial evidence on it elsewhere. Since then the companion
+note has settled question~1 negatively for the whole of class $\mathcal{L}$, at
+every palette size, by a proof formalised in Lean (its section on safe lights);
+Section~\ref{sec:negative} says what that leaves.
 
 \paragraph{Plan, and contributions.}
 The note follows the order in which the material is best read rather than the
@@ -192,7 +198,8 @@ cyclic phase rule does either at four or at five colours, since all
 $136\,048\,896$ and all $10\,896\,201\,253\,125$ classes of it are;
 \item \textbf{a precise account of what is still open} --- which is everything
 outside the cyclic phase rule above three colours, the distance-aware spaces,
-and six colours and beyond (Section~\ref{sec:negative}).
+and six colours and beyond (Section~\ref{sec:negative}); for safe lights the
+companion note has since closed all of class $\mathcal{L}$.
 \end{enumerate}
 
 \section{The verification model}
@@ -790,6 +797,13 @@ breaks the algorithm.
 
 Clause~3 speaks of successors, so it presupposes the cycle of clause~1.
 
+Part of clause~1 is forced. The companion note proves that in a
+class-$\mathcal{L}$ algorithm that tolerates regular lights, the map $c \mapsto$
+the colour adopted on $(c,c)$ has no fixed point and no cycle of length two,
+whatever the moves. At three colours this leaves only the single $3$-cycle of
+clause~1. At four colours and more it still allows other shapes, for instance a
+$3$-cycle with a fourth colour leading into it.
+
 \subsection{Opposite pairs must be broken}
 \label{sec:opposite}
 
@@ -1306,7 +1320,9 @@ complete filter, and above three colours it is a very thin one: at four colours
 it reaches a fraction $1.8\times10^{-8}$ of the class-$\mathcal{L}$ space and at
 five colours $5.2\times10^{-15}$. Both safe-light results at those palettes are
 statements about the rule. Nothing of either kind --- certificate or
-counter-example --- has been computed outside it.
+counter-example --- has been computed outside it. For safe lights this no
+longer matters inside class $\mathcal{L}$, which the companion note closes by a
+proof (see the paragraph on safe lights below); for regular lights it does.
 \item \emph{Distance-aware algorithms above two colours, with regular lights.}
 The three-colour \emph{safe}-light result now covers the whole distance-aware
 space, for the reason given in Section~\ref{sec:classified}; the regular-light
@@ -1367,6 +1383,17 @@ safe lights. The safe-light half of that sentence is the firmer one: it rests on
 completely classified rows, where every algorithm the abstraction does not
 certify carries an explicit refutation.
 
+Since this was written, the companion note has closed class $\mathcal{L}$ for
+safe lights at every palette size: it proves, and formalises in Lean, that no
+class-$\mathcal{L}$ algorithm with finitely many colours tolerates safe lights,
+whatever its moves. This covers the regions listed above that are inside class
+$\mathcal{L}$: four and five colours outside the rule, and six colours and
+beyond. The adversary of that proof lets one robot stay inside a write window
+while the other reads its own colour through it, once around the colour cycle.
+It makes robots Look when they are co-located, and needs the colour rule to be
+the same there. So it says nothing about the distance-aware spaces, where the
+only results are still the computations of this note, at two and three colours.
+
 One worry is worth stating because it cannot be answered by a verdict. There is
 no \emph{positive control} for safe lights: no algorithm has ever been certified
 under them, at any palette size, in this work or in~\cite{DHTW23}, whose
@@ -1386,7 +1413,9 @@ What is not available for the spaces of the previous paragraph is the argument
 used for two colours in the companion note, which converts a null verdict into
 an explicit adversary schedule. At five colours the dual did that one algorithm
 at a time, $10^{13}$ times over; outside the rule the spaces are far larger
-again, and reaching them would need a covering lemma rather than a sweep.
+again, and reaching them would need a covering lemma rather than a sweep. For
+safe lights and class $\mathcal{L}$ the proof mentioned above is such an
+argument. For regular lights above three colours there is none.
 
 \section{The algorithms obtained}
 \label{sec:algo}
@@ -1840,16 +1869,18 @@ convention --- that a \Look{} may catch a robot strictly inside a flight --- it
 measures the cost of: without it $1\,678\,320$ of the $1\,679\,616$ are still
 refuted, and the $1\,296$ that are not all share a single prescription of the
 apart rules. Closing that last one without the convention is what remains.
-\item \emph{Safe lights.} Closed wherever we have looked, and that is the
-point: no two-colour algorithm tolerates safe lights, none of the
+\item \emph{Safe lights.} Closed for class $\mathcal{L}$: the companion note
+proves that no class-$\mathcal{L}$ algorithm tolerates safe lights, whatever its
+finite number of colours and its moves, and the proof is formalised in Lean.
+The computations of this note had reached the same answer wherever they
+looked: no two-colour algorithm tolerates safe lights, none of the
 $387\,420\,489$ three-colour class-$\mathcal{L}$ ones does, and neither does any
 algorithm of the cyclic phase rule at four or five colours --- all
 $136\,048\,896$ and all $10\,896\,201\,253\,125$ classes being refuted
-(Section~\ref{sec:classified}). What is left is what was never entered: the
-rule reaches $1.8\times10^{-8}$ of the four-colour class-$\mathcal{L}$ space and
-$5.2\times10^{-15}$ of the five-colour one, the three-colour result is over
-class $\mathcal{L}$ and not the distance-aware space, and six colours and beyond
-are untouched. Does a safe-light algorithm exist in any of those?
+(Section~\ref{sec:classified}). What is left is outside class $\mathcal{L}$:
+algorithms that react to co-location or to distances, with four colours or
+more. With two and three colours those are refuted too, by computation. Does a
+safe-light algorithm exist among them?
 \item \emph{Is the cyclic phase rule complete above three colours?} It is not,
 as stated, since \textsf{Reg4} violates it. Is there a relaxation --- for
 instance admitting transient colours explicitly --- that contains both

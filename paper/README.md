@@ -18,8 +18,48 @@ outside class `L`, which read the distance or the side.
 Section 9 keeps each robot's unit of length fixed, so that algorithms can react
 to measured distances. Every algorithm whose same-colour moves are
 `Stay`/`ToHalf`/`ToOther` still fails, however its rule depends on the distance
-(`RegularLights.no_rendezvous_threeMoves`). For arbitrary moves with fixed
-units there are partial results, and the general case is open.
+(`RegularLights.no_rendezvous_threeMoves`). More generally, every algorithm
+whose same-colour moves are fractions of the way towards the other robot fails,
+if these fractions lie in `[0, 1]` at small distances
+(`RegularLights.no_rendezvous_of_countable_lengths_near`) or in `[0, 2)` at
+every distance, overshooting the other robot by less than the distance
+(`RegularLights.no_rendezvous_of_countable_lengths_lt_two`), as long as each
+length of move is used at countably many distances only; countably many
+fractions are a special case. This is Theorem 27. Theorem 28 covers steps of
+fixed length: every algorithm whose same-colour moves are, at each distance, a
+fraction other than `1` or a length, from a countable field such as the
+rationals, fails, whatever the range of the fractions
+(`RegularLights.no_rendezvous_of_field_lengths`,
+`RegularLights.no_rendezvous_of_rational_lengths`); its adversary starts at a
+distance outside the field, so that no move ever closes a gap exactly.
+Theorem 29 allows `ToOther` too (`RegularLights.no_rendezvous_of_field_reach`),
+unless some colour, on flipping, both stays at one distance and heads for the
+other robot at another; the adversary lets a robot land and cross the other
+instead of reading it in flight when that read could close the gap. Theorem 30
+(`RegularLights.no_rendezvous_of_field_stepoff`) allows such a colour too,
+provided that, wherever it heads for the other robot, the other colour steps
+off by a fraction of the field (in `(0, 2)` and not `1` if it flips, the first
+colour's fractions then lying in `[0, 2]`): the robot standing on the point
+where the first one will land leaves it at an offset outside the field and does
+not come back to it modulo the field. Theorem 31
+(`RegularLights.no_rendezvous_of_lattice`) uses the opposite adversary, which
+measures only the distances `d / 2^n`: an algorithm fails if, at those
+distances, one colour always flips and halves and the other always flips and
+stays or reaches, or also halves but never at two consecutive such distances
+(the second case is checked in a Lean file generated from the search that
+found its fifteen rounds); with quantized steps of fixed length, which reach or
+halve exactly at the powers of 2, this covers the step-off by a fixed length in
+that case. For other
+moves with fixed units there are partial results, and the general case is open:
+a solution would need a length of move used at uncountably many distances, as a
+step of fixed length has, or, at some distance, a move away from the other
+robot or past it by at least the distance; and, if its moves come from a
+countable field, a colour that, on flipping, stays at uncountably many
+distances and heads exactly for the other robot at uncountably many others,
+where the other colour does not always step off by a fraction. A search on
+quantized versions of such moves (`../proof/quantized_search.py`) refutes every
+table with up to three distance bands; with two bands the theorems alone refute
+them all.
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
 which side it sees its partner. That bit does not help: every algorithm whose
@@ -37,6 +77,13 @@ not read the distance, whatever its colours do. A search refutes every table
 that reads the side and one, two or three distance bands. Of the 1,679,616
 tables with two bands, the Lean theorems cover all but 256; with three bands
 they cover every table without a trap, and the explorer refutes the others.
+
+Section 11 leaves two colours, for class `L`. With *safe* lights no finite
+number of colours suffices (`RegularLights.Safe.no_classL_safe`), whatever the
+moves. With regular lights, a robot that keeps reading its own colour must go
+through at least three colours before it comes back
+(`RegularLights.Safe.no_classL_regular_of_two_cycle`); at three colours the
+colours form one cycle.
 
 The first version of the note covered only the 1,679,616 rule-table algorithms,
 with a *certificate* (`../proof/certificate.json`): an explicit fair gather-free
@@ -59,7 +106,9 @@ Consolidates the findings on rendezvous of two robots with
 
 Headline result: **three colours suffice** in ASYNC with regular lights, with the
 complete three-colour solution set (seven algorithms up to colour renaming) and a
-design rule that generates them.
+design rule that generates them. For safe lights it reports exhaustive
+refutations at two and three colours and, inside the design rule, at four and
+five; the other note now proves the general statement for class `L`.
 
 ## Building
 

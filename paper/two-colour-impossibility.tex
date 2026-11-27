@@ -33,7 +33,7 @@
            {¬}{{$\neg$}}1 {→}{{$\to$}}1 {×}{{$\times$}}1 {≠}{{$\neq$}}1
            {↦}{{$\mapsto$}}1 {∀}{{$\forall$}}1 {κ}{{$\kappa$}}1
            {≤}{{$\le$}}1 {∨}{{$\lor$}}1 {∧}{{$\land$}}1 {ε}{{$\varepsilon$}}1
-           {∃}{{$\exists$}}1,
+           {∃}{{$\exists$}}1 {ℓ}{{$\ell$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1,
 }
 \lstset{style=code}
 
@@ -98,8 +98,17 @@ colour always stays, heads for the midpoint or heads for the other robot, the
 algorithm fails, however the
 choice and the next colour depend on the measured distance, and even when both
 robots share a known unit. This covers every table of such rules indexed by
-distance bands. For arbitrary moves we prove the same under several hypotheses,
-and the general case is open.
+distance bands. More generally, the algorithm fails as soon as a robot that
+reads its own colour moves a fraction of the way towards the other robot,
+either in $[0, 1]$ at small distances, or in $[0, 2)$ at every distance, so
+that the robot may overshoot its partner by less than the distance, provided
+no length of move is used at uncountably many distances. This holds when the
+fractions take countably many values, for instance any finite set of fractions
+or the rational ones, and also for many fractions that vary with the distance,
+such as a move to distance $x^2$. A solution with fixed units would therefore
+need a length of move used at uncountably many distances, as a step of fixed
+length does, or, at some distance, a move away from the partner or past it by
+at least the distance. This too is proved in Lean.
 
 If each robot also keeps its orientation, an algorithm can in addition use the
 side on which it sees the other robot. We prove, again in Lean, that this extra
@@ -116,6 +125,13 @@ flip. In particular a three-move algorithm fails if it never stays, or if its
 moves do not depend on the distance, whatever its colours do. An exhaustive
 search over the tables that read the side and one of two or three distance
 bands finds no algorithm.
+
+A last section goes beyond two colours, for class~$\mathcal{L}$. With
+\emph{safe} lights, where a Look inside a write window may return any colour,
+no finite number of colours suffices. With regular lights the colours of a
+solution must cycle: a robot that keeps reading its own colour goes through at
+least three colours before it comes back. Both statements are proved in Lean,
+for arbitrary real fractions.
 \end{abstract}
 
 \tableofcontents
@@ -183,9 +199,33 @@ side.
 fixed, so that an algorithm can react to distances. It proves the theorem for
 every algorithm that keeps the three moves \Stay, \ToHalf{} and \ToOther,
 whatever the way its rule depends on the measured distance
-(Theorem~\ref{thm:threeMoves}), and for
-several classes of algorithms with arbitrary moves. For arbitrary algorithms
-with fixed units the question is open.
+(Theorem~\ref{thm:threeMoves}), and more generally for every algorithm whose
+moves are fractions of the way towards the other robot, in $[0, 1]$ at small
+distances or in $[0, 2)$ at every distance, as long as no length of move is
+used at uncountably many distances; countably many fractions are a special case
+(Theorem~\ref{thm:countable}). Steps of fixed length are covered too, when
+every fraction and every length of move lies in a countable field such as
+$\mathbb{Q}$, whatever the range of the fractions
+(Theorem~\ref{thm:field}), and even with \ToOther, as long as no colour, on
+flipping, both stays at some distance and heads for the other robot at another
+(Theorem~\ref{thm:reach}), or, where such a colour heads for the other robot,
+the other colour steps off by a fraction of the field
+(Theorem~\ref{thm:stepoff}). A different adversary, which measures only the
+distances $d / 2^n$, refutes an algorithm in which, at those distances, one
+colour always flips and halves and the other always flips and stays, reaches,
+or halves but not at two consecutive such distances
+(Theorem~\ref{thm:lattice}); this covers steps of fixed length that the field
+cannot. It also covers several classes of algorithms with
+arbitrary moves. For arbitrary algorithms with fixed units the question is
+open; a solution would have to use a length of move at uncountably many
+distances, as a step of fixed length does, or, at some distance, move away
+from the other robot or past it by at least the distance; and, if its moves
+come from a countable field, it would need a colour that, on flipping, stays
+at uncountably many distances and heads exactly for the other robot at
+uncountably many others, where the other colour does not always step off by a
+fraction. Searches refute every table with up to three distance bands that has
+such a colour and quantized steps of fixed length, and with two bands a
+theorem now refutes each of them (Section~\ref{sec:octave}).
 
 \paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
 robot's orientation. The proof of Theorem~\ref{thm:threeMoves} lets the adversary
@@ -200,6 +240,13 @@ proves that a three-move solution must contain a specific pattern, a
 algorithm which never stays fails, and so does one whose moves do not read
 the distance (Corollary~\ref{cor:trap}); and it gives a general criterion
 (Theorem~\ref{thm:closed}). A search finds no algorithm.
+
+\paragraph{Safe lights.} Section~\ref{sec:safe} leaves two colours. It proves
+that with safe lights no algorithm of class~$\mathcal{L}$ solves rendezvous,
+whatever its finite number of colours and its fractions
+(Theorem~\ref{thm:safe}). With regular lights it shows that in a solution of
+class~$\mathcal{L}$ a robot that keeps reading its own colour goes through at
+least three colours (Theorem~\ref{thm:diag}).
 
 \section{The model}\label{sec:model}
 
@@ -658,12 +705,15 @@ Definition~\ref{def:places}. It does so once per round. For the $72$
 rule-table apart-rule-sets of case 4, the certificates of the first version
 avoid this convention for all but two, namely $802$ and $1112$. The companion
 note refutes $802$ with one partial move and no reading in flight. Whether the
-convention can be dropped in case 4 for arbitrary algorithms is open.
+convention can be dropped in case 4 for arbitrary algorithms is open. For the
+algorithms of class~$\mathcal{L}$ it can: Corollary~\ref{cor:diag}(1) reads no
+robot in flight, and lets robots Look at co-location instead.
 
 \paragraph{Safe lights.} A safe light may return any colour to a Look that
 overlaps a write. Every read allowed by regular lights is also allowed by safe
 lights, so Theorem~\ref{thm:main} holds a fortiori for safe lights. This is not
-formalised separately.
+formalised separately. For class~$\mathcal{L}$ much more is true with safe
+lights: no number of colours suffices (Section~\ref{sec:safe}).
 
 \section{The Lean formalisation}\label{sec:lean}
 
@@ -698,6 +748,11 @@ file & content & lines \\
 \texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
 \texttt{Chains.lean} & Lemmas~\ref{lem:simple} and~\ref{lem:chain} & $289$ \\
 \texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:threeMoves} & $510$ \\
+\texttt{Fractions.lean} & Theorem~\ref{thm:countable} & $1097$ \\
+\texttt{Lengths.lean} & Theorem~\ref{thm:field} & $784$ \\
+\texttt{LengthsReach.lean} & Theorems~\ref{thm:reach} and~\ref{thm:stepoff} & $1157$ \\
+\texttt{Lattice.lean} & Theorem~\ref{thm:lattice}(1) & $424$ \\
+\texttt{LatticeHalve.lean} & Theorem~\ref{thm:lattice}(2), generated by \texttt{proof/lattice\_gen.py} & $1421$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
@@ -706,6 +761,7 @@ file & content & lines \\
 \texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
 \texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $216$ \\
 \texttt{ClassL.lean} & Definition~\ref{def:framefree}, Corollary~\ref{cor:framefree} & $186$ \\
+\texttt{SafeLights.lean} & Section~\ref{sec:safe}: any number of colours, safe lights, Theorems~\ref{thm:safe} and~\ref{thm:diag} & $1189$ \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -718,17 +774,21 @@ $\lambda$. \verb|#print axioms| reports only \texttt{propext},
 \texttt{sorry}, no \texttt{native\_decide} and no external data.
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The next
-five prove the results of Section~\ref{sec:fixed}, in $1931$ lines, and the
-next seven those of Section~\ref{sec:oriented}, in $3491$ lines. The last file
-derives Corollary~\ref{cor:framefree} from Theorem~\ref{thm:main}.
+ten prove the results of Section~\ref{sec:fixed}, in $6814$ lines, and the
+next seven those of Section~\ref{sec:oriented}, in $3491$ lines.
+\texttt{ClassL.lean} derives Corollary~\ref{cor:framefree} from
+Theorem~\ref{thm:main}. \texttt{SafeLights.lean} proves the results of
+Section~\ref{sec:safe}; it does not use the other files beyond a few
+definitions, because its model has an arbitrary set of colours.
 
 What a reader must check by hand is that \texttt{Model.lean} says what
 Section~\ref{sec:model} says and, for Section~\ref{sec:fixed}, that the
 definitions at the head of \texttt{FixedUnit.lean} say what
 Definition~\ref{def:unit} and the one before it say. For
 Section~\ref{sec:oriented} the definitions to compare are at the head of
-\texttt{Oriented.lean} and of \texttt{OrientedOnly.lean}. Everything else is
-checked by Lean's kernel.
+\texttt{Oriented.lean} and of \texttt{OrientedOnly.lean}. For
+Section~\ref{sec:safe} they are at the head of \texttt{SafeLights.lean}.
+Everything else is checked by Lean's kernel.
 \texttt{Model.lean} is written to be read against this text: the definitions
 \texttt{ReadableCol}, \texttt{ReadablePos}, \texttt{Enabled},
 \texttt{Robot.after}, \texttt{Settled}, \texttt{Gathered}, \texttt{Initial} and
@@ -803,9 +863,24 @@ three moves of the rule tables: a robot that reads its own colour stays, heads
 for the midpoint, or heads for the other robot. We
 call them \emph{three-move} algorithms. Which of the three moves a robot makes,
 and its next colour, may depend on the measured distance in any way; the
-algorithm still fails (Theorem~\ref{thm:threeMoves}). For arbitrary moves we
-prove the same under several hypotheses (Section~\ref{sec:beyond}). The general
-case is open.
+algorithm still fails (Theorem~\ref{thm:threeMoves}). More generally it fails
+whenever its moves are fractions of the way towards the other robot, in
+$[0, 1]$ at small distances or in $[0, 2)$ at every distance, and no length of
+move is used at uncountably many distances (Theorem~\ref{thm:countable});
+countably many fractions are a special case. It also fails when its fractions
+and lengths of move lie in a countable field, such as $\mathbb{Q}$, and it
+heads exactly for the other robot only at distances in that field, whatever the
+range of the fractions (Theorem~\ref{thm:field}); this covers steps of fixed
+length. With \ToOther{} added, it still fails unless one colour, on flipping,
+both stays at some distances and heads for the other robot at others
+(Theorem~\ref{thm:reach}), and even then if, wherever that colour heads for the
+other robot, the other colour steps off by a fraction of the field
+(Theorem~\ref{thm:stepoff}). An adversary that measures only the distances
+$d/2^n$ handles some of the remaining cases, those where at these distances one
+colour always flips and halves and the other always flips and stays, reaches,
+or halves but never at two consecutive ones (Theorem~\ref{thm:lattice}). For other moves we prove the same under several
+hypotheses (Section~\ref{sec:beyond}). The general case, such a colour together
+with a step-off of fixed length for instance, is open.
 
 \subsection{The model}
 
@@ -1018,12 +1093,10 @@ than the first did. The definition allows this: each Look may see a robot in
 flight at any point of its path, much as a regular register may return a new
 value and then an old one. A model in which successive Looks see a moving robot
 at successive points would not. No other proof in this note reads a flight
-twice. Under that stricter reading, a three-move algorithm is still refuted by
-Lemma~\ref{lem:simple}, Lemma~\ref{lem:relay} or Theorem~\ref{thm:zones},
-unless one colour keeps and halves at arbitrarily small distances while the
-other reaches at the top of a range where it always flips.
-Section~\ref{sec:octave} reports that the stricter adversary still refutes
-every band table with two or three bands.
+twice. Under that stricter reading Theorem~\ref{thm:threeMoves} still holds: it
+is a special case of Theorem~\ref{thm:countable}, whose proof reads every
+flight at most once. Section~\ref{sec:octave} reports that the stricter
+adversary of the search also refutes every band table with two or three bands.
 
 \paragraph{The relay.} Below a distance where every entry flips, each Look
 starts a write window that flips the light. During that window the robot's
@@ -1154,13 +1227,597 @@ does not transfer. The distance is shared by the two robots, not owned by one
 of them, and each handover changes it while one robot is frozen inside its
 window.
 
+\subsection{Countably repeated lengths}\label{sec:countable}
+
+The relay of Lemma~\ref{lem:relay} depends on the three fractions: its fatal
+state, and the case analysis that avoids it, are written for them. A move by
+another fraction can make two destinations coincide in more ways. Reading a
+robot in flight removes the need for that case analysis.
+
+\begin{theorem}[Countably repeated lengths]\label{thm:countable}
+Let $A$ be a two-colour algorithm, and let $g_\kappa(x) = x\,\lambda_\kappa(x)$:
+a robot of colour $\kappa$ that reads $\kappa$ at distance $x$ moves by
+$g_\kappa(x)$ towards the other robot. Suppose that one of the following
+holds.
+\begin{enumerate}
+\item For some $X > 0$, $0 \le \lambda_\kappa(x) \le 1$ for both colours
+  $\kappa$ and every $0 < x \le X$, and $g_\kappa$ takes each value
+  $\ell \neq 0$ at countably many $x \le X$ only.
+\item $0 \le \lambda_\kappa(x) < 2$ for both colours $\kappa$ and every
+  $x > 0$, and $g_\kappa$ takes each value $\ell \neq 0$ at countably many
+  $x$ only.
+\end{enumerate}
+Then, for every $\delta$, $A$ does not solve rendezvous with a common known
+unit, and so not with fixed units either. This holds in particular when the
+fractions $\lambda_\kappa(x)$, for $x \le X$ in case~1, take countably many
+values.
+\end{theorem}
+
+Hypothesis~1 says that a robot that reads its own colour at a distance of at
+most $X$ heads for a point between itself and the other robot. Hypothesis~2
+says that, at every distance, it stays or heads for a point strictly closer
+than itself to where it sees the other robot: it may overshoot the other
+robot, by less than the distance. The condition on lengths holds when only
+countably many fractions occur: finitely many, such as $0, \frac14, \frac13,
+\frac12, \frac23, \frac34, 1, \frac32$, or the rational ones. It also holds
+for many fractions that vary with the distance: a robot that, at a distance
+$x \le \frac12$, moves to distance $x^2$ from where it sees the other robot
+uses the fraction $1 - x$, and each length $x - x^2$ at one distance only.
+Which fraction, and the next colour, are arbitrary functions of $\kappa$ and
+$x$, as in Theorem~\ref{thm:threeMoves}, which is the case of the fractions
+$0$, $\frac12$ and~$1$. The theorem leaves out a length of move used at
+uncountably many distances, such as a step of fixed length $\ell$ on a range
+of distances, with $\lambda_\kappa(x) = \ell / x$, and moves away from the
+other robot or past it by at least the distance.
+
+The proof rests on one observation. Let a robot stand at $w$, and let it see
+the other robot, in flight, at a point $p$ of a segment of positive length.
+With $x = |p - w|$, it heads for $w + \lambda_\kappa(x)\,(p - w) = w \pm
+g_\kappa(x)$. Given a few points $c_1, c_2, c_3$, a point $p$ that sends it to
+$c_k$ without staying has $g_\kappa(x) = \pm(c_k - w) \neq 0$, so its distance
+$x$ to $w$ is one of countably many. These points form a countable set, and a
+segment is not countable. So the adversary can choose $p$ so that the robot
+heads for none of the $c_k$, unless it stays. A step of fixed length defeats
+this: its destination is the same for all $p$ on one side of $w$, as long as
+the length stays the same.
+
+\begin{proof}
+Suppose $A$ solves rendezvous with a common known unit. By
+Lemma~\ref{lem:simple} and Corollary~\ref{thm:fixed}(2)--(3) we may assume
+two things at every distance up to $X$ (in case~2, at every distance). First, a robot of colour $\kappa$ that
+completes cycles alone, reading $\kappa$, as long as it keeps $\kappa$,
+reaches an entry that flips after finitely many cycles, none of them at an
+entry that keeps and stays or keeps and reaches. We call these cycles its
+\emph{keep-run}. Second, at each distance at least one colour neither stays nor
+reaches.
+
+In case~1, every destination below lies between the robot that Looks and a
+point where it sees the other robot, and that point lies between two positions
+already reached. So the robots never leave the segment of length at most $X$ on
+which they start, and only entries of the hypothesis are consulted. In case~2
+they may leave it, but the hypothesis holds at every distance.
+
+The adversary keeps one of two forms of configuration.
+\begin{itemize}
+\item \emph{Held:} one robot, the \emph{frozen} one, stands at $u$ between its
+  \BW{} and its \EW, leaving colour $f$ and owing a move to $v$. The other,
+  the \emph{active} one, is idle at $w \notin \{u, v\}$. If the active robot
+  has colour $f$ and $v \neq u$, then $v$ is neither the point $w'$ where the
+  active robot's keep-run towards $u$ ends, nor the destination it heads for
+  from $w'$.
+\item \emph{Flying:} one robot is in flight, and the other is idle, away from
+  the landing point, with the same colour.
+\end{itemize}
+In the held form the active robot can read its own colour off the frozen robot,
+whatever the colours. A \emph{handover} is as in Lemma~\ref{lem:relay}: the
+active robot Looks at an entry that flips and performs its \BW; the frozen
+robot completes its cycle; the roles are exchanged. Let $c$ be the colour of
+the active robot.
+\begin{itemize}
+\item $c = f$, $v \neq u$. The active robot runs its keep-run, to $w'$, and a
+  handover follows. By the condition on $v$, the robot that lands is neither on
+  the new frozen robot nor on its destination: the form is held again, and its
+  active robot has the colour the frozen one is writing.
+\item $c = f$, $v = u$. The same, unless at $w'$ the active robot heads for
+  $u$. Then, after the handover, the robot on $u$ stands on the destination of
+  the new frozen robot, with colour $\ov f$. Since $(f, |u - w'|)$ reaches, the
+  entry $(\ov f, |u - w'|)$ neither stays nor reaches, so that robot completes
+  a cycle and steps off. Measure each point by its offset from the frozen
+  robot, in units of the offset of $u$. Stepping off multiplies the offset by
+  $1 - \lambda$ with $0 < \lambda < 2$, $\lambda \neq 1$, a factor of absolute
+  value less than~$1$. Each cycle of the keep-run that follows, and the move
+  it heads for at its end, multiply it by a factor $1 - \lambda$ with
+  $0 \le \lambda < 2$, of absolute value at most~$1$. So the offset never
+  comes back to~$1$: the robot never comes back to $u$, nor heads for $u$, and
+  the condition on the destination $u$ holds.
+\item $c = \ov f$, $v \neq u$. The frozen robot completes its write and takes
+  off; it now has colour $\ov f$. The active robot sees it in flight at a point
+  $p$ chosen as above, so as to head neither for $v$ nor for the end of the
+  keep-run of a robot of colour $\ov f$ starting from $v$ towards $w$, nor for
+  the destination at its end. If its entry keeps, it takes off when the other
+  robot has landed on $v$: the flying form. If its entry flips, it performs its
+  \BW{} and the other robot lands: the held form, the condition on the
+  destination being guaranteed by the choice of $p$.
+\item $c = \ov f$, $v = u$. If the active robot's entry keeps, it takes off and
+  the frozen robot completes its cycle without moving: the flying form. If it
+  flips and halves, the active robot completes a cycle alone and stands at the
+  midpoint with colour $f$: the previous case, at half the distance. If it
+  flips and reaches, after a handover the robot on $u$ has the colour the new
+  frozen robot is leaving and heads for it: the robots cross as in case~3 of
+  Lemma~\ref{lem:relay}, and the robot that lands first sees the other in
+  flight, at a point chosen as above. Otherwise a handover leads to the held
+  form: the new active robot reads the same entry at the same distance, and the
+  two destinations differ because the fraction is not $\frac12$.
+\end{itemize}
+From the flying form, the idle robot sees the robot in flight at a point chosen
+as above, so as to head neither for the landing point, nor for the end of the
+keep-run of the landing robot towards it, nor for the destination at its end.
+If its entry keeps it takes off and the other lands: the flying form. If it
+flips it performs its \BW{} and the other lands: the held form.
+
+In every step the frozen robot, or the robot in flight, completes its cycle,
+and then the other robot is the frozen or flying one, or has completed a cycle
+too. So the execution is fair. No configuration reached is gathered: the
+robots stand at distinct points, except during a crossing, where the robot
+standing on the other's landing point owes a move away. To start, let both
+robots be idle with a colour $\kappa$ at distance $X$, and let robot $0$ Look.
+If its entry keeps, it takes off; if it flips and reaches, the robots cross; if
+it flips with a fraction other than $\frac12$, it is frozen in the held form.
+If it flips and halves, both robots Look and robot $0$ lands on the midpoint,
+the destination of robot $1$: it steps off as in the second case, after
+flipping in place if its entry stays, unless $(\ov\kappa, X/2)$ reaches; then
+start instead with colour $\ov\kappa$ at distance $X/2$.
+\end{proof}
+
+The range of the fractions enters the proof at one step only, the second
+case, where a robot steps off the destination of the frozen robot and must
+not come back to it alone. With a fraction below $0$ or from $2$ on, it can.
+For instance, let the robots start with colour $\kappa$ at distance $x$, let
+$(\kappa, x)$ flip and halve, and let $(\ov\kappa, x/2)$ flip and move away by
+$x/2$, the fraction $-1$. At the start of the proof, the robot that lands on
+the midpoint steps off back to where it started, with colour $\kappa$, and then
+heads for the midpoint again, the destination of the frozen robot. The robots
+can repeat this in turn for ever without gathering: such a table fails, but
+not through the two forms. A third form, the configuration of the proof of
+Theorem~\ref{thm:zones} in which the idle robot stands on the destination of
+the frozen one, describes this execution, but meets two cases it cannot get
+past: the robot on the destination, with a colour that flips up to its
+distance to the frozen robot, heads straight for it, or later comes back to
+the destination and flips in place. Conditions~1 and~2 of
+Theorem~\ref{thm:zones} exclude these cases, and the hypothesis
+\texttt{Clear} of \texttt{no\_rendezvous\_of\_clear} in Lean excludes exactly
+them; under either, the adversary of that theorem applies directly, without
+countability, so the third form adds nothing to it. When the fractions lie in
+a countable field, the range does not matter at all unless a colour, on
+flipping, both stays and heads for the other robot
+(Theorems~\ref{thm:field} and~\ref{thm:reach}): started at a distance outside
+the field, the adversary never meets the second case. When it does meet it,
+the argument above works modulo the field, and the range matters only if the
+robot that steps off flips (Theorem~\ref{thm:stepoff}).
+
+The proof reads every flight at most once, and always at an interior point of
+the path. It does not use Lemma~\ref{lem:chain}, nor the relay of
+Lemma~\ref{lem:relay} beyond the crossing. It keeps the properties 1--3 of
+Theorem~\ref{thm:main}: rigid moves, no Look at co-location, and every Look
+reading the looking robot's own colour.
+
+\subsection{Lengths from a countable field}\label{sec:field}
+
+The choice of a point in the proof of Theorem~\ref{thm:countable} fails for a
+step of fixed length, because the destination is the same wherever the other
+robot is seen. The adversary can deal with a fixed length in another way, by
+its choice of the start distance, as long as the fractions and the lengths
+come from a countable field and no robot heads exactly for the other one.
+
+\begin{theorem}[Fractions or lengths from a countable field]\label{thm:field}
+Let $A$ be a two-colour algorithm, let $K$ be a countable subfield of
+$\mathbb{R}$, for instance $\mathbb{Q}$, and let $g_\kappa(x) = x\,
+\lambda_\kappa(x)$ be the length of move, as in Theorem~\ref{thm:countable}.
+Suppose that one of the following holds.
+\begin{enumerate}
+\item For some $X > 0$, for both colours $\kappa$ and every $0 < x \le X$:
+  $0 \le \lambda_\kappa(x) \le 1$, and $\lambda_\kappa(x) \in K \setminus
+  \{1\}$ or $g_\kappa(x) \in K$.
+\item For both colours $\kappa$ and every $x > 0$: $\lambda_\kappa(x) \in K
+  \setminus \{1\}$ or $g_\kappa(x) \in K$.
+\end{enumerate}
+Then, for every $\delta$, $A$ does not solve rendezvous with a common known
+unit, and so not with fixed units either.
+\end{theorem}
+
+A robot that reads its own colour moves by a fraction of the way that lies in
+$K$ and is not $1$, or by a length that lies in $K$; which of the two, the
+value, and the next colour may depend on the colour and the distance in any
+way. With $K = \mathbb{Q}$ this covers steps of fixed length $1$, the steps of
+length $2^{\lfloor \log_2 x \rfloor}$ and half of it of
+Section~\ref{sec:octave}, and every mixture of these with \Stay, \ToHalf{} and
+the other rational fractions. Heading for the other robot is allowed only at
+distances in $K$, where it is a move by a length of $K$. Case~2 puts no
+condition on the range of the fractions: a robot may move away from the other
+robot, or past it, by any amount. So the theorem also covers the moves that
+Theorem~\ref{thm:countable} leaves out for their range, such as the fraction
+$-1$ of the remark after its proof.
+
+What the theorem leaves out is \ToOther. If the fractions and lengths of an
+algorithm lie in a countable field and it heads exactly for the other robot at
+countably many distances only, adding these distances to $K$ gives a countable
+field for which the theorem applies. So such an algorithm, to solve rendezvous,
+must head exactly for the other robot at uncountably many distances.
+
+The proof rests on one observation. Call a real number \emph{generic} if it
+is not in $K$. If an offset $g$ is generic, the offset that remains after a
+move towards the target is generic too: it is $g(1 - \lambda)$ for a fraction
+$\lambda \in K \setminus \{1\}$, and $g \mp \ell$ for a length $\ell \in K$.
+So a gap that starts generic is never closed by a move, and a move by a length
+of $K$ never lands on a point whose offset from its start is generic.
+
+\begin{proof}
+Suppose $A$ solves rendezvous with a common known unit. By
+Corollary~\ref{thm:fixed}(2) we may assume that every keep-run ends. Let $g$
+be generic, with $|g| \le X$ in case~1, and let $\lambda = \lambda_\kappa(|g|)$.
+\begin{enumerate}
+\item[(a)] $g(1 - \lambda)$ is generic. If $\lambda \in K \setminus \{1\}$,
+  this is because $K$ is a field. Otherwise $g\lambda = \pm g_\kappa(|g|) \in
+  K$, and $g(1 - \lambda) = g - g\lambda$.
+\item[(b)] Unless $\lambda = \frac12$, $g(1 - 2\lambda)$ is generic, by the
+  same argument.
+\item[(c)] For a generic $\ell$, the distances $x$ (up to $X$ in case~1)
+  with $g_\kappa(x) = \ell$ are countably many: at such a distance the length is not in $K$, so the
+  fraction is, and $x = \ell / \lambda_\kappa(x)$.
+\end{enumerate}
+By~(a), a robot that moves towards a point at a generic offset stays at a
+generic offset from it, along a whole keep-run, and never reaches it.
+
+The adversary is that of Theorem~\ref{thm:countable}, with each inequality
+between two points of its forms strengthened to a generic difference.
+\begin{itemize}
+\item \emph{Held:} the frozen robot stands at $u$, leaving colour $f$ and
+  owing a move to $v$; the active one is idle at $w$, with $u - w$ and $v - w$
+  generic. If the active robot has colour $f$ and $v \neq u$, then $v - w'$
+  and $v - D'$ are generic, where $w'$ is the end of its keep-run towards $u$
+  and $D'$ the destination it heads for from $w'$.
+\item \emph{Flying:} one robot is in flight towards $l$, and the other is idle
+  at $x$, with the same colour, and $x - l$ is generic.
+\end{itemize}
+\emph{Choice of a point.} Let a robot at $w$ see a robot in flight at a point
+$p$ of a segment, and let $q$ be a point with $q - w$ generic. If it heads for
+$q + m$ with $m \in K$, its length of move is $\pm(q - w + m)$, which is
+generic, so by~(c) the distance $|p - w|$ is one of countably many. Since $K$
+is countable, all but countably many points $p$ send the robot to a point at a
+generic offset from $q$, and the adversary can choose $p$ so that this holds
+for three given points $q$ at once.
+
+The steps are those of the proof of Theorem~\ref{thm:countable}. By~(a) no
+move reaches the other robot, so the crossing and the robot stepping off a
+destination never occur; the range of the fractions is used nowhere, except in
+case~1 to keep the robots on the segment where they start. Let $c$ be the
+colour of the active robot.
+\begin{itemize}
+\item $c = f$. The active robot runs its keep-run, to $w'$, and a handover
+  follows. In the new held form, $w' - v$ and $D' - v$ are generic by the
+  condition on $v$ if $v \neq u$, and by~(a) if $v = u$.
+\item $c = \ov f$, $v \neq u$. The frozen robot takes off, and the active
+  robot sees it in flight at a point chosen so that its destination is at a
+  generic offset from $v$, from the end of the keep-run of the landing robot
+  towards $w$, and from the destination at its end. These three points are at
+  generic offsets from $w$, by~(a). If the entry keeps, this gives the flying
+  form; if it flips, the held form.
+\item $c = \ov f$, $v = u$. The active robot reads the frozen one where it
+  stands, at distance $x$. If its entry keeps, it takes off and the frozen
+  robot completes its cycle: the flying form, with $u - D$ generic by~(a). If
+  it flips and halves, it completes a cycle alone and stands at the midpoint
+  with colour $f$: the previous case. Otherwise a handover leads to the held
+  form. The new active robot, on $u$, reads the same entry at the same
+  distance, which flips, so its keep-run is empty; its destination differs
+  from that of the new frozen robot by $(w - u)(1 - 2\lambda)$, generic
+  by~(b).
+\end{itemize}
+From the flying form, the idle robot sees the robot in flight at a point
+chosen in the same way, and reaches the flying or the held form.
+
+To start, choose a generic $d \le X$ (any $d$ in case~2). If, for some colour
+$\kappa$, the entry $(\kappa, d)$ does not flip and halve, let both robots be
+idle with colour $\kappa$ at distance $d$, and let robot $0$ Look. If its
+entry keeps, it takes off: the flying form, with $d(1 - \lambda)$ generic.
+Otherwise it is frozen: the held form, where robot $1$ reads the same entry and
+flips at once, and the two destinations differ by $d(1 - 2\lambda)$. If every
+entry at a generic distance flips and halves, both robots Look at distance $d$;
+robot $0$ lands on the midpoint, Looks at robot $1$, which is still writing,
+and halves again. The robots stand at $d$ and $\frac34 d$, robot $1$ frozen
+and heading for $\frac d2$, and the offsets of the held form, $\frac14 d$,
+$\frac14 d$ and $\frac38 d$, are generic, as nonzero rational multiples of the
+generic $d$.
+
+Fairness, and the absence of a gathered configuration, follow as in
+Theorem~\ref{thm:countable}.
+\end{proof}
+
+\ToOther{} is what breaks this argument. A robot that heads exactly for the
+other one lands on the point where it saw it. If that robot meanwhile leaves
+the point by a length of $K$, or stays there and later steps off by such a
+length, the two robots end at an offset in $K$, and moves of fixed length can
+then close the gap. The next section shows that the first of these two events
+can always be avoided, and the second unless a colour flips both in place and
+with \ToOther.
+
+\subsection{Fixed lengths and \ToOther}\label{sec:reach}
+
+\begin{theorem}[Fixed lengths and \ToOther]\label{thm:reach}
+Let $A$ be a two-colour algorithm, let $K$ be a countable subfield of
+$\mathbb{R}$, for instance $\mathbb{Q}$, and let $g_\kappa(x) = x\,
+\lambda_\kappa(x)$. Call a distance \emph{generic} if it is not in $K$. Suppose
+that one of the following holds.
+\begin{enumerate}
+\item For some $X > 0$: $0 \le \lambda_\kappa(x) \le 1$ for both colours and
+  every $0 < x \le X$; at every generic $x \le X$, $\lambda_\kappa(x) \in K$ or
+  $g_\kappa(x) \in K$; and no colour $\kappa$ has entries $(\kappa, x)$ and
+  $(\kappa, y)$, at generic distances $x, y \le X$, that both flip, the first
+  heading for the other robot ($\lambda_\kappa(x) = 1$) and the second staying
+  ($\lambda_\kappa(y) = 0$).
+\item The same at every distance, with no condition on the range of the
+  fractions.
+\end{enumerate}
+Then, for every $\delta$, $A$ does not solve rendezvous with a common known
+unit, and so not with fixed units either.
+\end{theorem}
+
+At generic distances a robot moves by a fraction of $K$, now including $1$,
+or by a length of $K$, and nothing is assumed at the distances in $K$. The one
+restriction is that no colour, on flipping, both stays at one generic distance
+and heads for the other robot at another. Steps of fixed length, stays and
+\ToOther{} are otherwise free, and so are the moves of a colour that keeps. The
+theorem contains Theorem~\ref{thm:field}, where no robot heads for the other
+one at a generic distance. As there, if the fractions and lengths of an
+algorithm lie in a countable field, enlarging the field by countably many
+distances changes nothing; so such an algorithm, to solve rendezvous, needs a
+colour that, on flipping, heads exactly for the other robot at uncountably
+many distances and stays in place at uncountably many others.
+
+\begin{proof}
+The adversary is that of Theorem~\ref{thm:field}; we only describe what
+changes. Facts~(b) and~(c) of that proof still hold, and so does~(a) for an
+entry that does not head for the other robot. As there, by
+Corollary~\ref{thm:fixed}(2) we may assume that every keep-run ends; a keep
+entry never heads for the other robot, so a keep-run stays at generic
+offsets, by~(a). A robot heads exactly for the other one only at the end of a
+keep-run, or when it reads a robot in flight.
+
+\emph{The two forms.} The held form keeps its condition, now including the
+case where the destination $D'$ of the active robot, after its keep-run, is
+the frozen robot's place $u$: then $v - u$ is generic, so the active robot
+lands at a generic offset from the frozen one. When the frozen robot owes no
+move ($v = u$), the held form also records that its colour $f$ flips in place
+at some generic distance. The flying form is unchanged.
+
+\emph{Reading a flight, or a restart.} Let a robot of colour $k$ be in flight
+towards $l$, and let the other one be idle at $x$, with $x - l$ generic. Let
+$l'$ be the end of the keep-run that the flying robot would run towards $x$
+after landing, and $D$ the destination it would head for from there. If $D
+\neq x$, then $D - x$ is generic by~(a), and the idle robot reads the flight at
+a point chosen as in Theorem~\ref{thm:field}, at a generic offset from~$x$; if
+its entry flips in place, this is recorded. If $D = x$, the read could be
+forced into $K$, since a stay or a step of length in $K$ ends at an offset in
+$K$ from $x$. The adversary does not read the flight: the robot lands, runs its
+keep-run while the other waits idle, both reading their own colour, and heads
+for $x$. The robot at $x$ reads the same entry and heads back for it, and the
+two cross as in Theorem~\ref{thm:countable}: the first lands on $x$ and the
+other takes off for $l'$. This is the flying form again, with the generic gap
+$x - l'$, and the robot that was in flight has completed a cycle.
+
+\emph{The steps.} When the active robot has the colour $\ov f$ that the frozen
+one is writing and $v \neq u$, the frozen robot takes off: the flying form. In
+the other cases the steps are those of Theorem~\ref{thm:field}, with two more
+cases, where a robot heads for the other one. If the active robot, of colour
+$\ov f$, reads the frozen robot where it stays and heads for it, a handover
+and the crossing above lead to a flight. If the active robot, of colour $f$,
+ends its keep-run by heading for the frozen robot, either $v \neq u$, and the
+handover leads to the held form by the condition, or $v = u$: then colour $f$
+would flip both in place and towards the other robot at generic distances,
+which the hypothesis excludes. This last case is the one where a robot would
+head for a frozen robot that stays, and that robot would have to step off.
+
+To start, as in Theorem~\ref{thm:field}; if robot $0$ heads for robot $1$, the
+two cross. Fairness and the absence of a gathered configuration follow as in
+Theorem~\ref{thm:countable}.
+\end{proof}
+
+What the theorem leaves out is a colour that, on flipping, stays at some
+distances and heads for the other robot at others. Then a robot can head
+exactly for a frozen robot that stays, and that robot, once it has written,
+must step off before the first lands on it. The next section lets it step off
+by a fraction of $K$.
+
+\subsection{Stepping off}\label{sec:stepoff}
+
+\begin{theorem}[Stepping off]\label{thm:stepoff}
+Let $A$, $K$, $g_\kappa$ and the generic distances be as in
+Theorem~\ref{thm:reach}. Suppose that one of the following holds.
+\begin{enumerate}
+\item For some $X > 0$: $0 \le \lambda_\kappa(x) \le 1$ for both colours and
+  every $0 < x \le X$; at every generic $x \le X$, $\lambda_\kappa(x) \in K$ or
+  $g_\kappa(x) \in K$; and, for each colour $\kappa$ with an entry
+  $(\kappa, y)$ that flips and stays at a generic $y \le X$, at every generic
+  $x \le X$ where $(\kappa, x)$ flips and heads for the other robot, the
+  fraction $s = \lambda_{\ov\kappa}(x)$ lies in $K$, and $s \neq 0, 1$ if
+  $(\ov\kappa, x)$ flips.
+\item At every generic $x$, $\lambda_\kappa(x) \in K$ or $g_\kappa(x) \in K$;
+  and, for each colour $\kappa$ with an entry that flips and stays at a
+  generic distance, at every generic $x$ where $(\kappa, x)$ flips and heads
+  for the other robot, the fraction $s = \lambda_{\ov\kappa}(x)$ lies in $K$;
+  if moreover $(\ov\kappa, x)$ flips, then $0 < s < 2$, $s \neq 1$, and every
+  fraction $\lambda_\kappa(z)$ that lies in $K$ at a generic $z$ lies in
+  $[0, 2]$.
+\end{enumerate}
+Then, for every $\delta$, $A$ does not solve rendezvous with a common known
+unit, and so not with fixed units either.
+\end{theorem}
+
+The condition bears only on a colour $\kappa$ that, on flipping, both stays and
+heads for the other robot, and only on the entries of the other colour at the
+distances where $\kappa$ flips and heads for the other robot: there the other
+colour must \emph{step off}, by a fraction of $K$ rather than by a length. When
+no colour flips both ways the condition is empty, so the theorem contains
+Theorem~\ref{thm:reach}. The range of the fractions matters only when the robot
+that steps off flips. For the quantized moves of Section~\ref{sec:octave},
+whose only rational fractions are $0$, $\frac12$ and $1$, the condition reads:
+wherever a
+colour that flips with \Stay{} somewhere flips with \ToOther, the other colour
+heads for the midpoint.
+
+\begin{proof}
+The adversary is that of Theorem~\ref{thm:reach}, with one more step, in the
+case that the hypothesis of that theorem excluded: the active robot, of colour
+$f$, ends its keep-run at $w'$ by heading for the frozen robot, at $u$, which
+owes no move. By the record of the held form, colour $f$ flips in place at some
+generic distance; it also flips and heads for the other robot at the generic
+distance $x = |u - w'|$. So $s = \lambda_{\ov f}(x)$ lies in $K$. A handover
+follows: the robot at $w'$ is frozen, owing a move to $u$, and the other robot
+stands on $u$ with colour $\ov f$, which it reads off the frozen robot. It
+completes a cycle alone and steps off to $u_1 = u + (w' - u)s$. Here $s \neq
+0, 1$: by Corollary~\ref{thm:fixed}(2) if its entry keeps, and by the
+hypothesis if it flips. So $u_1 - u = (w' - u)s$ and $w' - u_1 = (w' -
+u)(1 - s)$ are generic, as products of a generic number and a nonzero element
+of $K$. If its entry keeps, the robot has the colour that the frozen robot is
+writing, and the configuration is in the held form, from which the frozen robot
+takes off.
+
+If its entry flips, the robot has colour $f$, and the held form also needs its
+condition on the destination $u$. This is the second case of the proof of
+Theorem~\ref{thm:countable}, modulo $K$. Measure each point $p$ by its offset
+$w' - p$ from the frozen robot. A move by a fraction $\lambda \in K$ multiplies
+the offset by $1 - \lambda$, of absolute value at most $1$ since $0 \le \lambda
+\le 2$; a move by a length of $K$ adds an element of $K$ to it. Stepping off
+multiplied the offset $w' - u$ by $1 - s$, with $|1 - s| < 1$. So the end
+$w''$ of the keep-run towards $w'$, and the destination $D''$ from there, have
+offsets $(w' - u)t + m$ with $t, m \in K$ and $|t| < 1$. Then $u - w''$ and
+$u - D''$, of the form $(w' - u)(t - 1) + m$ with $t \neq 1$, are generic.
+
+In case~1 all fractions lie in $[0, 1]$, so the conditions on the range hold.
+The rest of the proof is that of Theorem~\ref{thm:reach}.
+\end{proof}
+
+What the theorem leaves out is a colour that, on flipping, stays at some
+distances and heads for the other robot at others, where the other colour
+steps off by a length of $K$, flips in place, or flips and heads for the
+frozen robot (or, in case~2, flips without the conditions on the range). In the
+first case the gap falls into $K$, and the adversaries that choose distances
+outside $K$ have nothing left to choose. The next section does the opposite: it
+measures distances on a lattice only.
+
+\subsection{The dyadic lattice}\label{sec:lattice}
+
+\begin{theorem}[Dyadic lattice]\label{thm:lattice}
+Let $A$ be a two-colour algorithm, $\kappa$ a colour and $d > 0$. Suppose that,
+at every distance $d / 2^n$ with $n \ge 0$, the entry $(\ov\kappa, d/2^n)$
+flips and halves, and the entry $(\kappa, d/2^n)$ flips and
+\begin{enumerate}
+\item stays or reaches; or, more generally,
+\item stays, halves or reaches, without halving at two consecutive distances
+  $d/2^n$ and $d/2^{n+1}$.
+\end{enumerate}
+Then, for every $\delta$, $A$ does not solve rendezvous with a common known
+unit, and so not with fixed units either.
+\end{theorem}
+
+Nothing is assumed at the other distances. The adversaries of
+Theorems~\ref{thm:countable}--\ref{thm:stepoff} avoid countably many distances;
+this one measures no other distance than $d / 2^n$. Its use is for moves of
+fixed length. At the distance $x = 2^{-n}$ the step $Q$ of length
+$2^{\lfloor \log_2 x \rfloor}$ has length $x$, so it reaches the other robot,
+and the step $q$ of half that length halves exactly. So, if at every power of
+$2$ up to $1$ a robot of colour $\ov\kappa$ that reads its own colour flips and
+moves by \ToHalf{} or $q$, and a robot of colour $\kappa$ flips and stays, moves
+by \ToOther{} or $Q$, the algorithm fails
+(\texttt{no\_rendezvous\_of\_lattice\_quantized}); by case~2, colour $\kappa$
+may also move by \ToHalf{} or $q$, though not at two consecutive powers of $2$
+(\texttt{no\_rendezvous\_of\_lattice\_halve\_quantized}). At the other distances
+these steps have fixed length, and when colour $\kappa$ both stays and reaches,
+the step-off of Theorem~\ref{thm:stepoff} is by a length of $\mathbb{Q}$: this is
+the case that theorem leaves out. In the same way, a colour that keeps its
+colour with the step $q$ in some band keeps and halves at every power of $2$ of
+that band, so Lemma~\ref{lem:chain} refutes it.
+
+\begin{proof}
+The adversary keeps both robots idle with colour $\kappa$ at a distance $x =
+d/2^n$, at $a$ and $b$; write $p_t = a + t(b - a)$. In case~1, one of four rounds, chosen
+by the entries of $\kappa$ at $x$, $x/2$ and $x/4$, brings them back to that
+form, each robot having completed a move:
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+$(\kappa, x)$, $(\kappa, x/2)$, $(\kappa, x/4)$ & round & end positions \\
+\midrule
+reaches, any, any & A & $p_{3/4}$, $p_{1/2}$ \\
+stays, stays, any & B & $p_{3/4}$, $p_{1/2}$ \\
+stays, reaches, stays & C & $p_{7/8}$, $p_{13/16}$ \\
+stays, reaches, reaches & D & $p_{7/8}$, $p_{3/4}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\emph{Round A.} Both robots Look and head for each other; robot $0$ lands on $b$
+while robot $1$ still owes its move, then robot $1$ takes off for $a$. Robot
+$0$, now of colour $\ov\kappa$ like robot $1$, sees it in flight at the midpoint,
+at distance $x/2$, and heads for $p_{3/4}$. Robot $1$ lands on $a$, reads robot
+$0$ in its write window at distance $x$, and heads for the midpoint. Both land,
+with colour $\kappa$, at distance $x/4$.
+\emph{Round B.} Both robots flip in place. Each in turn reads the other in its
+window, at distance $x$, and heads for the midpoint $m$; robot $0$ lands there
+first, reads robot $1$, still in its window, at distance $x/2$, flips in place
+again and heads for $p_{3/4}$; then robot $1$ lands on $m$.
+\emph{Rounds C and D} begin like round B, except that robot $0$ completes its move
+to $m$ alone and there, reading $\kappa$ at distance $x/2$, heads for robot $1$.
+Robot $1$ lands on $b$, halves to $p_{3/4}$ and reads robot $0$, still in its
+window at $m$, at distance $x/4$. In round C it flips in place, robot $0$ takes
+off for $b$, robot $1$ sees it in flight at $p_{7/8}$ and heads for
+$p_{13/16}$, and robot $0$ lands on $b$ and halves to $p_{7/8}$. In round D it
+heads for $m$; robot $0$ lands on $b$ and halves to $p_{7/8}$, and robot $1$
+lands on $m$ and halves back to $p_{3/4}$.
+
+Every Look reads the looking robot's own colour, off a robot that is idle, in
+its write window or in flight, at a distance $x/2^j$ with $j \le 3$; the
+robots move rigidly, and no configuration is gathered: in round A the robots
+stand together on $b$ only while one of them owes a move away. Each round ends
+at distance $x/4$, $x/16$ or $x/8$, again of the form $d / 2^{n'}$. To start,
+let both robots be idle with colour $\kappa$ at distance $d$.
+
+In case~2 the adversary and its form are the same, with fifteen rounds of $20$
+to $50$ events instead of four, among them rounds A to D. A decision tree on
+the entries of $\kappa$ at $x$, $x/2$, $x/4$ and $x/8$ chooses the round; each
+ends at distance $x/4$, $x/8$, $x/16$ or $x/32$. The rounds and the tree were
+found by the search described below, and the Lean text that checks them, event
+by event as in case~1, is generated from its output.
+\end{proof}
+
+The rounds were found by a breadth-first search over the orders of events in
+which every Look is at a distance $x/2^j$, for each assignment of stays and
+reaches to colour $\kappa$ at $x, x/2, \dots, x/32$; four rounds of $20$ to $40$
+events suffice (\texttt{proof/\allowbreak lattice\_\allowbreak check.py}). If
+colour $\kappa$ may also halve, the search splits on the entries of $\kappa$
+scale by scale until a round exists that reads no further entry; without two
+consecutive halvings this closes after four scales, with fifteen rounds
+(\texttt{proof/\allowbreak lattice\_\allowbreak gen.py}). With two consecutive
+halvings, at $x/4$ and $x/8$, some windows of nine scales admit no round back
+to the form, which is why case~2 excludes them. If both colours mix the three
+moves, still flipping and with one of them halving at each scale, the form
+``both idle with a colour that does not halve'' cannot always be re-entered
+within a window of six scales. One band table also resists the lattice
+explorer, up to three million configurations: at each scale one colour halves
+and the other reaches, the halving colour alternating with the scale. It never
+stays, so its quantized versions are covered by Theorem~\ref{thm:reach}.
+
 \subsection{Arbitrary moves}\label{sec:beyond}
 
-Without the hypothesis on $\lambda$, Lemmas~\ref{lem:simple}
-and~\ref{lem:chain} still apply, but Lemma~\ref{lem:relay} does not: a move by
-an arbitrary fraction can make two destinations coincide in more ways, and can
-take the robots out of the range where every entry flips. We have the following
-partial results. Say that colour $\kappa$ \emph{flips up to $x$} if every entry
+Without the hypothesis of Theorem~\ref{thm:countable}, Lemmas~\ref{lem:simple}
+and~\ref{lem:chain} still apply, but the choice of a point does not: a step of
+fixed length has the same destination wherever the other robot is seen on one
+side; moves outside $[0, 1]$ can take the robots out of a range of small
+distances where hypotheses hold, and moves outside $[0, 2)$ can bring a robot
+back, alone, to the destination of a frozen one. Theorems~\ref{thm:field},
+\ref{thm:reach} and~\ref{thm:stepoff} remove both obstacles when the fractions
+and lengths come from a countable field, unless a colour, on flipping, both
+stays and heads for the other robot, at distances where the other colour does
+not step off by a fraction. We have the following partial results, which
+assume no countability. Say that colour $\kappa$ \emph{flips up to $x$} if every entry
 $(\kappa, y)$ with $0 < y \le x$ flips.
 
 \begin{theorem}[Flip zones]\label{thm:zones}
@@ -1248,13 +1905,41 @@ a common known unit would have all of the following:
 \item same-colour entries that depend on the distance;
 \item a colour $\kappa$ that flips up to some $x$, such that $(\kappa, x)$
   reaches or $(\ov\kappa, x)$ flips and stays;
-\item at arbitrarily small distances, an entry whose fraction is not $0$,
-  $\frac12$ or $1$.
+\item for every $X > 0$, a fraction $\lambda_\kappa(x)$ outside $[0, 1]$ at
+  some $x \le X$, or a length $\ell \neq 0$ that $g_\kappa$ takes at
+  uncountably many $x \le X$; and a fraction outside $[0, 2)$, or a length
+  taken at uncountably many distances (Theorem~\ref{thm:countable});
+\item for every countable subfield $K$ of $\mathbb{R}$, an entry at a
+  distance outside $K$ whose fraction and length are not in $K$, or a colour
+  that, on flipping, stays at one distance outside $K$ and heads for the other
+  robot at another, $x$, where the other colour does not step off as
+  Theorem~\ref{thm:stepoff} requires. If all its fractions and lengths lie in
+  one countable field, as when they are rational, this means a colour that, on
+  flipping, stays at uncountably many distances and heads exactly for the
+  other robot at uncountably many others; with fractions in $[0, 1]$, the
+  other colour must moreover fail to step off by a fraction at uncountably
+  many of the latter.
 \end{itemize}
 The difficulty with arbitrary fractions is that a robot can move by an
 absolute length, whatever the distance at which it sees its partner. Reading a
 robot in flight at a different point then no longer changes the destination,
-and that is what the adversaries use to keep two destinations apart.
+and that is what the adversary of Theorem~\ref{thm:countable} uses to keep
+two destinations apart. Theorem~\ref{thm:countable} shows that, for moves
+towards the other robot, and for moves past it by less than the distance, this
+is the only difficulty. Theorems~\ref{thm:field}, \ref{thm:reach}
+and~\ref{thm:stepoff} get round it with a start distance outside a countable
+field, except when a robot heads exactly for a frozen robot that stays and
+that robot can only step off by a fixed length (or flips in place, or heads
+for it). So the simplest algorithms not covered have a colour that, on
+flipping, stays at some distances and heads for the other robot at others,
+where the other colour moves by a fixed length. Section~\ref{sec:octave}
+reports a search on a scale-invariant form of such algorithms, with steps of
+length $2^{\lfloor \log_2 x \rfloor}$ or half of it. With two bands, every
+table is now refuted by a theorem, the last ones by Theorem~\ref{thm:lattice}
+and Lemma~\ref{lem:chain} at the powers of $2$, where these steps act as
+\ToOther{} and \ToHalf; with three bands an own-colour adversary refutes the
+$24$ tables left, also on the dyadic lattice. A theorem for them would extend
+Theorem~\ref{thm:lattice} to both colours mixing the three moves.
 
 A second variant keeps each robot's \emph{orientation} as well as its unit.
 The adversaries above choose the orientation at every Look, and some of them
@@ -1287,6 +1972,31 @@ Corollary~\ref{thm:fixed}(2) & \texttt{no\_rendezvous\_of\_endless\_keep\_run} \
 Corollary~\ref{thm:fixed}(3) & \texttt{no\_rendezvous\_of\_stay\_or\_reach\_at} \\
 Lemma~\ref{lem:chain} & \texttt{no\_rendezvous\_of\_keep\_halve\_nearby} \\
 Lemma~\ref{lem:relay} & \texttt{no\_rendezvous\_of\_flip\_threeMoves\_zone} \\
+Theorem~\ref{thm:countable}(1) & \texttt{no\_rendezvous\_of\_countable\_lengths\_near} \\
+\quad countably many fractions & \texttt{no\_rendezvous\_of\_countable\_fractions\_near} \\
+\quad with a set of fractions & \texttt{no\_rendezvous\_of\_fractions\_in\_near} \\
+Theorem~\ref{thm:countable}(2) & \texttt{no\_rendezvous\_of\_countable\_lengths\_lt\_two} \\
+\quad countably many fractions & \texttt{no\_rendezvous\_of\_countable\_fractions\_lt\_two} \\
+\quad with a set of fractions & \texttt{no\_rendezvous\_of\_fractions\_in} \\
+\quad finitely many & \texttt{no\_rendezvous\_of\_finite\_fractions} \\
+\quad rational & \texttt{no\_rendezvous\_of\_rational\_fractions} \\
+Theorem~\ref{thm:field}(1) & \texttt{no\_rendezvous\_of\_field\_lengths\_near} \\
+\quad rational & \texttt{no\_rendezvous\_of\_rational\_lengths\_near} \\
+Theorem~\ref{thm:field}(2) & \texttt{no\_rendezvous\_of\_field\_lengths} \\
+\quad rational & \texttt{no\_rendezvous\_of\_rational\_lengths} \\
+\quad quantized moves & \texttt{no\_rendezvous\_of\_quantized} \\
+Theorem~\ref{thm:reach}(1) & \texttt{no\_rendezvous\_of\_field\_reach\_near} \\
+Theorem~\ref{thm:reach}(2) & \texttt{no\_rendezvous\_of\_field\_reach} \\
+\quad rational & \texttt{no\_rendezvous\_of\_rational\_reach} \\
+\quad quantized moves & \texttt{no\_rendezvous\_of\_quantized\_reach} \\
+Theorem~\ref{thm:stepoff}(1) & \texttt{no\_rendezvous\_of\_field\_stepoff\_near} \\
+Theorem~\ref{thm:stepoff}(2) & \texttt{no\_rendezvous\_of\_field\_stepoff} \\
+\quad rational & \texttt{no\_rendezvous\_of\_rational\_stepoff} \\
+\quad quantized moves & \texttt{no\_rendezvous\_of\_quantized\_stepoff} \\
+Theorem~\ref{thm:lattice}(1) & \texttt{no\_rendezvous\_of\_lattice} \\
+\quad quantized moves & \texttt{no\_rendezvous\_of\_lattice\_quantized} \\
+Theorem~\ref{thm:lattice}(2) & \texttt{no\_rendezvous\_of\_lattice\_halve} \\
+\quad quantized moves & \texttt{no\_rendezvous\_of\_lattice\_halve\_quantized} \\
 Theorem~\ref{thm:zones} & \texttt{no\_rendezvous\_of\_flip\_zones} \\
 Theorem~\ref{thm:zones}, convex & \texttt{no\_rendezvous\_of\_convex} \\
 Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
@@ -1299,7 +2009,100 @@ Corollary~\ref{cor:const} & \texttt{no\_rendezvous\_of\_distance\_independent} \
 \end{center}
 Each depends on the three standard axioms only. The relay invariant is
 \texttt{Relay}, its step \texttt{relay\_step}, and the crossing
-\texttt{crossSeg}. In \texttt{ClassL.lean}, \texttt{FrameFree} is
+\texttt{crossSeg}. In \texttt{Fractions.lean}, the two forms of the proof of
+Theorem~\ref{thm:countable} are \texttt{Held} and \texttt{Flying}, the
+keep-run is \texttt{KeepRun}, the choice of a point is
+\texttt{exists\_generic}, outside the countable set of
+\texttt{bad\_countable}, and the factor of a keep-run used in the second case
+is \texttt{keepRun\_factor}. The adversary is written once, for a set of
+positions closed under the moves (\texttt{Fractions}): the segment
+\texttt{Box} in case~1, the whole line in case~2. Theorem~\ref{thm:countable}
+reads:
+\begin{lstlisting}[language={}]
+theorem no_rendezvous_of_countable_lengths_near (hX : 0 < X)
+    (hunit : ∀ κ x, 0 < x → x ≤ X →
+      0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1)
+    (hlevel : ∀ κ (ℓ : ℝ), ℓ ≠ 0 →
+      {x | 0 < x ∧ x ≤ X ∧ x * lamU A κ x = ℓ}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem no_rendezvous_of_countable_lengths_lt_two
+    (hrange : ∀ κ x, 0 < x → 0 ≤ lamU A κ x ∧ lamU A κ x < 2)
+    (hlevel : ∀ κ (ℓ : ℝ), ℓ ≠ 0 →
+      {x | 0 < x ∧ x * lamU A κ x = ℓ}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A
+\end{lstlisting}
+The versions with countably many fractions follow
+(\texttt{level\_countable}). The file also derives
+Theorem~\ref{thm:threeMoves} from it, as a check, and treats the move to
+distance $x^2$ as an example. \texttt{Lengths.lean} proves
+Theorem~\ref{thm:field}. Its forms are \texttt{HeldK} and \texttt{FlyingK},
+the forms of \texttt{Fractions.lean} with every difference they need outside
+the field \texttt{K}. The adversary is written once, for a set of positions
+and a countable subfield with the three properties (a)--(c) of the proof
+(\texttt{Lengths}: \texttt{res}, \texttt{sym}, \texttt{level}); the choice of
+a point avoids a countable union of countable sets
+(\texttt{Lengths.bad\_countable}, \texttt{Lengths.exists\_generic}), and the
+two starts are \texttt{start\_liveK} and \texttt{start\_halveK}. The
+rationals are \texttt{ratField}. Theorem~\ref{thm:field} reads:
+\begin{lstlisting}[language={}]
+theorem no_rendezvous_of_field_lengths_near (hX : 0 < X)
+    (hK : (K : Set ℝ).Countable)
+    (hunit : ∀ κ x, 0 < x → x ≤ X →
+      0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1)
+    (hent : ∀ κ x, 0 < x → x ≤ X →
+      (lamU A κ x ∈ K ∧ lamU A κ x ≠ 1) ∨ x * lamU A κ x ∈ K) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem no_rendezvous_of_field_lengths (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x →
+      (lamU A κ x ∈ K ∧ lamU A κ x ≠ 1) ∨ x * lamU A κ x ∈ K) :
+    ¬ SolvesRendezvousUnitOne δ A
+\end{lstlisting}
+\texttt{no\_rendezvous\_of\_quantized} applies it to the moves \Stay,
+\ToHalf, and steps of length $2^{\lfloor \log_2 x \rfloor}$ or half of it, at
+every distance. \texttt{LengthsReach.lean} proves Theorems~\ref{thm:reach}
+and~\ref{thm:stepoff}. Its held form \texttt{HeldR} adds to \texttt{HeldK} the
+record of a colour that flips in place; the restart is in
+\texttt{flying\_stepR}, with the keep-run next to an idle robot
+(\texttt{keepRunSelf\_seg}) and the crossing up to the flight
+(\texttt{crossPre}); the frozen robot's take-off becomes a flight
+(\texttt{held\_plus\_stepR}); the step-off is \texttt{od\_leaveR}, called from
+\texttt{held\_sminus\_stepR}, with the factors modulo $K$ in
+\texttt{LengthsR.move\_factor} and \texttt{LengthsR.keepRun\_factor}. The
+hypotheses are \texttt{LengthsR}, with \texttt{stepoff} (the predicate
+\texttt{StepOff}) for the colour condition; Theorem~\ref{thm:reach} is the case
+where the premise of \texttt{stepoff} never holds. \texttt{Lattice.lean}
+proves Theorem~\ref{thm:lattice}: its four rounds are \texttt{roundA} to
+\texttt{roundD}, each checked event by event with the positions
+\texttt{pt a b t} $= a + (b - a)t$, and its invariant is \texttt{LatIdle}.
+\texttt{LatticeHalve.lean} proves case~2 with fifteen such rounds; it is
+generated by \texttt{proof/\allowbreak lattice\_\allowbreak gen.py} from the
+search that found them, and Lean checks it like the rest. The
+rational case of the field theorems states genericity with Mathlib's
+\texttt{Irrational}:
+\begin{lstlisting}[language={}]
+theorem no_rendezvous_of_field_reach (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K →
+      lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hnostay : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ →
+      lamU A κ y ≠ 0) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem no_rendezvous_of_field_stepoff (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K →
+      lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ →
+      lamU A κ y = 0 →
+      lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
+        lamU A (!κ) x ≠ 1 ∧
+        ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K →
+          0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
+    ¬ SolvesRendezvousUnitOne δ A
+\end{lstlisting} In \texttt{ClassL.lean}, \texttt{FrameFree} is
 Definition~\ref{def:framefree}, \texttt{classL R} is the algorithm of
 class~$\mathcal{L}$ given by a rule \texttt{R} on the two lights, and
 \texttt{ruleTable} is its extension by the co-location test. The corollary is
@@ -1426,6 +2229,74 @@ a direct implementation of the model. The table is a pseudo-random function of
 the exact distance, not a band table. Over about $10\,000$ runs of $40$ relay
 steps each, every event is enabled, every Look reads the robot's own colour at a
 readable place, and no configuration is gathered.
+
+\paragraph{Quantized moves.} Theorem~\ref{thm:countable} leaves out lengths of
+move used at uncountably many distances, and Theorems~\ref{thm:field},
+\ref{thm:reach} and~\ref{thm:stepoff} cover them unless a colour, on flipping,
+both stays and heads for the other robot, where the other colour does not step
+off by a fraction. Their scale-invariant form fits the
+octave algorithms: the move $Q$ of length $2^{\lfloor \log_2 x \rfloor}$
+towards the other robot, whose fraction lies in $(\frac12, 1]$ and reaches the
+other robot exactly at powers of $2$, and the move $q$ of half that length,
+whose fraction lies in $(\frac14, \frac12]$ and halves exactly at powers of
+$2$. Each length is used on a whole octave of distances, so the choice of a
+point in the proof of Theorem~\ref{thm:countable} does not apply. The script
+\texttt{proof/\allowbreak quantized\_\allowbreak search.py} takes the
+same-colour tables with the moves \Stay, \ToHalf, \ToOther, $Q$ and $q$, up to
+renaming the colours and shifting the bands. It sets aside those without a
+quantized move (Theorem~\ref{thm:countable}), those without \ToOther{}
+(Theorem~\ref{thm:field}, \texttt{no\_rendezvous\_of\_quantized}), those where
+no colour flips both with \Stay{} and with \ToOther{}
+(Theorem~\ref{thm:reach}, \texttt{no\_rendezvous\_of\_quantized\_reach}), those
+where, wherever such a colour flips with \ToOther, the other colour heads for
+the midpoint (Theorem~\ref{thm:stepoff},
+\texttt{no\_rendezvous\_of\_quantized\_stepoff}), those where, in every band, one
+colour flips with \Stay, \ToOther{} or $Q$ and the other flips with \ToHalf{} or
+$q$, the first colour possibly also with \ToHalf{} or $q$ but not in two
+adjacent bands (Theorem~\ref{thm:lattice}),
+those where a colour keeps with \ToHalf{} or $q$ in some band, which keeps and
+halves at every power of $2$ of that band (Lemma~\ref{lem:chain}), and
+those that a Lean theorem refutes whatever the moves: no flip-and-halve entry
+(Corollary~\ref{thm:fixed}(1)), an endless keep-run (Corollary~\ref{thm:fixed}(2)),
+both colours staying or reaching at some distance
+(Corollary~\ref{thm:fixed}(3)), each colour kept at arbitrarily small
+distances (Corollary~\ref{cor:zones}), or the hypotheses of
+Theorem~\ref{thm:zones}. So every table explored has a quantized move and a
+colour that, on flipping, stays in one band and heads for the other robot in
+another, where the other colour stays, heads for the other robot or moves by
+$Q$ or $q$, and, at the powers of $2$, a colour that flips both ways in
+different bands while the other one does not always halve. The own-colour
+explorer runs on the rest.
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+class & tables & explored & not refuted \\
+\midrule
+$m = 1$, all & $55$ & $0$ & $0$ \\
+$m = 2$, all & $2\,575$ & $0$ & $0$ \\
+$m = 3$, all & $166\,870$ & $24$ & $0$ \\
+$m = 4$, random sample & $30\,000$ & $2$ & $0$ \\
+$m = 2$, all, no Look in flight & $2\,575$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+So these moves do not give a solution either, at least with up to three bands;
+with two bands, the Lean theorems alone refute every table. Before
+Theorem~\ref{thm:lattice}, the explorer was left $9$ tables with two bands, and
+it refuted them without Looks in flight too, so the adversaries that work here
+do not rely on the choice of a point in a flight that such moves defeat. Theorems~\ref{thm:field}, \ref{thm:reach}
+and~\ref{thm:stepoff} replace that choice by the choice of a start distance
+outside a countable field; the tables explored here still need another
+argument. \texttt{proof/\allowbreak reach\_\allowbreak check.py} runs the
+adversary of Theorems~\ref{thm:reach} and~\ref{thm:stepoff}, event by event, on
+the tables that only these theorems refute, and checks its invariants exactly.
+With three bands, on the $310$ tables that need the step-off, it runs about
+$4\,000$ step-offs, three quarters of them flipping, so that the condition
+modulo $K$ on the robot's return is checked each time.
+\texttt{proof/\allowbreak lattice\_\allowbreak check.py} runs the four rounds of
+Theorem~\ref{thm:lattice}(1), transcribed independently of the Lean text, and the
+fifteen rounds of case~2, on random tables that are not periodic, and checks
+every event exactly.
 
 \section{Fixed orientation}\label{sec:oriented}
 
@@ -2257,6 +3128,257 @@ the graph into macro-steps. Theorem~\ref{thm:orient} goes through
 \texttt{scaleFree A}, the algorithm $A^\circ$ of its proof, and the lemma
 \texttt{after\_rescale}.
 
+\section{Safe lights, any number of colours}\label{sec:safe}
+
+Up to here the robots have two colours. With regular lights two colours are too
+few, and the companion note shows that three are enough. A \emph{safe} light is
+weaker than a regular one: a Look taken inside a write window may return any
+colour. This section proves that with safe lights no number of colours is
+enough, for the algorithms of class~$\mathcal{L}$. The same argument says
+something about regular lights: the colours of a solution must cycle, with
+cycles of length at least three.
+
+\subsection{The model}
+
+Let $C$ be a finite, non-empty set of colours. An algorithm of
+class~$\mathcal{L}$ on $C$ is a pair of functions $\nu : C \times C \to C$ and
+$\lambda : C \times C \to \mathbb{R}$. A robot with colour $c$, standing at
+$x$, that reads the colour $d$ and sees the other robot at $y$ adopts the
+colour $\nu(c, d)$ and heads for $x + \lambda(c, d)\,(y - x)$. The rule is the
+same when the two robots are co-located: the robot then does not move, and its
+colour changes as it would elsewhere. This is what it means to use the lights
+only, and the proof relies on it.
+
+Configurations, events, write windows, non-rigid moves and gathered
+configurations are those of Section~\ref{sec:model}, with colours in $C$.
+Initial configurations have both robots idle at distinct points, with
+arbitrary colours. Two things are parameters.
+\begin{itemize}
+\item \emph{The light.} Outside a write window, and inside a window whose
+  write does not change the colour, a Look reads the current colour. Inside a
+  window that changes the colour it may read the old or the new colour
+  (\emph{regular} light), or any colour of $C$ (\emph{safe} light).
+\item \emph{Reading in flight.} Either a Look may see a robot in flight at any
+  point of its path, as in Definition~\ref{def:places}, or it sees every robot
+  at its current position only. The results below hold in both cases.
+\end{itemize}
+
+Rendezvous asks for a gathered configuration
+(Definition~\ref{def:gathered}). With lights one often asks instead for
+\emph{eventual permanent co-location}: from some time on the two robots share
+one position. The execution built below fails both.
+
+\begin{definition}[Diagonal]\label{def:diag}
+For a colour $c$ let $f(c) = \nu(c, c)$ and $\lambda_c = \lambda(c, c)$: what
+a robot does on reading its own colour. For $n \ge 0$ let
+\[
+  P_n(c) = \prod_{i < n} \bigl(1 - \lambda_{f^i(c)}\bigr).
+\]
+\end{definition}
+
+If a robot takes $n$ cycles in a row, reading its own colour each time, while
+the other robot stands still at $q$, then its colour goes from $c$ to
+$f^n(c)$ and its offset from $q$ is multiplied by $P_n(c)$.
+
+\subsection{Statements}
+
+\begin{theorem}[Safe lights]\label{thm:safe}
+Let $A$ be an algorithm of class~$\mathcal{L}$ on a finite, non-empty set of
+colours, and let $\delta$ be any real number. There is an infinite execution of
+$A$ under \Async{} with safe lights, from an initial configuration, that is
+fair, never reaches a gathered configuration, and has the two robots at
+distinct points infinitely often. In this execution every move is rigid, no
+Look sees a robot in flight, and every Look reads the looking robot's own
+colour.
+\end{theorem}
+
+\begin{theorem}[Regular lights]\label{thm:diag}
+The conclusion of Theorem~\ref{thm:safe} holds with regular lights if $f$ has
+a fixed point or a cycle of length two, that is, if $f(f(c)) = c$ for some
+colour $c$.
+\end{theorem}
+
+So in an algorithm of class~$\mathcal{L}$ that tolerates regular lights, a
+robot that keeps reading its own colour goes through at least three colours
+before it comes back to one it has had.
+
+\begin{corollary}\label{cor:diag}
+\begin{enumerate}
+\item With two colours, no algorithm of class~$\mathcal{L}$ solves rendezvous
+  with regular lights, even if no Look may see a robot in flight.
+\item If an algorithm of class~$\mathcal{L}$ on three colours solves
+  rendezvous with regular lights, then $f$ is a cyclic permutation of the
+  three colours.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+(1) A map of a set with two elements to itself has a fixed point or a cycle of
+length two. (2) $f$ has a cycle; it has no fixed point and no cycle of length
+two; so its cycle has length three and goes through every colour.
+\end{proof}
+
+Statement~(1) is Theorem~\ref{thm:main} for class~$\mathcal{L}$, with other
+means. The proof of Theorem~\ref{thm:main} never lets a robot Look at
+co-location, and in its case~4 it reads a robot in flight. The proof below
+reads no robot in flight, and in exchange lets robots Look at co-location,
+where an algorithm of class~$\mathcal{L}$ applies its ordinary rule. So for
+class~$\mathcal{L}$ the convention of Definition~\ref{def:places} is not
+needed. Statement~(2) is the first clause of the \emph{cyclic phase rule} of
+the companion note. There it is a design rule, which the exhaustive search of
+the three-colour algorithms with the moves \Stay, \ToHalf{} and \ToOther{}
+confirms. Here it is a necessary condition, whatever the fractions.
+
+\subsection{Proof}
+
+Since $C$ is finite, $f$ has a periodic colour: $f^k(c_0) = c_0$ for some
+$c_0$ and some $k \ge 1$. For Theorem~\ref{thm:diag} take the colour of the
+statement and $k = 2$. Let $O$ be the orbit of $c_0$ under $f$. Every colour
+$c$ of $O$ satisfies $f^k(c) = c$. The light is used through one property
+only:
+\begin{equation}\label{eq:window}
+\parbox{0.86\textwidth}{inside a write window that takes a colour $a \in O$ to
+$f(a) \neq a$, a Look may read any colour of $O$.}
+\end{equation}
+Safe lights have it by definition. Regular lights have it when $k = 2$, since
+then $O = \{a, f(a)\}$.
+
+The adversary keeps coming back to the following set $I$ of configurations:
+both robots idle with one colour $c \in O$, robot $a$ at $p$ and robot $b$ at
+$q \neq p$. It starts in $I$, with the colour $c_0$. From a configuration of
+$I$ it plays one of four blocks. Each block is gather-free, lets both robots
+complete a cycle, and ends in $I$. Lemma~\ref{lem:rounds}, which holds in
+this model with the same proof, then gives the execution, and the robots stand
+at distinct points every time it is in $I$.
+
+\paragraph{Block 1: $\lambda_c \neq \frac12$.} Both robots Look, then both
+complete their cycle, as in Lemma~\ref{lem:sync}. The difference of their
+positions is multiplied by $1 - 2\lambda_c \neq 0$. If $\lambda_c = 1$ the
+robot that moves first lands on the other one, which owes a move. The new
+colour is $f(c)$.
+
+\paragraph{Block 2: $\lambda_c = \frac12$ and $f(c) = c$.} The robots take one
+cycle each, one after the other, as in Lemma~\ref{lem:seq}. The colour does
+not change, and the distance is divided by four.
+
+\paragraph{Block 3: $\lambda_c = \frac12$, $f(c) \neq c$ and $P_k(c) \neq 1$.}
+Robot $b$ Looks: it will adopt $f(c)$ and head for the midpoint $m$. It begins
+its write and stays \emph{frozen} inside its window. It stands at $q$ and owes
+a move to $m \neq q$, so no configuration is gathered while it is frozen,
+wherever robot $a$ stands.
+
+Robot $a$ now takes $k + 1$ cycles. At each Look it reads its own colour
+through the window of $b$, by~\eqref{eq:window}. After $k$ cycles it has been
+once around the colour cycle: its colour is $c$ again and its offset from $q$
+has been multiplied by $P_k(c)$. The last cycle uses the entry of $c$ once
+more: the robot adopts $f(c)$ and halves its offset. It ends at
+$q + \frac12 P_k(c)\,(p - q)$.
+
+Then robot $b$ ends its write and moves to $m = q + \frac12 (p - q)$. Both
+robots are idle with colour $f(c)$, and they stand at distinct points because
+$P_k(c) \neq 1$.
+
+If some colour of the cycle has $\lambda = 1$, robot $a$ reaches $q$ during
+its cycles and $P_k(c) = 0$. From then on it Looks at a co-located robot. It
+does not move any more, and its colour goes on changing by the same rule.
+This is where the proof uses class~$\mathcal{L}$.
+
+\paragraph{Block 4: $\lambda_c = \frac12$, $f(c) \neq c$ and $P_k(c) = 1$.}
+This needs fractions outside $[0, 1]$. Now $k \ge 2$ and no factor of the
+product is zero. Let $c' = f^{k-1}(c)$ and $R = P_{k-1}(c)$, so that
+\[
+  R\,(1 - \lambda_{c'}) = 1 \qquad\text{and}\qquad P_{k-1}(f(c)) = 2 .
+\]
+Robot $b$ Looks and begins its write, as in block~3. Robot $a$ takes $k - 1$
+cycles, reading its own colour through the window of $b$. It now has colour
+$c'$ and stands at $x = q + R\,(p - q)$. It Looks once more and reads $c'$: it
+will adopt $f(c') = c$ and head for
+$q + (1 - \lambda_{c'})\,R\,(p - q) = p$. It begins its write, and stays
+frozen in its turn, inside a window that takes $c'$ to $c \neq c'$.
+
+Robot $b$ ends its write and moves to $m$. It then takes $k - 1$ cycles,
+reading its own colour through the window of $a$. Its colour becomes
+$f^k(c) = c$, and its offset from $x$ is multiplied by $2$: it ends at
+$y = x + 2\,(m - x) = p + q - x$. No configuration on the way is gathered:
+robot $b$ stands on $x$ only if $m = x$, that is $R = \frac12$, and robot $a$
+owes no move only if $p = x$, that is $R = 1$.
+
+Finally robot $a$ ends its write and moves to $p$. Both robots are idle with
+colour $c$, at $p$ and $y$, and $p - y = R\,(p - q) \neq 0$. \qed
+
+\paragraph{What the proof uses.} Every read inside a window returns the
+looking robot's own colour, which lies on the colour cycle. With a cycle of
+one or two colours that colour is the old or the new colour of the window, and
+regular lights suffice. With three colours or more some of these reads are
+neither, and the proof needs safe lights. This is consistent with the
+companion note, where three colours suffice for regular lights.
+
+The proof does not apply to an algorithm whose colour rule changes when the
+robots are co-located. In block~3 with a fraction $1$ on the cycle, and in
+block~4 when $R = \frac12$, a robot Looks at a co-located robot and must go on
+changing colour as before. Theorem~\ref{thm:main} has no such restriction,
+but it is for two colours. The proof also chooses the initial colours: both
+robots start with the periodic colour $c_0$.
+
+\subsection{In Lean}
+
+\texttt{SafeLights.lean} has a model of its own, since the rest of the
+development has two colours and regular lights. The colours form an arbitrary
+type \texttt{C}. \texttt{Alg C} is a pair of functions \texttt{col} and
+\texttt{lam}. The events, the write windows, the non-rigid moves and the
+gathered configurations are transcribed from \texttt{Model.lean}. The light is
+a parameter \texttt{L}, equal to \texttt{regular} or \texttt{safe}, and so is
+the proposition \texttt{fl} that says whether a Look may see a robot inside
+its flight. \texttt{Solves} asks for a gathered configuration, and
+\texttt{SolvesEventually} for eventual permanent co-location.
+\begin{lstlisting}[language={}]
+theorem no_classL_safe [Finite C] [Nonempty C] (fl : Prop) (δ : ℝ)
+    (A : Alg C) : ¬ Solves .safe fl δ A
+
+theorem no_classL_regular_of_two_cycle (fl : Prop) (δ : ℝ) (A : Alg C)
+    (c : C) (h : diag A (diag A c) = c) : ¬ Solves .regular fl δ A
+
+theorem no_classL_regular_two_colours (fl : Prop) (δ : ℝ)
+    (A : Alg Bool) : ¬ Solves .regular fl δ A
+
+theorem diag_three_cycle_of_regular [Fintype C]
+    (hcard : Fintype.card C = 3) (fl : Prop) (δ : ℝ) (A : Alg C)
+    (hs : Solves .regular fl δ A) (c : C) :
+    diag A c ≠ c ∧ diag A (diag A c) ≠ c ∧
+      diag A (diag A (diag A c)) = c
+\end{lstlisting}
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+statement & Lean name \\
+\midrule
+Definition~\ref{def:diag} & \texttt{diag}, \texttt{prodFrom} \\
+Property~\eqref{eq:window} & \texttt{Window}, \texttt{window\_safe}, \texttt{window\_regular} \\
+the set $I$ & \texttt{Idle} \\
+blocks 1 to 4 & \texttt{blockS}, \texttt{blockQ}, \texttt{blockT}, \texttt{blockU} \\
+the execution & \texttt{exists\_execution\_of\_periodic} \\
+Theorem~\ref{thm:safe} & \texttt{no\_classL\_safe}, \texttt{no\_classL\_safe\_eventually} \\
+Theorem~\ref{thm:diag} & \texttt{no\_classL\_regular\_of\_two\_cycle} \\
+Corollary~\ref{cor:diag}(1) & \texttt{no\_classL\_regular\_two\_colours} \\
+Corollary~\ref{cor:diag}(2) & \texttt{diag\_three\_cycle\_of\_regular} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each depends on the three standard axioms at most.
+\texttt{exists\_\allowbreak execution\_\allowbreak of\_\allowbreak periodic}
+states the execution of Theorems~\ref{thm:safe} and~\ref{thm:diag}: fair, never
+gathered, and with the robots at distinct points infinitely often. That its
+moves are rigid and that its Looks read the robot's own colour is how its
+segments are written, not part of the statement. The lemma
+\texttt{run\_ok} is the remark after Definition~\ref{def:diag}: a robot takes
+$n$ cycles reading its own colour while the other stands still. Its
+hypotheses are that each colour can be read, and that no configuration on the
+way is gathered. Since the statements hold for every \texttt{fl}, they hold
+with \texttt{fl = False}, where no Look sees a robot in flight. The safe light
+of the file lets a Look read any colour only inside a window whose write
+changes the colour. A safe light that allowed it inside every window would
+only give the adversary more.
+
 \section{Scope, and what is not claimed}\label{sec:scope}
 
 \begin{enumerate}
@@ -2264,7 +3386,16 @@ the graph into macro-steps. Theorem~\ref{thm:orient} goes through
   Lean statement to its transcription in \texttt{Model.lean}.
 \item Frames are chosen by the adversary at every Look. With fixed units
   (Section~\ref{sec:fixed}) the theorem is proved for class~$\mathcal{L}$
-  (Corollary~\ref{cor:framefree}), for three-move algorithms and
+  (Corollary~\ref{cor:framefree}), for three-move algorithms, for moves by
+  fractions in $[0, 1]$ near zero or in $[0, 2)$ everywhere that use each
+  length of move at countably many distances (Theorem~\ref{thm:countable}),
+  for moves by fractions or lengths from a countable field, with \ToOther{}
+  unless a colour, on flipping, both stays and heads for the other robot,
+  where the other colour does not step off by a fraction
+  (Theorems~\ref{thm:field}, \ref{thm:reach} and~\ref{thm:stepoff}), for
+  algorithms that, at the distances $d/2^n$, flip and halve in one colour and
+  flip and stay, reach, or halve but not twice in a row, in the other
+  (Theorem~\ref{thm:lattice}), and
   under the hypotheses of Section~\ref{sec:beyond}; for arbitrary algorithms
   it is open. There the orientation is still chosen at every Look. For robots
   that keep their orientation (Section~\ref{sec:oriented}),
@@ -2281,18 +3412,26 @@ the graph into macro-steps. Theorem~\ref{thm:orient} goes through
 \item Two conventions carry weight. A Look may read a robot in flight at an
   interior point of its path (Definition~\ref{def:places}); only case 4 uses
   this, and with fixed units Lemmas~\ref{lem:chain} and~\ref{lem:relay} and
-  Theorem~\ref{thm:zones}, and with fixed frames Theorems~\ref{thm:noreach},
+  Theorems~\ref{thm:countable}, \ref{thm:field}, \ref{thm:reach},
+  \ref{thm:stepoff}, \ref{thm:lattice} and~\ref{thm:zones}, and with fixed frames Theorems~\ref{thm:noreach},
   \ref{thm:flipmove} and~\ref{thm:trap} and the macro-steps of
   Definition~\ref{def:macro} other than sync, solo and window.
-  Theorem~\ref{thm:trap} rests on it throughout: its adversary reads a robot
-  at a point of its path that it chooses. Lemma~\ref{lem:chain} also lets two
+  Theorems~\ref{thm:countable}, \ref{thm:field}, \ref{thm:reach},
+  \ref{thm:stepoff} and~\ref{thm:trap} rest on it throughout: their adversaries read a robot at
+  a point of its path that they choose. Section~\ref{sec:safe} does not use
+  it at all. Lemma~\ref{lem:chain} also lets two
   Looks
   see one
-  flight at points out of order. Transient coincidence is not rendezvous
+  flight at points out of order; Theorem~\ref{thm:countable}, which contains
+  Theorem~\ref{thm:threeMoves}, does not. Transient coincidence is not rendezvous
   (Definition~\ref{def:gathered}); this convention is the generous reading, and
   only makes the theorem stronger.
-\item Nothing is claimed about more than two robots, more than one dimension
-  or more than two colours.
+\item Nothing is claimed about more than two robots or more than one dimension.
+  More than two colours are considered in Section~\ref{sec:safe} only, and
+  there for class~$\mathcal{L}$: the proof lets robots Look at co-location,
+  where it needs the colour rule to be the ordinary one. Safe lights with
+  three colours or more, for algorithms that react to co-location or to
+  distances, are not covered.
 \item No step of any proof relies on a search failing to find something. The
   searches of Sections~\ref{sec:octave} and~\ref{sec:oopen} are cross-checks,
   and evidence about the open cases.
@@ -2310,27 +3449,39 @@ echo 'import RegularLights
 #print axioms RegularLights.no_two_colour_algorithm
 #print axioms RegularLights.no_classL_mirror
 #print axioms RegularLights.no_rendezvous_threeMoves_near
+#print axioms RegularLights.no_rendezvous_of_countable_lengths_near
+#print axioms RegularLights.no_rendezvous_of_countable_lengths_lt_two
+#print axioms RegularLights.no_rendezvous_of_field_lengths_near
+#print axioms RegularLights.no_rendezvous_of_field_lengths
+#print axioms RegularLights.no_rendezvous_of_field_reach_near
+#print axioms RegularLights.no_rendezvous_of_field_reach
+#print axioms RegularLights.no_rendezvous_of_field_stepoff_near
+#print axioms RegularLights.no_rendezvous_of_field_stepoff
+#print axioms RegularLights.no_rendezvous_of_lattice
+#print axioms RegularLights.no_rendezvous_of_lattice_halve
 #print axioms RegularLights.no_rendezvous_of_flip_zones
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone
 #print axioms RegularLights.no_mirror_of_closed
 #print axioms RegularLights.no_mirror_of_no_trap
 #print axioms RegularLights.no_mirror_of_side_only_threeMoves
-#print axioms RegularLights.no_oriented_threeMoves' > Axioms.lean
+#print axioms RegularLights.no_oriented_threeMoves
+#print axioms RegularLights.Safe.no_classL_safe
+#print axioms RegularLights.Safe.no_classL_regular_of_two_cycle' > Axioms.lean
 lake env lean Axioms.lean
 
 # the certificate of the first version (rule-table algorithms only)
 cd ../proof
 python3 check_certificate.py
 
-# Section 9.6, whole tables (each run 12-17 minutes on 8 cores)
+# Section 9.13, whole tables (each run 12-17 minutes on 8 cores)
 python3 fixed_unit_search.py
 python3 fixed_unit_search.py --m 3 --sample 20000 --seed 1
 python3 fixed_unit_search.py --moves SHOAT --sample 20000 --seed 2
 python3 fixed_unit_search.py --atomic
 python3 fixed_unit_search.py --no-flight
 
-# Section 9.6, own-colour adversary (seconds to ten minutes each)
+# Section 9.13, own-colour adversary (seconds to ten minutes each)
 python3 own_colour_search.py --m 2
 python3 own_colour_search.py --m 3
 python3 own_colour_search.py --m 4 --sample 20000
@@ -2339,6 +3490,17 @@ python3 own_colour_search.py --m 3 --no-flight
 python3 own_colour_search.py --m 3 --monotone
 python3 own_colour_search.py --m 3 --classify
 python3 relay_check.py
+python3 fractions_check.py  # the adversary of Theorem 27 on random tables
+python3 lengths_check.py    # the adversary of Theorem 28 on random tables
+python3 reach_check.py      # the adversary of Theorems 29-30 on octave tables
+python3 lattice_check.py    # the adversary of Theorem 31, and the round search
+python3 lattice_check.py --search
+python3 lattice_check.py --halve   # case 2 of Theorem 31
+python3 lattice_gen.py             # regenerates lean/RegularLights/LatticeHalve.lean
+python3 quantized_search.py --m 2
+python3 quantized_search.py --m 3                # 40 seconds on 8 cores
+python3 quantized_search.py --m 4 --sample 30000
+python3 quantized_search.py --m 2 --no-flight
 
 # Section 10.7, fixed orientation
 python3 own_colour_search.py --m 1 --sides
@@ -2347,7 +3509,7 @@ python3 own_colour_search.py --m 2 --sides --classify   # 1 minute on 8 cores
 python3 own_colour_search.py --m 2 --sides              # 35 minutes
 python3 own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
 python3 own_colour_search.py --m 3 --sides --traps     # 5 hours on 6 cores
-python3 flight_check.py     # the adversary of Theorem 43 on random tables
+python3 flight_check.py     # the adversary of Theorem 44 on random tables
 \end{lstlisting}
 
 \end{document}

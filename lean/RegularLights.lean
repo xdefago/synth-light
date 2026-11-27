@@ -17,3 +17,8 @@ import RegularLights.OrientedSide
 import RegularLights.OrientedOnly
 import RegularLights.ClassL
 import RegularLights.SafeLights
+import RegularLights.Fractions
+import RegularLights.Lengths
+import RegularLights.LengthsReach
+import RegularLights.Lattice
+import RegularLights.LatticeHalve
