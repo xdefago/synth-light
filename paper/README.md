@@ -47,9 +47,10 @@ measures only the distances `d / 2^n`: an algorithm fails if, at those
 distances, one colour always flips and halves and the other always flips and
 stays or reaches, or also halves but never at two consecutive such distances
 (the second case is checked in a Lean file generated from the search that
-found its fifteen rounds); with quantized steps of fixed length, which reach or
-halve exactly at the powers of 2, this covers the step-off by a fixed length in
-that case. For other
+found its fifteen rounds), and for four patterns of period 3 in which both
+colours mix the three moves, taken one by one; with quantized steps of fixed
+length, which reach or halve exactly at the powers of 2, this covers the
+step-off by a fixed length in those cases. For other
 moves with fixed units there are partial results, and the general case is open:
 a solution would need a length of move used at uncountably many distances, as a
 step of fixed length has, or, at some distance, a move away from the other
@@ -58,8 +59,8 @@ countable field, a colour that, on flipping, stays at uncountably many
 distances and heads exactly for the other robot at uncountably many others,
 where the other colour does not always step off by a fraction. A search on
 quantized versions of such moves (`../proof/quantized_search.py`) refutes every
-table with up to three distance bands; with two bands the theorems alone refute
-them all.
+table with up to three distance bands, and the theorems alone now refute them
+all.
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
 which side it sees its partner. That bit does not help: every algorithm whose
