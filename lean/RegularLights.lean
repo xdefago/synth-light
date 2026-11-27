@@ -22,3 +22,4 @@ import RegularLights.Lengths
 import RegularLights.LengthsReach
 import RegularLights.Lattice
 import RegularLights.LatticeHalve
+import RegularLights.LatticeCycles

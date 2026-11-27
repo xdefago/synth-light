@@ -138,8 +138,8 @@ def events(path):
     return evs, looks
 
 
-def round_lean(idx, prefix, path, end, T):
-    name = f"roundH{idx}"
+def round_lean(idx, prefix, path, end, T, name=None, doc=None):
+    name = name or f"roundH{idx}"
     evs, looks = events(path)
     # positions used
     pts = sorted({F(0), F(1)} | {st[r][c] for st, _ in path for r in (0, 1) for c in (0, 4, 5)}
@@ -154,7 +154,7 @@ def round_lean(idx, prefix, path, end, T):
         args.append((c, j))
     t0, t1 = end[0][0], end[1][0]
     L = []
-    L.append(f"/-- Round {idx}: `κ` {', '.join(f'{MV[m]} at x/{2 ** i}' if i else f'{MV[m]} at x' for i, m in enumerate(prefix))}. -/")
+    L.append(doc or f"/-- Round {idx}: `κ` {', '.join(f'{MV[m]} at x/{2 ** i}' if i else f'{MV[m]} at x' for i, m in enumerate(prefix))}. -/")
     L.append(f"def {name} (κ : Colour) (a b : ℝ) : Seg :=")
     body = ',\n   '.join(', '.join(evs[i:i + 4]) for i in range(0, len(evs), 4))
     L.append(f"  [{body}]")

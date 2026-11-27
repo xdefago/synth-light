@@ -35,7 +35,9 @@ distances (`no_rendezvous_of_keep_halve_nearby`), and a table in which, in every
 band, one colour flips with S, O or Q and the other flips with H or q is refuted
 by the lattice adversary (`no_rendezvous_of_lattice_quantized`, Lattice.lean),
 and so is one where the first colour may also flip with H or q, but not in two
-adjacent bands (`no_rendezvous_of_lattice_halve_quantized`, LatticeHalve.lean).
+adjacent bands (`no_rendezvous_of_lattice_halve_quantized`, LatticeHalve.lean);
+and four patterns of period 3 at the powers of 2 are refuted one by one
+(`no_rendezvous_of_lattice_period3_*`, LatticeCycles.lean).
 So every table left has a quantized move and a colour that, on flipping, stays
 at one distance and heads for the other robot at another, where the other
 colour moves by a fixed length, stays or heads for the other robot. The rest are
@@ -99,6 +101,30 @@ def successors(f, st, i):
 ocs.successors = successors
 
 
+# the four patterns of LatticeCycles.lean, as octave tables: (W moves, B moves) by band;
+# every entry flips
+PERIOD3 = [('SHH', 'HOS'), ('SHO', 'HOH'), ('SHH', 'HSO'), ('SOH', 'HHO')]
+
+
+def image_is_pattern(same, m):
+    """at the powers of 2 (Q reaches, q halves), every entry flips and the table is one
+    of the PERIOD3 patterns, up to swapping the colours and shifting the bands"""
+    if m % 3:
+        return False
+    img = {Q: O, QH: H}
+    if any(same[k][b][0] == k for k in (W, B) for b in range(m)):
+        return False
+    rows = [''.join('SHO'[img.get(same[k][b][1], same[k][b][1])] for b in range(m)) for k in (W, B)]
+    for pw, pb in PERIOD3:
+        for a, c in ((pw, pb), (pb, pw)):
+            for sh in range(3):
+                ra = ''.join(a[(b + sh) % 3] for b in range(m))
+                rc = ''.join(c[(b + sh) % 3] for b in range(m))
+                if rows == [ra, rc]:
+                    return True
+    return False
+
+
 def lean_covers(same, m, with_reach=True):
     """the Lean theorem that refutes the table, or None (with_reach=False: without
     Theorems 29 and 30, as reach_check.py uses it)"""
@@ -141,6 +167,8 @@ def lean_covers(same, m, with_reach=True):
                not (halves(k, b) and halves(k, (b + 1) % m)) for b in range(m))
            for k in (W, B)):
         return 'the dyadic lattice, with halving (no_rendezvous_of_lattice_halve_quantized)'
+    if image_is_pattern(same, m):
+        return 'a periodic lattice pattern (no_rendezvous_of_lattice_period3_*)'
     return None
 
 
