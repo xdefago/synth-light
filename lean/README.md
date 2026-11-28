@@ -111,7 +111,12 @@ In particular a three-move algorithm fails if it never stays
 (`no_mirror_of_no_bad_pair`), or if its moves read the side but not the
 distance, whatever its colours read (`no_mirror_of_side_only_moves`). A
 solution must have a whole side on which both colours flip near zero
-(`threeMoves_mirror_flip_side`). See "Fixed frames" below.
+(`threeMoves_mirror_flip_side`). Whatever its moves, an algorithm also fails if
+on one side some colour keeps and heads for the midpoint on intervals
+arbitrarily close to zero (`no_mirror_of_keep_halve_intervals`, in
+`RegularLights/OrientedSteps.lean`). This refutes every table indexed by the
+octave of the distance that has an entry that keeps and halves
+(`no_mirror_of_keep_halve_scaling`). See "Fixed frames" below.
 
 ## Build
 
@@ -185,7 +190,7 @@ frames").
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
 | `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
-| `OrientedSteps.lean` | Fixed frames: macro-steps between idle configurations, the closed-set criterion, and a relay that stays on one side. |
+| `OrientedSteps.lean` | Fixed frames: macro-steps between idle configurations, the closed-set criterion, the keep-and-halve chain on one side, and a relay that stays on one side. |
 | `OrientedFlight.lean` | Fixed frames: the adversary that keeps one robot in flight, the stay relay at a bad pair, and the theorem that a three-move solution needs a trap. |
 | `OrientedSide.lean` | Fixed frames: the three moves when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
 | `OrientedOnly.lean` | Fixed orientation with free units: the model, and the three-move theorem. |
@@ -688,7 +693,9 @@ fixed-unit proof rely on the adversary choosing orientations:
   robots swap places for ever, because a swap changes the side;
 - for the same reason "at each distance some colour heads for the midpoint",
   on which the relay rests, no longer follows from the simple runs;
-- the keep-and-halve chain changes the side at every round.
+- the keep-and-halve chain changes the side at every round. The `chase`
+  macro-step below gives a chain that does not, but it needs the entry on
+  intervals, not at single coordinates.
 
 What is proved for rules that may read the side and the distance:
 
@@ -701,6 +708,7 @@ What is proved for rules that may read the side and the distance:
 | `no_mirror_of_no_reach` | `OrientedZones.lean` | every same-colour move has `0 ≤ λ < 1` | special case of the previous one |
 | `no_mirror_of_flip_move_zone` | `OrientedRelay.lean` | up to some `ε` on both sides, every same-colour reading flips and has `λ = 1/2` or `λ = 1` | the relay, with one new step |
 | `no_mirror_of_no_trap` | `OrientedFlight.lean` | up to some `ε` on both sides, the three moves, and no trap | one robot always in flight, and a stay relay at the bad pairs (below) |
+| `no_mirror_of_keep_halve_intervals` | `OrientedSteps.lean` | on one side, some colour keeps and heads for the midpoint on intervals arbitrarily close to `0`; nothing else is assumed | a closed set of `chase` macro-steps (below) |
 
 In each of them the next colour and the fraction may depend in any way on the
 colour, the distance and the side. `no_fixedFrame_of_no_halve_flip`,
@@ -734,7 +742,7 @@ The theorems above each assume something about a whole range of coordinates.
 A *macro-step* assumes only what it consults. Write `[κ, y]` for both robots
 idle with colour `κ`, seeing each other at the signed coordinate `y`.
 `MStep A κ y κ' y'` says that some gather-free segment leads from `[κ, y]` to
-`[κ', y']`. It has six constructors:
+`[κ', y']`. It has seven constructors:
 
 | Step | Entries consulted | What happens |
 |---|---|---|
@@ -744,9 +752,12 @@ idle with colour `κ`, seeing each other at the signed coordinate `y`.
 | `window` | `(κ, y)` flips and halves; `(!κ, y/2)` flips, not reaching; then `κ` flips again | the first to land completes a cycle inside the other's write window, and Looks again |
 | `stagger` | `(κ, y)` flips and reaches; `(!κ, -θ·y)` and `(!κ, -y)` flip | both head for each other's place; the first to land reads the other **in flight** on its way out, the other reads the first inside its window: two different coordinates, so two midpoint moves no longer collide |
 | `hop` | `(κ, y)` keeps and reaches; `(κ, -θ·y)` and `(κ, -y)` flip | the same after two moves that keep the colour |
+| `chase` | `(κ, y)` keeps, with fraction `λ`; `(κ, θ·y)` keeps, with fraction `μ` | one robot takes off; the other sees it **in flight** from its own place and takes off too; both land, at the coordinate `(1 - λ - μ·θ)·y` |
 
-`θ ∈ (0, 1]` is the adversary's choice of where a robot is seen in flight. The
-fractions are arbitrary reals: nothing here is specific to the three moves.
+`θ ∈ (0, 1]` is the adversary's choice of where a robot is seen in flight; in
+`chase`, `1 - λ ≤ θ ≤ 1` and `θ ≠ 0`, since the flight goes from the coordinate
+`y` to `(1 - λ)·y`. The fractions are arbitrary reals: nothing here is specific
+to the three moves.
 
 ```lean
 theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 0 ∧ G κ y)
@@ -756,7 +767,38 @@ theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 
 
 If some non-empty set of pairs `(κ, y)` is closed under macro-steps, the
 algorithm fails. `mstep_seg` realises each step by an explicit segment
-(`staggerO` and `hopO` are twenty events long).
+(`staggerO` and `hopO` are twenty events long, `chaseO` ten).
+
+**The keep-and-halve chain.** When both fractions are `1/2`, `chase` leads from
+`[κ, y]` to `[κ, (1 - θ)·y/2]`, with `1/2 ≤ θ < 1`: the colour and the side are
+kept. In `escape`, and in the chain of `Chains.lean`, the reader has landed on
+the midpoint and sees the flight from there, so the robots end on swapped
+sides. Here the reader has not moved yet. The adversary chooses `θ` among the
+coordinates `θ·y` where `κ` keeps and halves. To bring the robots as close as
+it likes it needs such coordinates just below `y`, hence an interval:
+
+```lean
+theorem no_mirror_of_keep_halve_intervals {σ : ℝ} (hσ : σ = 1 ∨ σ = -1) {κ : Colour}
+    (h : ∀ ε, 0 < ε → ∃ u v, 0 < u ∧ u < v ∧ v ≤ ε ∧
+      ∀ x, u ≤ x → x ≤ v → ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) :
+    ¬ SolvesRendezvousMirror δ A
+
+theorem no_mirror_of_keep_halve_scaling {σ : ℝ} (hσ : σ = 1 ∨ σ = -1) {κ : Colour}
+    {q u v : ℝ} (hq0 : 0 < q) (hq1 : q < 1) (hu : 0 < u) (huv : u < v)
+    (hper : ∀ x, 0 < x → ncU A κ (σ * (q * x)) = ncU A κ (σ * x) ∧
+      lamU A κ (σ * (q * x)) = lamU A κ (σ * x))
+    (hK : ∀ x, u ≤ x → x ≤ v → ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) :
+    ¬ SolvesRendezvousMirror δ A
+```
+
+The closed set is the set of `[κ, σ·v]` where `v` is the upper end of an
+interval of such entries. Nothing is assumed about the other entries, not even
+the three moves. The second theorem is the case of entries that repeat under a
+scaling by `q`: one interval is enough. A table indexed by the octave of the
+distance modulo `m` repeats with `q = 1 / 2 ^ m` and is constant on each
+octave, so it fails as soon as one of its entries keeps and halves.
+`no_fixedFrame_of_keep_halve_intervals` restates the first theorem for
+`SolvesRendezvousFixedFrame`.
 
 `no_mirror_of_stay_halve_side` is a relay that never passes through `[κ, y]`:
 if on one side, up to some distance, one colour flips and stays and the other
@@ -890,7 +932,9 @@ the frame with the same orientation and the distance as unit
 Whether every three-move algorithm fails when its rule reads **both** the side
 and the distance. By `no_mirror_of_no_trap` the only candidates left are the
 algorithms with traps at arbitrarily small distances, on a side where both
-colours flip near zero.
+colours flip near zero. By `no_mirror_of_keep_halve_intervals`, none of their
+colours keeps and halves on intervals arbitrarily close to zero, on either
+side.
 
 `proof/own_colour_search.py --sides --classify` counts which theorem covers
 each three-move table that reads the colour, the side and one of two distance
@@ -905,15 +949,19 @@ searches for a cycle of macro-steps, with `θ` in a fixed list):
 | `no_mirror_of_no_bad_pair` | 64 240 |
 | `no_mirror_of_no_trap`, with a bad pair | 56 704 |
 | `no_mirror_of_stay_halve_side` | 16 |
-| `no_mirror_of_closed`, a closed set found | 1 680 |
-| not covered | 256 |
+| `no_mirror_of_keep_halve_scaling`, an entry that keeps and halves | 1 360 |
+| `no_mirror_of_closed`, a closed set found | 536 |
+| not covered | 40 |
 | all tables | 1 679 616 |
 
-The 256 uncovered tables form 32 classes up to exchanging the colours,
+The 40 uncovered tables form 5 classes up to exchanging the colours,
 exchanging the sides and shifting the bands. Each has a side on which every
 entry flips, with a bad pair in one band and both colours reaching in the
-other. Before `OrientedFlight.lean` there were 12 120 uncovered tables, and
-before `OrientedSteps.lean` 122 896.
+other. On the other side some entry keeps the colour, and every entry that
+keeps it reaches the other robot. Before the `chase` step and
+`no_mirror_of_keep_halve_scaling` there were 256 uncovered tables, in 32
+classes; before `OrientedFlight.lean`, 12 120 tables; and before
+`OrientedSteps.lean`, 122 896.
 
 `proof/own_colour_search.py --sides` refutes every one of the 1 679 616 tables
 by exploration, the uncovered ones included.
@@ -928,6 +976,15 @@ the other 39 560 by exploration (4 h 35 min on a busy 8-core laptop; the final
 checkpoint is `results/trap-tables-m3.json`). So every table with one, two or
 three bands is refuted, by a Lean theorem unless it has a trap and by the
 explorer otherwise. No counter-example is known. That is evidence, not proof.
+
+Many tables with a trap fall under a theorem too.
+`proof/own_colour_search.py --m 3 --sides --traps --classify` (6 minutes on 8
+cores) classifies these 39 560 tables: 33 560 have an entry that keeps and
+halves (`no_mirror_of_keep_halve_scaling`), the script finds a closed set of
+macro-steps for 5 804, and the relay on one side applies to 16. That leaves
+180 tables with three bands, and the 5 classes with two, for which the
+explorer is the only refutation. None of them has an entry that keeps and
+halves.
 
 Two further questions are open. With a fixed orientation and free units,
 the three moves are settled, but algorithms whose four entries use other fractions

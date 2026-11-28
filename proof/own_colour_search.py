@@ -17,7 +17,8 @@ candidate is just the same-colour half of a table:
 Modes
   default        refute every same-colour table (up to colour swap and band shift)
   --no-flight    the same without in-flight reads: some tables survive
-  --classify     which Lean theorem covers each table (no exploration)
+  --classify     which Lean theorem covers each table (no exploration). With --sides
+                 --traps: the same for the tables that contain a trap, up to symmetry
   --hard         with --sides --sample: draw only tables that the three results on
                  whole ranges of coordinates leave out
   --traps        with --sides: explore every table that contains a trap, up to symmetry
@@ -34,7 +35,9 @@ Modes
                  the Lean development covers every table
                  (`no_mirror_of_side_only_threeMoves`). With distance bands it covers
                  every table without a trap (`no_mirror_of_no_trap`), and some of
-                 the others; `--sides --classify` says which.
+                 the others, among them every table with an entry that keeps and
+                 halves (`no_mirror_of_keep_halve_scaling`); `--sides --classify`
+                 says which.
 
 Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3
@@ -49,6 +52,7 @@ Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 2 --sides             # 35 minutes on 8 cores
       python3 proof/own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
       python3 proof/own_colour_search.py --m 2 --sides --traps    # seconds
+      python3 proof/own_colour_search.py --m 3 --sides --traps --classify   # 6 minutes on 8 cores
       python3 proof/own_colour_search.py --m 3 --sides --traps --checkpoint FILE   # hours
 """
 import argparse
@@ -364,9 +368,18 @@ def classify_sides(same, m):
     if any(all(ent(o, b, sd) == (1 - o, S) and ent(1 - o, b, sd) == (o, H) for b in range(m))
            for o in (W, B) for sd in (0, 1)):
         return 'relay on one side'
+    if keeps_and_halves(same, m):
+        return 'keep-and-halve chain on one side'
     if macro_closed(same, m):
         return 'closed set of macro-steps'
     return 'open'
+
+
+def keeps_and_halves(same, m):
+    """some entry keeps and halves. In a band table it does so on a whole band, and the table
+    repeats under the scaling by 1 / 2^m, so `no_mirror_of_keep_halve_scaling`
+    (lean/RegularLights/OrientedSteps.lean) refutes the table: a closed set of chase steps."""
+    return any(same[k][c] == (k, H) for k in (W, B) for c in range(2 * m))
 
 
 # The macro-steps of lean/RegularLights/OrientedSteps.lean (`MStep`), on both-idle states
@@ -403,6 +416,12 @@ def macro_steps(same, m, k, y):
                 kp2, l2 = ent(c, -(th * y))
                 if (not kp2) and l2 * th + l3 != 1:
                     out.append((1 - c, (l2 * th + l3 - 1) * y))
+    if kp:
+        for th in THETAS:                                # chase
+            if th >= 1 - lam:
+                kp2, l2 = ent(k, th * y)
+                if kp2 and 1 - lam - l2 * th != 0:
+                    out.append((k, (1 - lam - l2 * th) * y))
     return out
 
 
@@ -489,8 +508,13 @@ def main():
         cnt = {}
         ncls = {}
         n1 = a.m * (2 if a.sides else 1)
+        if a.traps and not (a.sides and a.m >= 2 and a.moves == 'SHO'):
+            sys.exit('--traps needs --sides, at least two bands and the three moves')
         if a.sides:
-            jobs = [(same, size, a.m) for same, size in side_orbits(a.m, acts)]
+            if a.traps:
+                jobs = [(same, 1, a.m) for same in trap_tables(a.m)]
+            else:
+                jobs = [(same, size, a.m) for same, size in side_orbits(a.m, acts)]
             with mp.Pool(a.procs, initializer=init,
                          initargs=(a.m, moves, not a.no_flight, a.sides, a.monotone)) as pool:
                 for c, size in pool.imap_unordered(classify_job, jobs, chunksize=64):
@@ -501,9 +525,10 @@ def main():
                 same = (combo[:n1], combo[n1:])
                 c = classify(same, a.m)
                 cnt[c] = cnt.get(c, 0) + 1
-        print(f"m={a.m} sides={a.sides}: {sum(cnt.values())} same-colour tables")
+        what = "same-colour tables with a trap, up to symmetry" if a.traps else "same-colour tables"
+        print(f"m={a.m} sides={a.sides}: {sum(cnt.values())} {what}")
         for k, v in sorted(cnt.items(), key=lambda kv: -kv[1]):
-            extra = f"  ({ncls[k]} classes)" if k in ncls else ""
+            extra = f"  ({ncls[k]} classes)" if k in ncls and not a.traps else ""
             print(f"  {v:>9}  {k}{extra}")
         return
     ncell = a.m * (2 if a.sides else 1)

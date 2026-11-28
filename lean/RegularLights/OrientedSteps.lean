@@ -21,9 +21,18 @@ hypotheses.
   the first inside its write window. The two Looks see different coordinates,
   so two entries that head for the midpoint no longer collide.
 * `hop`: the same after two moves that keep the colour and reach.
+* `chase`: one robot keeps its colour and takes off; the other reads it in
+  flight and keeps its colour too. It reads the flight from its own place, so
+  two moves to the midpoint leave the robots on their sides.
 
 `no_mirror_of_closed`: if some set of pairs `(κ, y)` is closed under
 macro-steps, the algorithm does not solve rendezvous with fixed frames.
+
+`no_mirror_of_keep_halve_intervals` is the keep-and-halve chain for fixed
+frames, a closed set of `chase` steps: an algorithm fails if, on one side, some
+colour keeps and heads for the midpoint on intervals arbitrarily close to `0`.
+`no_mirror_of_keep_halve_scaling` needs one interval when the entries repeat
+under a scaling, as in a table indexed by the octave of the distance.
 
 The file ends with a relay of another kind, `no_mirror_of_stay_halve_side`,
 which never passes through a configuration with both robots idle: on one side,
@@ -107,13 +116,44 @@ lemma frames_hopO (κ : Colour) (a b p : ℝ) :
     ∀ x ∈ hopO A κ a b p, FixedFrame sg x := by
   simp [hopO, FixedFrame, oLook]
 
+/-- The chase. Robot `0`, of colour `κ`, keeps its colour and takes off. Robot
+`1` sees it **in flight** at `p` and keeps its colour too. Then both land.
+Robot `1` has not Looked before, so it reads the flight from its own place and
+the robots do not swap sides. -/
+def chaseO (A : Algorithm) (κ : Colour) (a b p : ℝ) : Seg :=
+  [(0, oLook 0 κ b a), (0, .bw), (0, .ew), (0, .bm (a + (b - a) * lamU A κ (b - a))),
+   (1, oLook 1 κ p b), (0, .em),
+   (1, .bw), (1, .ew), (1, .bm (b + (p - b) * lamU A κ (b - p))), (1, .em)]
+
+lemma chaseO_ok (κ n0 n1 : Colour) (a b p d0 l0 d1 l1 : ℝ) (hab : a ≠ b)
+    (hn : ncU A κ (b - a) = κ) (hpb : p ≠ b)
+    (hmin : min a (a + (b - a) * lamU A κ (b - a)) ≤ p)
+    (hmax : p ≤ max a (a + (b - a) * lamU A κ (b - a)))
+    (hn2 : ncU A κ (b - p) = κ)
+    (hsep : a + (b - a) * lamU A κ (b - a) ≠ b + (p - b) * lamU A κ (b - p)) :
+    SegOK δ A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩)
+        (chaseO A κ a b p) ∧
+      segEnd A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩)
+          (chaseO A κ a b p) =
+        cfg2 0 ⟨a + (b - a) * lamU A κ (b - a), κ, .look, κ,
+            a + (b - a) * lamU A κ (b - a), a + (b - a) * lamU A κ (b - a)⟩
+          ⟨b + (p - b) * lamU A κ (b - p), κ, .look, κ,
+            b + (p - b) * lamU A κ (b - p), b + (p - b) * lamU A κ (b - p)⟩ := by
+  have hba : b ≠ a := hab.symm
+  have hsep' := hsep.symm
+  simp only [segsimp, chaseO, hab, hba, hn, hpb, hmin, hmax, hn2, hsep, hsep']
+
+lemma frames_chaseO (κ : Colour) (a b p : ℝ) :
+    ∀ x ∈ chaseO A κ a b p, FixedFrame sg x := by
+  simp [chaseO, FixedFrame, oLook]
+
 /-! ## Macro-steps -/
 
 /-- `MStep A κ y κ' y'`: from both robots idle with colour `κ`, seeing each
 other at the signed coordinate `y`, the adversary can reach both robots idle
 with colour `κ'` at the coordinate `y'`. The hypotheses of each step are the
-entries of `A` that it consults. In `escape`, `stagger` and `hop` the adversary
-chooses where a robot is seen in flight, through `θ`. -/
+entries of `A` that it consults. In `escape`, `stagger`, `hop` and `chase` the
+adversary chooses where a robot is seen in flight, through `θ`. -/
 inductive MStep (A : Algorithm) : Colour → ℝ → Colour → ℝ → Prop
   /-- Both robots Look at once; the entry does not head for the midpoint. -/
   | sync (κ : Colour) (y : ℝ) : lamU A κ y ≠ 1 / 2 →
@@ -148,6 +188,13 @@ inductive MStep (A : Algorithm) : Colour → ℝ → Colour → ℝ → Prop
       ncU A κ (-(θ * y)) = !κ → ncU A κ (-y) = !κ →
       lamU A κ (-(θ * y)) * θ + lamU A κ (-y) ≠ 1 →
       MStep A κ y (!κ) ((lamU A κ (-(θ * y)) * θ + lamU A κ (-y) - 1) * y)
+  /-- One robot keeps its colour and takes off, for the fraction `λ` of the way;
+  the other sees it in flight at the coordinate `θ * y`, anywhere between `y`
+  (the flight begins) and `(1 - λ) * y` (it ends), and keeps its colour too.
+  When both fractions are `1 / 2` the robots do not swap sides. -/
+  | chase (κ : Colour) (y θ : ℝ) : ncU A κ y = κ → 1 - lamU A κ y ≤ θ → θ ≤ 1 → θ ≠ 0 →
+      ncU A κ (θ * y) = κ → 1 - lamU A κ y - lamU A κ (θ * y) * θ ≠ 0 →
+      MStep A κ y κ ((1 - lamU A κ y - lamU A κ (θ * y) * θ) * y)
 
 /-- A macro-step is realised by a segment, in which the prescribed robot `r`
 completes a cycle. Robot `0` stands at `a` and robot `1` at `b`. -/
@@ -311,6 +358,38 @@ lemma mstep_seg {κ κ' : Colour} {y y' : ℝ} (h : MStep A κ y κ' y') (a b : 
     refine ⟨hopO A κ a b p, _, _, _, _, _, _, _, _, ok, hend, ?_, hs,
       by fin_cases r <;> simp [hopO], frames_hopO κ a b p⟩
     rw [e1, e2]; ring
+  | chase θ hn hθ0 hθ1 hθ hn2 hsep =>
+    -- robot `0` flies from `a`; robot `1` sees it at `p`, at the coordinate `θ * (b - a)`
+    obtain ⟨p, hp⟩ : ∃ p, p = b + (a - b) * θ := ⟨_, rfl⟩
+    have hpb : p ≠ b := by
+      rw [hp]; intro h
+      have h3 : (a - b) * θ = 0 := by linarith
+      rcases mul_eq_zero.1 h3 with h | h
+      · exact hab (by linarith)
+      · exact hθ h
+    have e1 : b - p = θ * (b - a) := by rw [hp]; ring
+    have hmin : min a (a + (b - a) * lamU A κ (b - a)) ≤ p := by
+      rw [hp]
+      rcases le_total a b with h | h
+      · exact (min_le_left _ _).trans (by nlinarith)
+      · exact (min_le_right _ _).trans (by nlinarith)
+    have hmax : p ≤ max a (a + (b - a) * lamU A κ (b - a)) := by
+      rw [hp]
+      rcases le_total a b with h | h
+      · exact le_trans (by nlinarith) (le_max_right _ _)
+      · exact le_trans (by nlinarith) (le_max_left _ _)
+    have hs : a + (b - a) * lamU A κ (b - a) ≠ b + (p - b) * lamU A κ (b - p) := by
+      rw [e1]; intro h
+      have h3 : (b - a) * (1 - lamU A κ (b - a) - lamU A κ (θ * (b - a)) * θ) = 0 := by
+        rw [hp] at h; linear_combination -h
+      rcases mul_eq_zero.1 h3 with h | h
+      · exact hba h
+      · exact hsep h
+    obtain ⟨ok, hend⟩ := chaseO_ok (δ := δ) (A := A) κ n0 n1 a b p d0 l0 d1 l1 hab hn hpb
+      hmin hmax (by rw [e1]; exact hn2) hs
+    refine ⟨chaseO A κ a b p, _, _, _, _, _, _, _, _, ok, hend, ?_, hs,
+      by fin_cases r <;> simp [chaseO], frames_chaseO κ a b p⟩
+    rw [e1, hp]; ring
 
 /-- **Closed sets of macro-steps.** Let `G` be a set of pairs (colour, signed
 coordinate), not empty, such that from every pair of `G` some macro-step leads
@@ -333,6 +412,98 @@ theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 
     refine ⟨l, ok, ?_, hr, hf⟩
     rw [hend]
     exact ⟨a', b', κ', n0', n1', d0', l0', d1', l1', hab', by rw [hy']; exact hG', rfl⟩
+
+/-! ## The keep-and-halve chain
+
+With fixed units, an algorithm that keeps and halves at arbitrarily small
+distances fails (`no_rendezvous_of_keep_halve_nearby`), but a round of that
+adversary ends with the robots on swapped sides. A round of `chase` steps does
+not swap them. From `[κ, y]` it leads to `[κ, (1 - θ) * y / 2]`, where the
+adversary chooses `θ` in `[1 / 2, 1)` among the coordinates `θ * y` at which
+`κ` keeps and halves. To make the new coordinate as small as it likes, it needs
+such coordinates just below `y`: an interval, not a single point. -/
+
+/-- **Keep-and-halve chain, fixed frames.** Suppose that on one side (`σ = 1`:
+positive coordinates, `σ = -1`: negative ones) a robot of colour `κ` that reads
+`κ` keeps its colour and heads for the midpoint on intervals arbitrarily close
+to `0`. Then the algorithm does not solve rendezvous, even when each robot
+keeps its unit and its orientation. Nothing is assumed about the other
+entries. -/
+theorem no_mirror_of_keep_halve_intervals {σ : ℝ} (hσ : σ = 1 ∨ σ = -1) {κ : Colour}
+    (h : ∀ ε, 0 < ε → ∃ u v, 0 < u ∧ u < v ∧ v ≤ ε ∧
+      ∀ x, u ≤ x → x ≤ v → ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) :
+    ¬ SolvesRendezvousMirror δ A := by
+  have hσ0 : σ ≠ 0 := by rcases hσ with h | h <;> rw [h] <;> norm_num
+  -- `[κ, σ * v]`, where `v` is the upper end of an interval of such entries
+  refine no_mirror_of_closed
+    (fun c y => c = κ ∧ ∃ u v, 0 < u ∧ u < v ∧ y = σ * v ∧
+      ∀ x, u ≤ x → x ≤ v → ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) ?_ ?_
+  · obtain ⟨u, v, hu, huv, -, hK⟩ := h 1 one_pos
+    exact ⟨κ, σ * v, mul_ne_zero hσ0 (hu.trans huv).ne', rfl, u, v, hu, huv, rfl, hK⟩
+  · rintro c y - ⟨rfl, u, v, hu, huv, rfl, hK⟩
+    have hv : 0 < v := hu.trans huv
+    obtain ⟨u', v', hu', huv', hv', hK'⟩ := h ((v - max u (v / 2)) / 2)
+      (by linarith [max_lt huv (show v / 2 < v by linarith)])
+    have hv'0 : 0 < v' := hu'.trans huv'
+    -- the robot in flight is seen at `σ * (v - 2 * v')`, between `σ * v / 2` and `σ * v`
+    have hz1 : u ≤ v - 2 * v' := by linarith [le_max_left u (v / 2)]
+    have hz2 : v / 2 ≤ v - 2 * v' := by linarith [le_max_right u (v / 2)]
+    obtain ⟨hn, hl⟩ := hK v huv.le le_rfl
+    obtain ⟨hn2, hl2⟩ := hK (v - 2 * v') hz1 (by linarith)
+    have e : (v - 2 * v') / v * (σ * v) = σ * (v - 2 * v') := by field_simp
+    have e3 : 1 - 1 / 2 - 1 / 2 * ((v - 2 * v') / v) = v' / v := by field_simp; ring
+    have hm := MStep.chase (A := A) c (σ * v) ((v - 2 * v') / v) hn
+      (by rw [hl, le_div_iff₀ hv]; linarith) (by rw [div_le_one hv]; linarith)
+      (div_ne_zero (by linarith) hv.ne') (by rw [e]; exact hn2)
+      (by rw [e, hl, hl2, e3]; exact div_ne_zero hv'0.ne' hv.ne')
+    rw [e, hl, hl2, e3] at hm
+    have e2 : v' / v * (σ * v) = σ * v' := by field_simp
+    rw [e2] at hm
+    exact ⟨c, σ * v', ⟨rfl, u', v', hu', huv', rfl, hK'⟩, hm⟩
+
+/-- The same for every choice of fixed frames. -/
+theorem no_fixedFrame_of_keep_halve_intervals {σ : ℝ} (hσ : σ = 1 ∨ σ = -1) {κ : Colour}
+    (h : ∀ ε, 0 < ε → ∃ u v, 0 < u ∧ u < v ∧ v ≤ ε ∧
+      ∀ x, u ≤ x → x ≤ v → ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) :
+    ¬ SolvesRendezvousFixedFrame δ A :=
+  fun hs => no_mirror_of_keep_halve_intervals hσ h hs.mirror
+
+/-- **Keep-and-halve chain, entries that repeat under a scaling.** Suppose that
+on one side the entries of colour `κ` are the same at `x` and at `q * x`, for
+some `0 < q < 1`: this is the case of a table indexed by the octave of the
+distance modulo `m`, with `q = 1 / 2 ^ m`. Then one interval on which `κ` keeps
+and heads for the midpoint is enough. -/
+theorem no_mirror_of_keep_halve_scaling {σ : ℝ} (hσ : σ = 1 ∨ σ = -1) {κ : Colour}
+    {q u v : ℝ} (hq0 : 0 < q) (hq1 : q < 1) (hu : 0 < u) (huv : u < v)
+    (hper : ∀ x, 0 < x → ncU A κ (σ * (q * x)) = ncU A κ (σ * x) ∧
+      lamU A κ (σ * (q * x)) = lamU A κ (σ * x))
+    (hK : ∀ x, u ≤ x → x ≤ v → ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) :
+    ¬ SolvesRendezvousMirror δ A := by
+  have hv : 0 < v := hu.trans huv
+  -- the interval `[q ^ n * u, q ^ n * v]` has the same entries
+  have key : ∀ n : ℕ, ∀ x, q ^ n * u ≤ x → x ≤ q ^ n * v →
+      ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2 := by
+    intro n
+    induction n with
+    | zero => intro x h1 h2; exact hK x (by simpa using h1) (by simpa using h2)
+    | succ n ih =>
+      intro x h1 h2
+      have hx : 0 < x := lt_of_lt_of_le (by positivity) h1
+      have e : q * (x / q) = x := by field_simp
+      obtain ⟨hp1, hp2⟩ := hper (x / q) (div_pos hx hq0)
+      rw [e] at hp1 hp2
+      obtain ⟨hn, hl⟩ := ih (x / q)
+        (by rw [le_div_iff₀ hq0]; calc q ^ n * u * q = q ^ (n + 1) * u := by ring
+              _ ≤ x := h1)
+        (by rw [div_le_iff₀ hq0]; calc x ≤ q ^ (n + 1) * v := h2
+              _ = q ^ n * v * q := by ring)
+      exact ⟨hp1.trans hn, hp2.trans hl⟩
+  refine no_mirror_of_keep_halve_intervals hσ (κ := κ) (fun ε hε => ?_)
+  obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one (div_pos hε hv) hq1
+  have hqn : 0 < q ^ n := pow_pos hq0 n
+  refine ⟨q ^ n * u, q ^ n * v, mul_pos hqn hu, mul_lt_mul_of_pos_left huv hqn, ?_, key n⟩
+  rw [lt_div_iff₀ hv] at hn
+  exact hn.le
 
 /-! ## A relay on one side
 

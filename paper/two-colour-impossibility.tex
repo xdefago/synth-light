@@ -33,7 +33,8 @@
            {¬}{{$\neg$}}1 {→}{{$\to$}}1 {×}{{$\times$}}1 {≠}{{$\neq$}}1
            {↦}{{$\mapsto$}}1 {∀}{{$\forall$}}1 {κ}{{$\kappa$}}1
            {≤}{{$\le$}}1 {∨}{{$\lor$}}1 {∧}{{$\land$}}1 {ε}{{$\varepsilon$}}1
-           {∃}{{$\exists$}}1 {ℓ}{{$\ell$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1,
+           {∃}{{$\exists$}}1 {ℓ}{{$\ell$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1
+           {σ}{{$\sigma$}}1,
 }
 \lstset{style=code}
 
@@ -213,8 +214,11 @@ three moves, the rule reading the side and the distance, with no trap at small
 further families: fractions in $[0, 1)$, every entry near $0$ flipping with
   \ToHalf{} or \ToOther, closed sets of macro-steps, \ldots
   & impossible & \checkmark & Thms.~\ref{thm:noreach}, \ref{thm:flipmove}, \ref{thm:closed} \\
-the same with traps at arbitrarily small distances; every table with up to
-  $3$ bands is refuted
+any moves, if on one side a colour keeps and halves on intervals arbitrarily
+  close to~$0$; every band table with an entry that keeps and halves
+  & impossible & \checkmark & Lem.~\ref{lem:ochain}, Cor.~\ref{cor:ochain} \\
+three moves with traps at arbitrarily small distances and no such intervals;
+  every table with up to $3$ bands is refuted
   & open & search & Sec.~\ref{sec:oopen} \\
 arbitrary algorithms (this contains the open case with fixed units)
   & open & -- & Sec.~\ref{sec:oopen} \\
@@ -338,7 +342,10 @@ proves that a three-move solution must contain a specific pattern, a
 \emph{trap}, at arbitrarily small distances (Theorem~\ref{thm:trap}); that an
 algorithm which never stays fails, and so does one whose moves do not read
 the distance (Corollary~\ref{cor:trap}); and it gives a general criterion
-(Theorem~\ref{thm:closed}). A search finds no algorithm.
+(Theorem~\ref{thm:closed}). One consequence of the criterion needs no
+assumption on the moves: an algorithm fails if, on one side, some colour keeps
+and halves on intervals arbitrarily close to~$0$ (Lemma~\ref{lem:ochain}). A
+search finds no algorithm.
 
 \paragraph{Safe lights.} Section~\ref{sec:safe} leaves two colours. It proves
 that with safe lights no algorithm of class~$\mathcal{L}$ solves rendezvous,
@@ -856,7 +863,7 @@ file & content & lines \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
-\texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemma~\ref{lem:oneside} & $451$ \\
+\texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemmas~\ref{lem:ochain} and~\ref{lem:oneside} & $622$ \\
 \texttt{OrientedFlight.lean} & Definitions~\ref{def:flight} and~\ref{def:trap}, Theorem~\ref{thm:trap}, Corollary~\ref{cor:trap} & $1092$ \\
 \texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
 \texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $216$ \\
@@ -2459,7 +2466,9 @@ When the rule may read the side and the distance together, the results are
 partial. Three families of algorithms are refuted
 (Corollary~\ref{cor:osimple}, Theorems~\ref{thm:noreach}
 and~\ref{thm:flipmove}), and Theorem~\ref{thm:closed} gives a general
-criterion, in terms of \emph{macro-steps}. The strongest result is
+criterion, in terms of \emph{macro-steps}. Among its consequences is a
+keep-and-halve chain that stays on one side (Lemma~\ref{lem:ochain}). The
+strongest result is
 Theorem~\ref{thm:trap}: a three-move algorithm fails unless it has
 \emph{traps} at arbitrarily small distances. A trap is a pattern of four
 entries above a range of coordinates on which both colours flip
@@ -2537,7 +2546,9 @@ orientations.
   statement~\eqref{eq:half}, on which the relay rests, no longer follows.
 \item \emph{The chain.} A round of Lemma~\ref{lem:chain} ends with the two
   robots on swapped sides. Its proof would need arbitrarily small distances at
-  which the entries of both sides keep and halve.
+  which the entries of both sides keep and halve. Lemma~\ref{lem:ochain} has
+  a round that does not swap the robots; it needs entries that keep and halve
+  on intervals of coordinates, not at single ones.
 \item \emph{Stays.} The relay uses~\eqref{eq:half} whenever the frozen robot
   owes no move. Without it, the relay has other states to avoid besides the
   fatal one of Lemma~\ref{lem:relay}. For example: the frozen robot owes no
@@ -2695,8 +2706,8 @@ finitely many entries, and what it needs of them is its only hypothesis.
 
 \begin{definition}[Macro-steps]\label{def:macro}
 There is a macro-step from $[\kappa, y]$ to $[\kappa', y']$ in each of the
-following cases. In the last four, $\theta$ is any real with $0 < \theta \le
-1$; the adversary chooses it.
+following cases. Where a real $\theta$ appears, the adversary chooses it. In
+the escape, the stagger and the hop, $0 < \theta \le 1$.
 \begin{enumerate}
 \item \emph{Sync.} $\lambda_\kappa(y) \neq \frac12$, $\kappa' = \nu_\kappa(y)$
   and $y' = (1 - 2\lambda_\kappa(y))\,y$.
@@ -2719,10 +2730,14 @@ following cases. In the last four, $\theta$ is any real with $0 < \theta \le
   $(\kappa, -\theta y)$ and $(\kappa, -y)$ flip, with fractions $\lambda_2$ and
   $\lambda_3$; and $\lambda_2\theta + \lambda_3 \neq 1$. Then $\kappa' =
   \ov\kappa$ and $y' = (\lambda_2\theta + \lambda_3 - 1)\,y$.
+\item \emph{Chase.} The entry $(\kappa, y)$ keeps, with a fraction $\lambda$;
+  $\theta \neq 0$ and $1 - \lambda \le \theta \le 1$; the entry $(\kappa,
+  \theta y)$ keeps, with a fraction $\mu$; and $c = 1 - \lambda - \mu\theta
+  \neq 0$. Then $\kappa' = \kappa$ and $y' = c\,y$.
 \end{enumerate}
 \end{definition}
 
-Sync and solo are the simple steps of Lemma~\ref{lem:osimple}. The other four
+Sync and solo are the simple steps of Lemma~\ref{lem:osimple}. The other five
 are executions of the following shapes.
 
 \emph{Escape and window.} Both robots Look, and both head for the midpoint
@@ -2750,6 +2765,17 @@ keeps its colour too, and flies there. Robot $0$ lands and reads robot $1$ in
 flight at $-\theta y$; robot $1$ lands and reads robot $0$ inside its window at
 $-y$.
 
+\emph{Chase.} One robot Looks, keeps its colour and takes off for the point a
+fraction $\lambda$ of the way to the other. The second robot has not Looked
+yet. Seen from its place, the flight goes from the coordinate $y$ to the
+coordinate $(1 - \lambda)\,y$. The second robot Looks now, sees the first in
+flight at the coordinate $\theta y$, keeps its colour too, and heads for the
+point a fraction $\mu$ of the way to where it saw it. Then both land. When both
+entries halve, $y' = \frac12 (1 - \theta)\,y$ with $\frac12 \le \theta < 1$:
+the robots are closer and on the sides they started on. In an escape, and in a
+round of Lemma~\ref{lem:chain}, the robot that reads the flight stands on the
+midpoint, and the robots end on swapped sides.
+
 In each case the final condition of the definition says that the two robots
 end at different points, and one checks that no intermediate configuration is
 gathered: when the robots stand together, one of them still owes a move.
@@ -2771,6 +2797,61 @@ is, robot $1$ does.
 Nothing is assumed about the moves of $A$ here: the fractions in
 Definition~\ref{def:macro} are arbitrary reals. Lemma~\ref{lem:osimple} is the
 case where $G$ is closed under sync and solo steps alone.
+
+A set closed under chase steps gives back the keep-and-halve chain of
+Lemma~\ref{lem:chain}, on one side.
+
+\begin{lemma}[Keep-and-halve chain on one side]\label{lem:ochain}
+Let $\kappa$ be a colour and $\sigma$ a side. Suppose that for every
+$\varepsilon > 0$ there are reals $0 < u < v \le \varepsilon$ such that the
+entry $(\kappa, y)$ keeps and halves at every coordinate $y$ on the side
+$\sigma$ with $u \le |y| \le v$. Then $A$ does not solve rendezvous with
+mirror frames. In the execution, both robots have colour $\kappa$ throughout
+and never change sides, no Look reads a light during a write, and no flight is
+read twice.
+\end{lemma}
+
+\begin{proof}
+Call $v > 0$ a \emph{top} if, for some $u < v$, the entry $(\kappa, y)$ keeps
+and halves at every $y$ on the side $\sigma$ with $u \le |y| \le v$. By
+hypothesis there are tops below every $\varepsilon > 0$. Let $G$ be the set of
+pairs $(\kappa, y)$ with $y$ on the side $\sigma$ and $|y|$ a top. Take such a
+pair, with $v = |y|$ and $u$ as above; we may assume $u \ge v/2$. Choose a top
+$v' \le (v - u)/2$ and let $\theta = 1 - 2v'/v$. Then $u \le \theta v < v$,
+so the entry $(\kappa, \theta y)$ keeps and halves, and $\frac12 \le \theta <
+1$. The chase with this $\theta$ leads from $[\kappa, y]$ to $[\kappa, \frac12
+(1 - \theta)\,y]$. The new coordinate is on the side $\sigma$ and its absolute
+value is $v'$, so the pair is in $G$, and Theorem~\ref{thm:closed} applies.
+\end{proof}
+
+Like Lemma~\ref{lem:chain}, this assumes nothing about the other entries of the
+algorithm, and not that it has three moves. Unlike it, it reads each flight
+once: a Look still sees a robot at an interior point of its path, but no two
+Looks see one flight at points out of order. In one respect it asks for more:
+intervals of coordinates at which $\kappa$ keeps and halves, where
+Lemma~\ref{lem:chain} needs single distances. The adversary decides how close
+the robots end through $\theta$, and $\theta y$ must be a coordinate at which
+$\kappa$ keeps and halves, just below $y$. We do not know whether single
+coordinates are enough.
+
+\begin{corollary}\label{cor:ochain}
+Let $\kappa$ be a colour, $\sigma$ a side and $0 < q < 1$. Suppose that
+$\nu_\kappa(qy) = \nu_\kappa(y)$ and $\lambda_\kappa(qy) = \lambda_\kappa(y)$
+for every $y$ on the side $\sigma$, and that for some $0 < u < v$ the entry
+$(\kappa, y)$ keeps and halves at every such $y$ with $u \le |y| \le v$. Then
+$A$ does not solve rendezvous with mirror frames.
+\end{corollary}
+
+\begin{proof}
+For every $n$, the entry $(\kappa, y)$ keeps and halves when $y$ is on the
+side $\sigma$ and $q^n u \le |y| \le q^n v$, and $q^n v$ tends to $0$.
+\end{proof}
+
+A table that reads the colour, the side and the band of the distance, with $m$
+bands as in Section~\ref{sec:octave}, satisfies the first hypothesis with $q =
+2^{-m}$, and each of its entries holds on a whole octave. So such a table
+fails with mirror frames as soon as one of its entries keeps and halves,
+whatever $m$ and whatever its other entries.
 
 One family of tables needs a relay that never passes through a configuration
 $[\kappa, y]$.
@@ -3073,17 +3154,20 @@ of $A$, with the same configurations and with orientations $(1, -1)$.
 Whether every three-move algorithm fails with fixed frames when its rule reads
 both the side and the distance. By Corollary~\ref{cor:trap} a counter-example
 has moves that depend on the distance, and traps at arbitrarily small
-distances, on a side where both colours flip near~$0$.
+distances, on a side where both colours flip near~$0$. By
+Lemma~\ref{lem:ochain}, on neither side does one of its colours keep and
+halve on intervals arbitrarily close to~$0$.
 
 The script \texttt{proof/\allowbreak own\_\allowbreak colour\_\allowbreak
 search.py}, with the option \texttt{-{}-sides}, measures what is left out and
 tests it. It gives the robots mirror frames and lets a three-move table read
 the colour, the side and one of two distance bands as
 in Section~\ref{sec:octave}. The rows below count the tables to which each
-result applies, taking the results in this order. For Theorem~\ref{thm:closed}
-the script looks for a cycle of macro-steps, with $\theta$ in a fixed list of
-ten values; the pairs of such a cycle, and their multiples by powers of $4$,
-form a closed set.
+result applies, taking the results in this order. Corollary~\ref{cor:ochain}
+applies to a table as soon as one of its entries keeps and halves. For
+Theorem~\ref{thm:closed} the script looks for a cycle of macro-steps, with
+$\theta$ in a fixed list of ten values; the pairs of such a cycle, and their
+multiples by powers of $4$, form a closed set.
 \begin{center}
 \begin{tabular}{@{}lr@{}}
 \toprule
@@ -3095,20 +3179,23 @@ Theorem~\ref{thm:flipmove} & $80$ \\
 Corollary~\ref{cor:trap}(2), no bad pair & $64\,240$ \\
 Theorem~\ref{thm:trap}, a bad pair but no trap & $56\,704$ \\
 Lemma~\ref{lem:oneside} & $16$ \\
-Theorem~\ref{thm:closed}, a closed set found & $1\,680$ \\
-none of these & $256$ \\
+Corollary~\ref{cor:ochain}, an entry that keeps and halves & $1\,360$ \\
+Theorem~\ref{thm:closed}, a closed set found & $536$ \\
+none of these & $40$ \\
 \midrule
 all tables & $1\,679\,616$ \\
 refuted by the explorer & $1\,679\,616$ \\
 \bottomrule
 \end{tabular}
 \end{center}
-The $256$ tables left out form $32$ classes up to exchanging the colours,
+The $40$ tables left out form $5$ classes up to exchanging the colours,
 exchanging the sides and shifting the bands. In each of them one side has
 only entries that flip, with a bad pair in one band and two entries that reach
-in the other: every coordinate of the first band is a trap. Before
-Theorem~\ref{thm:trap} the results of this section left out $12\,120$ tables,
-and before Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside}, $122\,896$.
+in the other: every coordinate of the first band is a trap. On the other side
+some entry keeps, and every entry that keeps reaches. Before the chase and
+Lemma~\ref{lem:ochain} the results of this section left out $256$ tables, in
+$32$ classes; before Theorem~\ref{thm:trap}, $12\,120$ tables; and before
+Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside}, $122\,896$.
 The last row is the explorer of Section~\ref{sec:octave}, restricted to Looks
 that read the looking robot's own colour. It refutes every one of the
 $1\,679\,616$ tables, those left out included, each by its own execution.
@@ -3124,7 +3211,13 @@ stays, or with both colours staying in one band on one side
 $71\,032$ have an endless simple run (Lemma~\ref{lem:osimple}), and the
 explorer refutes each of the other $39\,560$ (option \texttt{-{}-traps}). So
 every table with one, two or three bands is refuted: by a theorem of this
-section unless it has a trap, and by the explorer otherwise. No three-move
+section unless it has a trap, and by the explorer otherwise. Many tables with
+a trap fall under a result of this section too. Among the $39\,560$,
+Corollary~\ref{cor:ochain} applies to $33\,560$ and
+Lemma~\ref{lem:oneside} to $16$, and the script finds a closed set of
+macro-steps for $5\,804$ (options \texttt{-{}-traps -{}-classify}). For the
+other $180$, as for the $5$ classes with two bands, the explorer is the only
+refutation. None of them has an entry that keeps and halves. No three-move
 table that resists the own-colour adversary is known. This is evidence that
 Theorem~\ref{thm:threeMoves} extends to fixed frames. It is not a proof.
 
@@ -3134,8 +3227,8 @@ read only their own colour: both robots idle at $y$ with the colour $t$, both
 idle at $y$ with the colour $\ov t$, and the stay at $y$. From each of them,
 no fair execution in which the robots read only their own colour avoids
 gathering: the proof of Theorem~\ref{thm:trap} shows no way out, and the
-explorer confirms that there is none in the $32$ classes above. A flight whose
-landing
+explorer confirms that there is none in the $32$ classes of tables with two
+bands mentioned above. A flight whose landing
 coordinate is $y$ and whose colour is $t$ is not always lost. If the idle
 robot stands on the starting point of the flight, it reads the flying robot
 halfway, at the coordinate $y/2$, and heads for the midpoint while the other
@@ -3185,6 +3278,13 @@ theorem no_mirror_of_closed (G : Colour → ℝ → Prop)
       ∃ κ' y', G κ' y' ∧ MStep A κ y κ' y') :
     ¬ SolvesRendezvousMirror δ A
 
+theorem no_mirror_of_keep_halve_intervals {σ : ℝ}
+    (hσ : σ = 1 ∨ σ = -1) {κ : Colour}
+    (h : ∀ ε, 0 < ε → ∃ u v, 0 < u ∧ u < v ∧ v ≤ ε ∧
+      ∀ x, u ≤ x → x ≤ v →
+        ncU A κ (σ * x) = κ ∧ lamU A κ (σ * x) = 1 / 2) :
+    ¬ SolvesRendezvousMirror δ A
+
 def BadPair (A : Algorithm) (t : Colour) (y : ℝ) : Prop :=
   ncU A t y = !t ∧ lamU A t y = 0 ∧
     ncU A (!t) y = t ∧ lamU A (!t) y = 1 / 2
@@ -3214,6 +3314,8 @@ Theorem~\ref{thm:flipmove} & \texttt{no\_mirror\_of\_flip\_move\_zone} \\
 Proposition~\ref{prop:needs} & \texttt{threeMoves\_mirror\_necessary} \\
 Definition~\ref{def:macro} & \texttt{MStep} \\
 Theorem~\ref{thm:closed} & \texttt{no\_mirror\_of\_closed} \\
+Lemma~\ref{lem:ochain} & \texttt{no\_mirror\_of\_keep\_halve\_intervals} \\
+Corollary~\ref{cor:ochain} & \texttt{no\_mirror\_of\_keep\_halve\_scaling} \\
 Lemma~\ref{lem:oneside} & \texttt{no\_mirror\_of\_stay\_halve\_side} \\
 Definition~\ref{def:trap} & \texttt{BadPair}, \texttt{Trap} \\
 Theorem~\ref{thm:trap} & \texttt{no\_mirror\_of\_no\_trap} \\
@@ -3236,9 +3338,11 @@ fixedFrame\_\allowbreak of\_\allowbreak side\_\allowbreak only\_\allowbreak
 threeMoves} restate four of them for fixed frames with arbitrary $o$, and so
 do \texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
 no\_\allowbreak trap}, \texttt{no\_\allowbreak fixedFrame\_\allowbreak
-of\_\allowbreak never\_\allowbreak stay} and \texttt{no\_\allowbreak
+of\_\allowbreak never\_\allowbreak stay}, \texttt{no\_\allowbreak
 fixedFrame\_\allowbreak of\_\allowbreak side\_\allowbreak only\_\allowbreak
-moves}. The relay invariant of Theorem~\ref{thm:flipmove} is \texttt{RelayO},
+moves} and \texttt{no\_\allowbreak fixedFrame\_\allowbreak of\_\allowbreak
+keep\_\allowbreak halve\_\allowbreak intervals}. The relay invariant of
+Theorem~\ref{thm:flipmove} is \texttt{RelayO},
 and the step of its case~2 is \texttt{flightO}.
 
 The invariant of Theorem~\ref{thm:trap} is \texttt{FlightOrStay}, the union of
@@ -3261,7 +3365,10 @@ never gathers the robots, and it stops only at traps.
 
 \texttt{MStep} is an inductive relation with one constructor per macro-step,
 and \texttt{mstep\_seg} realises each of them by an explicit segment; those of
-the stagger and of the hop are twenty events long. The enumeration behind
+the stagger and of the hop are twenty events long, and that of the chase ten.
+In Lean the side of Lemma~\ref{lem:ochain} is a sign $\sigma = \pm 1$, and
+the proof is the one given above: the closed set, and
+\texttt{no\_mirror\_of\_closed}. The enumeration behind
 Theorem~\ref{thm:sideonly} is the theorem \texttt{cover}. A table is four
 values of a type with six constructors. A Boolean function,
 \texttt{coveredB}, computes whether one of the fifteen non-empty sets of nodes
@@ -3551,7 +3658,8 @@ only give the adversary more.
   (Theorem~\ref{thm:trap}); for the algorithms that have them the question is
   open. The other results for that model, Theorems~\ref{thm:noreach},
   \ref{thm:flipmove} and~\ref{thm:closed}, Corollary~\ref{cor:osimple} and
-  Lemma~\ref{lem:oneside}, do not settle it either. Class~$\mathcal{L}$ itself
+  Lemmas~\ref{lem:ochain} and~\ref{lem:oneside}, do not settle it either.
+  Class~$\mathcal{L}$ itself
   is covered in every one of these models (Corollary~\ref{cor:framefree}).
 \item Algorithms are deterministic. Randomised algorithms are not covered.
 \item Two conventions carry weight. A Look may read a robot in flight at an
@@ -3609,6 +3717,7 @@ echo 'import RegularLights
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone
 #print axioms RegularLights.no_mirror_of_closed
+#print axioms RegularLights.no_mirror_of_keep_halve_intervals
 #print axioms RegularLights.no_mirror_of_no_trap
 #print axioms RegularLights.no_mirror_of_side_only_threeMoves
 #print axioms RegularLights.no_oriented_threeMoves
@@ -3657,7 +3766,8 @@ python3 own_colour_search.py --m 2 --sides --classify   # 1 minute on 8 cores
 python3 own_colour_search.py --m 2 --sides              # 35 minutes
 python3 own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
 python3 own_colour_search.py --m 3 --sides --traps     # 5 hours on 6 cores
-python3 flight_check.py     # the adversary of Theorem 44 on random tables
+python3 own_colour_search.py --m 3 --sides --traps --classify   # 6 minutes
+python3 flight_check.py     # the adversary of Theorem 50 on random tables
 \end{lstlisting}
 
 \end{document}
