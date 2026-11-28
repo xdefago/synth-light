@@ -1,4 +1,4 @@
-import RegularLights.OrientedRelay
+import RegularLights.OrientedRuns
 
 /-!
 # Fixed frames: macro-steps between idle configurations
@@ -28,6 +28,10 @@ hypotheses.
   completes its move, the other takes off, and the first reads it in flight at
   an entry that keeps the colour. With a move to the midpoint this is `escape`.
   With a move to the other robot's place, the first to land follows the other.
+* `flySolo`, `flySync`: a robot takes off, alone or after both have Looked,
+  and a flight run (`FRun`, in `OrientedRuns.lean`) ends the flight, with any
+  number of Looks at it. Most of the steps above are the runs with at most one
+  such Look.
 
 `no_mirror_of_closed`: if some set of pairs `(κ, y)` is closed under
 macro-steps, the algorithm does not solve rendezvous with fixed frames.
@@ -198,7 +202,8 @@ lemma frames_followO (κ ν : Colour) (a b a' b' p D : ℝ) :
 other at the signed coordinate `y`, the adversary can reach both robots idle
 with colour `κ'` at the coordinate `y'`. The hypotheses of each step are the
 entries of `A` that it consults. In `escape`, `stagger`, `hop`, `chase` and
-`follow` the adversary chooses where a robot is seen in flight, through `θ`. -/
+`follow` the adversary chooses where a robot is seen in flight, through `θ`;
+in `flySolo` and `flySync`, through the coordinates of the flight run. -/
 inductive MStep (A : Algorithm) : Colour → ℝ → Colour → ℝ → Prop
   /-- Both robots Look at once; the entry does not head for the midpoint. -/
   | sync (κ : Colour) (y : ℝ) : lamU A κ y ≠ 1 / 2 →
@@ -251,6 +256,16 @@ inductive MStep (A : Algorithm) : Colour → ℝ → Colour → ℝ → Prop
       ncU A (ncU A κ y) (θ * y) = ncU A κ y →
       1 - 2 * lamU A κ y - lamU A (ncU A κ y) (θ * y) * θ ≠ 0 →
       MStep A κ y (ncU A κ y) ((1 - 2 * lamU A κ y - lamU A (ncU A κ y) (θ * y) * θ) * y)
+  /-- One robot keeps its colour and takes off, the other does nothing: a
+  flight from the coordinate `y` to `(1 - λ) * y`. A flight run ends it. -/
+  | flySolo (κ : Colour) (y : ℝ) {κ' : Colour} {y' : ℝ} : ncU A κ y = κ → lamU A κ y ≠ 0 →
+      FRun A κ y ((1 - lamU A κ y) * y) κ' y' → MStep A κ y κ' y'
+  /-- Both robots Look; one completes its move and the other takes off: a
+  flight from the coordinate `(1 - λ) * y` to `(1 - 2 * λ) * y`. A flight run
+  ends it. -/
+  | flySync (κ : Colour) (y : ℝ) {κ' : Colour} {y' : ℝ} : lamU A κ y ≠ 0 →
+      FRun A (ncU A κ y) ((1 - lamU A κ y) * y) ((1 - 2 * lamU A κ y) * y) κ' y' →
+      MStep A κ y κ' y'
 
 /-- A macro-step is realised by a segment, in which the prescribed robot `r`
 completes a cycle. Robot `0` stands at `a` and robot `1` at `b`. -/
@@ -476,6 +491,63 @@ lemma mstep_seg {κ κ' : Colour} {y y' : ℝ} (h : MStep A κ y κ' y') (a b : 
     refine ⟨followO κ _ a b a' b' p D, _, _, _, _, _, _, _, _, ok, hend, ?_, hs,
       by fin_cases r <;> simp [followO], frames_followO κ _ a b a' b' p D⟩
     rw [← hD, e1, ← ha', ← hb']; ring
+  | flySolo hk hl hrun =>
+    -- robot `r` takes off; the other is the idle robot of the flight
+    have hne : (b - a) * lamU A κ (b - a) ≠ 0 := mul_ne_zero hba hl
+    rcases fin2_cases r with rfl | rfl
+    · obtain ⟨ok1, end1⟩ := runSolo_ok (δ := δ) (A := A) 0 κ n0 n1 a b
+        (a + (b - a) * lamU A κ (b - a)) d0 l0 d1 l1 hab (by rw [co_zero]; exact hk)
+        (by rw [co_zero])
+      obtain ⟨l, a', b', n0', n1', d0', l0', d1', l1', ok2, end2, hy', hab', hem, hfr⟩ :=
+        frun_seg (δ := δ) hrun 0 a (a + (b - a) * lamU A κ (b - a)) b κ n1 _ d1 l1
+          (by simp) (by simp; ring) (fun h => hne (by linarith))
+      rw [← end1] at ok2 end2
+      refine ⟨runSolo 0 κ a b _ ++ l, a', b', n0', n1', d0', l0', d1', l1',
+        (SegOK_append _ _ _).2 ⟨ok1, ok2⟩, by rw [segEnd_append]; exact end2, hy', hab',
+        List.mem_append_right _ hem, ?_⟩
+      intro e he
+      rcases List.mem_append.1 he with h | h
+      · exact frames_runSolo 0 κ a b _ e h
+      · exact hfr e h
+    · have e0 : cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩ =
+          cfg2 1 ⟨b, κ, .look, n1, d1, l1⟩ ⟨a, κ, .look, n0, d0, l0⟩ := by
+        rw [cfg2_swap 0, other_zero]
+      rw [e0]
+      obtain ⟨ok1, end1⟩ := runSolo_ok (δ := δ) (A := A) 1 κ n1 n0 b a
+        (b + (a - b) * lamU A κ (b - a)) d1 l1 d0 l0 hab.symm (by rw [co_one]; exact hk)
+        (by rw [co_one])
+      obtain ⟨l, a', b', n0', n1', d0', l0', d1', l1', ok2, end2, hy', hab', hem, hfr⟩ :=
+        frun_seg (δ := δ) hrun 1 b (b + (a - b) * lamU A κ (b - a)) a κ n0 _ d0 l0
+          (by simp) (by simp; ring) (fun h => hne (by linarith))
+      rw [← end1] at ok2 end2
+      refine ⟨runSolo 1 κ b a _ ++ l, a', b', n0', n1', d0', l0', d1', l1',
+        (SegOK_append _ _ _).2 ⟨ok1, ok2⟩, by rw [segEnd_append]; exact end2, hy', hab',
+        List.mem_append_right _ hem, ?_⟩
+      intro e he
+      rcases List.mem_append.1 he with h | h
+      · exact frames_runSolo 1 κ b a _ e h
+      · exact hfr e h
+  | flySync hl hrun =>
+    -- robot `0` completes its move, to `a'`; robot `1` flies from `b` to `b'`
+    have hne : (b - a) * lamU A κ (b - a) ≠ 0 := mul_ne_zero hba hl
+    obtain ⟨ok1, end1⟩ := runSync_ok (δ := δ) (A := A) κ _ n0 n1 a b _ _ d0 l0 d1 l1 hab rfl
+      rfl rfl
+    have end1' := end1.trans (cfg2_swap 0 _ _)
+    rw [other_zero] at end1'
+    obtain ⟨l, a', b', n0', n1', d0', l0', d1', l1', ok2, end2, hy', hab', hem, hfr⟩ :=
+      frun_seg (δ := δ) hrun 1 b (b + (a - b) * lamU A κ (b - a))
+        (a + (b - a) * lamU A κ (b - a)) (ncU A κ (b - a)) (ncU A κ (b - a)) _ _ _
+        (by simp; ring) (by simp; ring) (fun h => hne (by linarith))
+    rw [← end1'] at ok2 end2
+    refine ⟨runSync κ a b _ _ ++ l, a', b', n0', n1', d0', l0', d1', l1',
+      (SegOK_append _ _ _).2 ⟨ok1, ok2⟩, by rw [segEnd_append]; exact end2, hy', hab', ?_, ?_⟩
+    · rcases fin2_cases r with rfl | rfl
+      · exact List.mem_append_left _ (by simp [runSync])
+      · exact List.mem_append_right _ hem
+    · intro e he
+      rcases List.mem_append.1 he with h | h
+      · exact frames_runSync κ a b _ _ e h
+      · exact hfr e h
 
 /-- **Closed sets of macro-steps.** Let `G` be a set of pairs (colour, signed
 coordinate), not empty, such that from every pair of `G` some macro-step leads

@@ -372,6 +372,10 @@ def classify_sides(same, m):
         return 'keep-and-halve chain on one side'
     if macro_closed(same, m):
         return 'closed set of macro-steps'
+    for depth in (1, 2):
+        if macro_closed(same, m, 1500,
+                        lambda *a: macro_steps(*a) + flight_steps(*a, depth)):
+            return 'closed set, with flight runs'
     return 'open'
 
 
@@ -433,9 +437,62 @@ def macro_steps(same, m, k, y):
     return out
 
 
-def macro_closed(same, m, cap=3000):
+def flight_reads(s, t, m):
+    """the coordinates at which the search lets the idle robot see a flight that goes from
+    the coordinate s to the coordinate t: the two ends, the middle and, in each octave of
+    two periods of bands, the lower end and the middle"""
+    lo, hi = min(s, t), max(s, t)
+    out = {s, t, (s + t) / 2}
+    j0 = fus.log2floor(max(abs(lo), abs(hi)))
+    for sg in (1, -1):
+        for j in range(j0, j0 - 2 * m - 2, -1):
+            for r in (F(1), F(3, 2)):
+                c = sg * r * fus.pow2(j)
+                if lo <= c <= hi:
+                    out.add(c)
+    out.discard(0)
+    return out
+
+
+def flight_steps(same, m, k, y, depth):
+    """the macro-steps `flySolo` and `flySync` of `MStep`: a robot takes off, and a flight run
+    (`FRun` in lean/RegularLights/OrientedRuns.lean) with at most `depth` reads ends the
+    flight. In a flight of colour k the idle robot sees the other go from the coordinate s to
+    the coordinate t."""
+    def ent(c, z):
+        nc, mv = same[c][2 * (fus.log2floor(abs(z)) % m) + (0 if z > 0 else 1)]
+        return nc == c, LAM[mv]
+    acc = set()
+
+    def run(k, s, t, d):
+        if t != 0:
+            acc.add((k, t))                              # land
+        if d == 0:
+            return
+        for c in flight_reads(s, t, m):
+            kp, mu = ent(k, c)
+            if kp:                                       # keep
+                run(k, s - mu * c, t - mu * c, d - 1)
+            elif t != 0:
+                kp3, l3 = ent(k, t)
+                if not kp3:
+                    if l3 != 0:                          # flipA
+                        run(1 - k, t - mu * c, (1 - l3) * t - mu * c, d - 1)
+                    if mu != 0:                          # flipB
+                        run(1 - k, (1 - l3) * t, (1 - l3) * t - mu * c, d - 1)
+
+    kp, lam = ent(k, y)
+    if lam != 0:
+        run(k if kp else 1 - k, (1 - lam) * y, (1 - 2 * lam) * y, depth)     # flySync
+        if kp:
+            run(k, y, (1 - lam) * y, depth)                                  # flySolo
+    return list(acc)
+
+
+def macro_closed(same, m, cap=3000, steps=None):
     """a cycle of macro-steps: its states, with their multiples by powers of 2^m, form a
     closed set in the sense of `no_mirror_of_closed`"""
+    steps = steps or macro_steps
     def norm(k, y):
         return k, y * fus.pow2(-m * (fus.log2floor(abs(y)) // m))
     index, order, adj = {}, [], []
@@ -449,7 +506,7 @@ def macro_closed(same, m, cap=3000):
     qi = 0
     while qi < len(order) and len(order) <= cap:
         k, y = order[qi]
-        for nk, ny in macro_steps(same, m, k, y):
+        for nk, ny in steps(same, m, k, y):
             st = norm(nk, ny)
             j = index.get(st)
             if j is None:

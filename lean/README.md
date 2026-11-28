@@ -190,6 +190,7 @@ frames").
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
 | `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
+| `OrientedRuns.lean` | Fixed frames: flight runs. One robot is in flight and the other Looks at it any number of times; the segments, and `frun_seg`. |
 | `OrientedSteps.lean` | Fixed frames: macro-steps between idle configurations, the closed-set criterion, the keep-and-halve chain on one side, and a relay that stays on one side. |
 | `OrientedFlight.lean` | Fixed frames: the adversary that keeps one robot in flight, the stay relay at a bad pair, and the theorem that a three-move solution needs a trap. |
 | `OrientedSide.lean` | Fixed frames: the three moves when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
@@ -742,7 +743,8 @@ The theorems above each assume something about a whole range of coordinates.
 A *macro-step* assumes only what it consults. Write `[κ, y]` for both robots
 idle with colour `κ`, seeing each other at the signed coordinate `y`.
 `MStep A κ y κ' y'` says that some gather-free segment leads from `[κ, y]` to
-`[κ', y']`. It has eight constructors:
+`[κ', y']`. It has ten constructors. The first eight consult a fixed number of
+entries:
 
 | Step | Entries consulted | What happens |
 |---|---|---|
@@ -765,6 +767,34 @@ entry flips. With `λ = 1` both robots head for each other's place, and the
 first to land sees the other leave and follows it; if it reaches the point
 where it saw it, the robots end at the distance `(1 - |θ|)·|y|`. This is the
 step that the last two-band tables needed (below).
+
+**Flight runs** (`OrientedRuns.lean`). The last two constructors, `flySolo`
+and `flySync`, let the adversary Look at one flight as often as it likes.
+Write `⟨κ; s → t⟩` for a configuration in which one robot is in flight and the
+other is idle, both with colour `κ`, the idle robot seeing the flight go from
+the coordinate `s` to the coordinate `t ≠ s`. `FRun A κ s t κ' y'` says that
+from `⟨κ; s → t⟩` the adversary can reach `[κ', y']`:
+
+| Constructor | Hypotheses | What happens | Then |
+|---|---|---|---|
+| `land` | `t ≠ 0` | the flying robot lands | `[κ, t]` |
+| `keep` | `c ≠ 0` between `s` and `t`; `(κ, c)` keeps, with fraction `μ` | the idle robot sees the other at `c` and completes a cycle | a run from `⟨κ; s - μ·c → t - μ·c⟩` |
+| `flipA` | `c` as above; `t ≠ 0`; `(κ, c)` and `(κ, t)` flip, with fractions `μ` and `λ ≠ 0` | the idle robot sees the other at `c`; the other lands and sees the first at `t`, before it begins its write; the first completes its move and the second takes off again | a run from `⟨!κ; t - μ·c → (1 - λ)·t - μ·c⟩` |
+| `flipB` | the same, with `μ ≠ 0` instead of `λ ≠ 0` | the same two Looks; the second completes its move and the first takes off | a run from `⟨!κ; (1 - λ)·t → (1 - λ)·t - μ·c⟩` |
+
+`MStep.flySync` starts a run after both robots have Looked and one has
+completed its move: from `[κ, y]`, with `(κ, y)` giving the colour `ν` and the
+fraction `λ ≠ 0`, a run from `⟨ν; (1 - λ)·y → (1 - 2λ)·y⟩`. `MStep.flySolo`
+starts one when a single robot has taken off: if `(κ, y)` keeps, a run from
+`⟨κ; y → (1 - λ)·y⟩`. `frun_seg` realises a run by a segment, by induction,
+whichever robot is in flight.
+
+With `λ ≠ 0`, `sync` and `solo` are a launch and a landing; `follow` (hence
+`escape`) and `chase` are a launch, one `keep` and a landing; `stagger` and
+`hop` are a launch, one flip and a landing, unless their last two entries both
+stay. So, `window` apart and up to these exceptions, the first eight
+constructors are flight steps with at most one Look at the flight. No Look of a flight run reads a light
+during a write: `window` is the only macro-step that uses regular lights.
 
 ```lean
 theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 0 ∧ G κ y)
@@ -947,7 +977,8 @@ side.
 `proof/own_colour_search.py --sides --classify` counts which theorem covers
 each three-move table that reads the colour, the side and one of two distance
 bands (the theorems are tried in this order; for the closed sets the script
-searches for a cycle of macro-steps, with `θ` in a fixed list):
+searches for a cycle of macro-steps, with `θ` in a fixed list, and then with
+flight runs of at most two Looks at each flight):
 
 | | two bands and side |
 |---|---:|
@@ -986,16 +1017,19 @@ both colours staying in one band on one side. 71 032 have an endless simple
 run, and `proof/own_colour_search.py --m 3 --sides --traps` refutes each of
 the other 39 560 by exploration (4 h 35 min on a busy 8-core laptop; the final
 checkpoint is `results/trap-tables-m3.json`). So every table with one, two or
-three bands is refuted, by a Lean theorem unless it has a trap and by the
-explorer otherwise. No counter-example is known. That is evidence, not proof.
+three bands is refuted by the explorer. No counter-example is known. That is
+evidence, not proof.
 
-Many tables with a trap fall under a theorem too.
+The Lean theorems now reach all these tables too.
 `proof/own_colour_search.py --m 3 --sides --traps --classify` (6 minutes on 8
-cores) classifies these 39 560 tables: 33 560 have an entry that keeps and
-halves (`no_mirror_of_keep_halve_scaling`), the script finds a closed set of
-macro-steps for 5 862, and the relay on one side applies to 16. That leaves
-122 tables with three bands for which the explorer is the only refutation.
-None of them has an entry that keeps and halves.
+cores) classifies the 39 560 tables: 33 560 have an entry that keeps and
+halves (`no_mirror_of_keep_halve_scaling`), the relay on one side applies to
+16, and the script finds a closed set for the other 5 984: for 5 862 with the
+first eight macro-steps, and for 122 with flight runs of at most two Looks at
+each flight. So no table with one, two or three bands is left uncovered. For
+the 5 984 tables, as for the 576 with two bands, the closed set comes from the
+script: Lean proves the criterion and every step, not each closed set. Nothing
+of the kind has been run with four bands or more.
 
 Two further questions are open. With a fixed orientation and free units,
 the three moves are settled, but algorithms whose four entries use other fractions
