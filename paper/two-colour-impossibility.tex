@@ -134,6 +134,102 @@ least three colours before it comes back. Both statements are proved in Lean,
 for arbitrary real fractions.
 \end{abstract}
 
+\begin{table}[!tp]
+\centering
+\footnotesize
+\caption{What is proved and what is open. \emph{Impossible}: for every
+$\delta$, some fair execution under \Async{} never reaches rendezvous. Two
+colours and regular lights unless a row says otherwise. Column \emph{Lean}:
+\checkmark{} proved in Lean; \emph{text}: proved in the text only;
+\emph{search}: evidence from a search, not a proof. Not covered
+(Section~\ref{sec:scope}): randomised algorithms, more than two robots or one
+dimension, and safe lights with three colours or more outside
+class~$\mathcal{L}$.}
+\label{tab:status}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{9.6cm}
+                >{\raggedright\arraybackslash}p{1.5cm}
+                >{\centering\arraybackslash}p{0.9cm}
+                >{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+algorithms & status & Lean & where \\
+\midrule
+\multicolumn{4}{@{}l}{\itshape Frames chosen by the adversary at every Look} \\
+any two-colour algorithm & impossible & \checkmark & Thm.~\ref{thm:main} \\
+the same, with safe lights & impossible & text & Sec.~\ref{sec:sharp} \\
+the same, with atomic lights; every solution flips both colours, one halving
+  and the other not reaching
+  & possible & text & Cor.~\ref{cor:atomic} \\
+the same, without Looks at a robot in flight (settled for
+  class~$\mathcal{L}$)
+  & open & -- & Sec.~\ref{sec:sharp} \\
+\midrule
+\multicolumn{4}{@{}l}{\itshape Class~$\mathcal{L}$, with fixed units, fixed orientation or fixed frames} \\
+every frame-free algorithm, in particular of class~$\mathcal{L}$
+  & impossible & \checkmark & Cor.~\ref{cor:framefree} \\
+\midrule
+\multicolumn{4}{@{}l}{\itshape Fixed units, orientation chosen at every Look; proved even for a common known unit (Section~\ref{sec:fixed})} \\
+three moves (\Stay, \ToHalf, \ToOther) at small distances, chosen together
+  with the next colour by the distance in any way
+  & impossible & \checkmark & Thm.~\ref{thm:threeMoves} \\
+fractions in $[0, 1]$ near $0$ or in $[0, 2)$ everywhere, each length of move
+  used at countably many distances only
+  & impossible & \checkmark & Thm.~\ref{thm:countable} \\
+fractions other than $1$, or lengths, in a countable field $K$ such as
+  $\mathbb{Q}$; includes steps of fixed length
+  & impossible & \checkmark & Thm.~\ref{thm:field} \\
+the same with \ToOther, unless a colour, on flipping, both stays and heads for
+  the other robot
+  & impossible & \checkmark & Thm.~\ref{thm:reach} \\
+the same with such a colour, if there the other colour steps off by a
+  fraction of $K$
+  & impossible & \checkmark & Thm.~\ref{thm:stepoff} \\
+at the distances $d/2^n$, one colour flips and halves and the other flips and
+  stays, reaches, or halves but not twice in a row; or four patterns of
+  period~$3$
+  & impossible & \checkmark & Thm.~\ref{thm:lattice} \\
+further families with arbitrary moves: flip zones, write window, in-flight
+  livelock, entries independent of the distance, \ldots
+  & impossible & \checkmark & Sec.~\ref{sec:beyond} \\
+quantized tables (steps of length $2^{\lfloor \log_2 x \rfloor}$ and half of
+  it) with up to $3$ distance bands
+  & impossible & \checkmark & Sec.~\ref{sec:octave} \\
+the same with $4$ bands or more
+  & open & search & Sec.~\ref{sec:octave} \\
+arbitrary algorithms; the simplest left out have a colour that, on flipping,
+  stays at some distances and heads for the other robot at others, where the
+  other colour steps off by a fixed length
+  & open & -- & Sec.~\ref{sec:beyond} \\
+\midrule
+\multicolumn{4}{@{}l}{\itshape Fixed orientation, unit chosen at every Look (Definition~\ref{def:orient})} \\
+three moves & impossible & \checkmark & Thm.~\ref{thm:orient} \\
+arbitrary fractions & open & -- & Sec.~\ref{sec:oopen} \\
+\midrule
+\multicolumn{4}{@{}l}{\itshape Fixed frames: fixed unit and orientation; proved even for mirror frames (Section~\ref{sec:oriented})} \\
+three moves, the rule reading the side but not the distance
+  & impossible & \checkmark & Thm.~\ref{thm:sideonly} \\
+three moves, the rule reading the side and the distance, with no trap at small
+  distances; in particular if it never stays
+  & impossible & \checkmark & Thm.~\ref{thm:trap}, Cor.~\ref{cor:trap} \\
+further families: fractions in $[0, 1)$, every entry near $0$ flipping with
+  \ToHalf{} or \ToOther, closed sets of macro-steps, \ldots
+  & impossible & \checkmark & Thms.~\ref{thm:noreach}, \ref{thm:flipmove}, \ref{thm:closed} \\
+the same with traps at arbitrarily small distances; every table with up to
+  $3$ bands is refuted
+  & open & search & Sec.~\ref{sec:oopen} \\
+arbitrary algorithms (this contains the open case with fixed units)
+  & open & -- & Sec.~\ref{sec:oopen} \\
+\midrule
+\multicolumn{4}{@{}l}{\itshape Any finite number of colours, class~$\mathcal{L}$ (Section~\ref{sec:safe})} \\
+safe lights & impossible & \checkmark & Thm.~\ref{thm:safe} \\
+regular lights, if $f(f(c)) = c$ for some colour $c$, where $f(c)$ is the next
+  colour on reading one's own colour~$c$; with three colours, $f$ must be a
+  $3$-cycle
+  & impossible & \checkmark & Thm.~\ref{thm:diag}, Cor.~\ref{cor:diag} \\
+regular lights, three colours & possible & -- & companion note \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \tableofcontents
 
 \section{Statement and context}
@@ -174,6 +270,9 @@ With atomic lights two colours are enough: Heriban, D\'efago and Tixeuil give
 such an algorithm, and among the rule-table algorithms there are $162$
 (Section~\ref{sec:sharp}). Theorem~\ref{thm:main} therefore isolates the
 regularity of the lights, not the number of colours, as the obstruction.
+
+Table~\ref{tab:status} lists, model by model, what this note proves and what
+it leaves open.
 
 \paragraph{What changed.} The first version of this note proved
 Theorem~\ref{thm:main} for the rule-table algorithms only: the three moves
@@ -525,7 +624,7 @@ lands at $a' = a + \lambda(b-a) \neq b$. Then $r_1$ lands at $b'' = b +
 \lambda(a' - b)$, and $b'' - a' = (1 - \lambda)^2 (b - a) \neq 0$. Both robots
 keep colour $\kappa$.
 \end{proof}
-
+ 
 \subsection{The in-flight livelock}\label{sec:flight}
 
 \begin{lemma}\label{lem:flight}
