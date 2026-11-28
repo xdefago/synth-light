@@ -742,7 +742,7 @@ The theorems above each assume something about a whole range of coordinates.
 A *macro-step* assumes only what it consults. Write `[κ, y]` for both robots
 idle with colour `κ`, seeing each other at the signed coordinate `y`.
 `MStep A κ y κ' y'` says that some gather-free segment leads from `[κ, y]` to
-`[κ', y']`. It has seven constructors:
+`[κ', y']`. It has eight constructors:
 
 | Step | Entries consulted | What happens |
 |---|---|---|
@@ -753,11 +753,18 @@ idle with colour `κ`, seeing each other at the signed coordinate `y`.
 | `stagger` | `(κ, y)` flips and reaches; `(!κ, -θ·y)` and `(!κ, -y)` flip | both head for each other's place; the first to land reads the other **in flight** on its way out, the other reads the first inside its window: two different coordinates, so two midpoint moves no longer collide |
 | `hop` | `(κ, y)` keeps and reaches; `(κ, -θ·y)` and `(κ, -y)` flip | the same after two moves that keep the colour |
 | `chase` | `(κ, y)` keeps, with fraction `λ`; `(κ, θ·y)` keeps, with fraction `μ` | one robot takes off; the other sees it **in flight** from its own place and takes off too; both land, at the coordinate `(1 - λ - μ·θ)·y` |
+| `follow` | `(κ, y)` gives the colour `ν` and the fraction `λ`; `(ν, θ·y)` keeps, with fraction `μ` | both Look; one completes its move, the other takes off; the first sees it **in flight**, keeps its colour and moves; the other lands, at the coordinate `(1 - 2λ - μ·θ)·y` |
 
 `θ ∈ (0, 1]` is the adversary's choice of where a robot is seen in flight; in
 `chase`, `1 - λ ≤ θ ≤ 1` and `θ ≠ 0`, since the flight goes from the coordinate
-`y` to `(1 - λ)·y`. The fractions are arbitrary reals: nothing here is specific
-to the three moves.
+`y` to `(1 - λ)·y`; in `follow`, `1 - 2λ ≤ θ ≤ 1 - λ` and `θ ≠ 0`. The
+fractions are arbitrary reals: nothing here is specific to the three moves.
+
+`follow` with `λ = 1/2` is `escape`, without the hypothesis that the first
+entry flips. With `λ = 1` both robots head for each other's place, and the
+first to land sees the other leave and follows it; if it reaches the point
+where it saw it, the robots end at the distance `(1 - |θ|)·|y|`. This is the
+step that the last two-band tables needed (below).
 
 ```lean
 theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 0 ∧ G κ y)
@@ -767,7 +774,8 @@ theorem no_mirror_of_closed (G : Colour → ℝ → Prop) (h0 : ∃ κ y, y ≠ 
 
 If some non-empty set of pairs `(κ, y)` is closed under macro-steps, the
 algorithm fails. `mstep_seg` realises each step by an explicit segment
-(`staggerO` and `hopO` are twenty events long, `chaseO` ten).
+(`staggerO` and `hopO` are twenty events long, `chaseO` ten, `followO`
+fifteen).
 
 **The keep-and-halve chain.** When both fractions are `1/2`, `chase` leads from
 `[κ, y]` to `[κ, (1 - θ)·y/2]`, with `1/2 ≤ θ < 1`: the colour and the side are
@@ -950,21 +958,25 @@ searches for a cycle of macro-steps, with `θ` in a fixed list):
 | `no_mirror_of_no_trap`, with a bad pair | 56 704 |
 | `no_mirror_of_stay_halve_side` | 16 |
 | `no_mirror_of_keep_halve_scaling`, an entry that keeps and halves | 1 360 |
-| `no_mirror_of_closed`, a closed set found | 536 |
-| not covered | 40 |
+| `no_mirror_of_closed`, a closed set found | 576 |
+| not covered | 0 |
 | all tables | 1 679 616 |
 
-The 40 uncovered tables form 5 classes up to exchanging the colours,
-exchanging the sides and shifting the bands. Each has a side on which every
-entry flips, with a bad pair in one band and both colours reaching in the
-other. On the other side some entry keeps the colour, and every entry that
-keeps it reaches the other robot. Before the `chase` step and
-`no_mirror_of_keep_halve_scaling` there were 256 uncovered tables, in 32
-classes; before `OrientedFlight.lean`, 12 120 tables; and before
-`OrientedSteps.lean`, 122 896.
+So every table with two bands is covered. The last to be covered were 40
+tables, in 5 classes up to exchanging the colours, exchanging the sides and
+shifting the bands. Each has a side on which every entry flips, with a bad
+pair in one band and both colours reaching in the other. On the other side
+some entry keeps the colour, and every entry that keeps it reaches the other
+robot. Their closed sets alternate a `hop`, from that entry to the side of the
+trap, and a `follow`, back from the band in which both colours reach. Before
+the `follow` step these 40 tables were uncovered; before the `chase` step and
+`no_mirror_of_keep_halve_scaling`, 256 tables, in 32 classes; before
+`OrientedFlight.lean`, 12 120 tables; and before `OrientedSteps.lean`,
+122 896. For the tables of the row "a closed set found", the closed set comes
+from the script: Lean proves the criterion, not each table.
 
 `proof/own_colour_search.py --sides` refutes every one of the 1 679 616 tables
-by exploration, the uncovered ones included.
+by exploration.
 
 With three bands (6^12 = 2 176 782 336 tables) the answer is exhaustive too,
 thanks to `no_mirror_of_no_trap`: only the tables with a trap are left. Up to
@@ -981,10 +993,9 @@ Many tables with a trap fall under a theorem too.
 `proof/own_colour_search.py --m 3 --sides --traps --classify` (6 minutes on 8
 cores) classifies these 39 560 tables: 33 560 have an entry that keeps and
 halves (`no_mirror_of_keep_halve_scaling`), the script finds a closed set of
-macro-steps for 5 804, and the relay on one side applies to 16. That leaves
-180 tables with three bands, and the 5 classes with two, for which the
-explorer is the only refutation. None of them has an entry that keeps and
-halves.
+macro-steps for 5 862, and the relay on one side applies to 16. That leaves
+122 tables with three bands for which the explorer is the only refutation.
+None of them has an entry that keeps and halves.
 
 Two further questions are open. With a fixed orientation and free units,
 the three moves are settled, but algorithms whose four entries use other fractions

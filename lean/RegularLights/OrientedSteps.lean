@@ -24,6 +24,10 @@ hypotheses.
 * `chase`: one robot keeps its colour and takes off; the other reads it in
   flight and keeps its colour too. It reads the flight from its own place, so
   two moves to the midpoint leave the robots on their sides.
+* `follow`: both robots Look and head for the same fraction of the way; one
+  completes its move, the other takes off, and the first reads it in flight at
+  an entry that keeps the colour. With a move to the midpoint this is `escape`.
+  With a move to the other robot's place, the first to land follows the other.
 
 `no_mirror_of_closed`: if some set of pairs `(κ, y)` is closed under
 macro-steps, the algorithm does not solve rendezvous with fixed frames.
@@ -147,13 +151,54 @@ lemma frames_chaseO (κ : Colour) (a b p : ℝ) :
     ∀ x ∈ chaseO A κ a b p, FixedFrame sg x := by
   simp [chaseO, FixedFrame, oLook]
 
+/-- The follow. Both robots, of colour `κ`, Look, and head for `a'` and `b'`.
+Robot `0` completes its move and robot `1` takes off. Robot `0`, now of colour
+`ν`, sees it **in flight** at `p`, keeps its colour and moves to `D`. Then
+robot `1` lands. -/
+def followO (κ ν : Colour) (a b a' b' p D : ℝ) : Seg :=
+  [(0, oLook 0 κ b a), (1, oLook 1 κ a b), (0, .bw), (0, .ew), (0, .bm a'), (0, .em),
+   (1, .bw), (1, .ew), (1, .bm b'),
+   (0, oLook 0 ν p a'), (0, .bw), (0, .ew), (0, .bm D), (0, .em),
+   (1, .em)]
+
+lemma followO_ok (κ ν n0 n1 : Colour) (a b a' b' p D d0 l0 d1 l1 : ℝ) (hab : a ≠ b)
+    (hν : ncU A κ (b - a) = ν)
+    (ha' : a + (b - a) * lamU A κ (b - a) = a') (hb' : b + (a - b) * lamU A κ (b - a) = b')
+    (hpa : p ≠ a') (hmin : min b b' ≤ p) (hmax : p ≤ max b b')
+    (hk : ncU A ν (p - a') = ν) (hD : a' + (p - a') * lamU A ν (p - a') = D)
+    (hsep : D ≠ b') :
+    SegOK δ A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩)
+        (followO κ ν a b a' b' p D) ∧
+      segEnd A (cfg2 0 ⟨a, κ, .look, n0, d0, l0⟩ ⟨b, κ, .look, n1, d1, l1⟩)
+          (followO κ ν a b a' b' p D) =
+        cfg2 0 ⟨D, ν, .look, ν, D, D⟩ ⟨b', ν, .look, ν, b', b'⟩ := by
+  have hba : b ≠ a := hab.symm
+  have hsep' := hsep.symm
+  -- robot `0` may land on the place of robot `1`, which then still owes its move
+  have h1 : a' = b → b' ≠ a' := by
+    intro hc h
+    have e1 : (b - a) * (lamU A κ (b - a) - 1) = 0 := by rw [← ha'] at hc; linarith
+    rcases mul_eq_zero.1 e1 with h3 | h3
+    · exact hab (by linarith)
+    · have e2 : lamU A κ (b - a) = 1 := by linarith
+      rw [e2] at hb'
+      exact hab (by linarith)
+  rcases eq_or_ne a' b with rfl | hc
+  · have h2 := h1 rfl
+    simp only [segsimp, followO, hab, hba, hν, ha', hb', hpa, hmin, hmax, hk, hD, hsep, hsep', h2]
+  · simp only [segsimp, followO, hab, hba, hν, ha', hb', hpa, hmin, hmax, hk, hD, hsep, hsep', hc]
+
+lemma frames_followO (κ ν : Colour) (a b a' b' p D : ℝ) :
+    ∀ x ∈ followO κ ν a b a' b' p D, FixedFrame sg x := by
+  simp [followO, FixedFrame, oLook]
+
 /-! ## Macro-steps -/
 
 /-- `MStep A κ y κ' y'`: from both robots idle with colour `κ`, seeing each
 other at the signed coordinate `y`, the adversary can reach both robots idle
 with colour `κ'` at the coordinate `y'`. The hypotheses of each step are the
-entries of `A` that it consults. In `escape`, `stagger`, `hop` and `chase` the
-adversary chooses where a robot is seen in flight, through `θ`. -/
+entries of `A` that it consults. In `escape`, `stagger`, `hop`, `chase` and
+`follow` the adversary chooses where a robot is seen in flight, through `θ`. -/
 inductive MStep (A : Algorithm) : Colour → ℝ → Colour → ℝ → Prop
   /-- Both robots Look at once; the entry does not head for the midpoint. -/
   | sync (κ : Colour) (y : ℝ) : lamU A κ y ≠ 1 / 2 →
@@ -195,6 +240,17 @@ inductive MStep (A : Algorithm) : Colour → ℝ → Colour → ℝ → Prop
   | chase (κ : Colour) (y θ : ℝ) : ncU A κ y = κ → 1 - lamU A κ y ≤ θ → θ ≤ 1 → θ ≠ 0 →
       ncU A κ (θ * y) = κ → 1 - lamU A κ y - lamU A κ (θ * y) * θ ≠ 0 →
       MStep A κ y κ ((1 - lamU A κ y - lamU A κ (θ * y) * θ) * y)
+  /-- Both robots Look, and head for the point a fraction `λ` of the way to
+  each other. One completes its move and the other takes off. The first sees it
+  in flight at the coordinate `θ * y`, anywhere between `(1 - λ) * y` (the
+  flight begins) and `(1 - 2 * λ) * y` (it ends), keeps the colour it now has,
+  and moves; then the other lands. With `λ = 1 / 2` this is `escape`, without
+  its hypothesis that the first entry flips. With `λ = 1` the robots swap
+  places first, and the first to land follows the other. -/
+  | follow (κ : Colour) (y θ : ℝ) : 1 - 2 * lamU A κ y ≤ θ → θ ≤ 1 - lamU A κ y → θ ≠ 0 →
+      ncU A (ncU A κ y) (θ * y) = ncU A κ y →
+      1 - 2 * lamU A κ y - lamU A (ncU A κ y) (θ * y) * θ ≠ 0 →
+      MStep A κ y (ncU A κ y) ((1 - 2 * lamU A κ y - lamU A (ncU A κ y) (θ * y) * θ) * y)
 
 /-- A macro-step is realised by a segment, in which the prescribed robot `r`
 completes a cycle. Robot `0` stands at `a` and robot `1` at `b`. -/
@@ -390,6 +446,36 @@ lemma mstep_seg {κ κ' : Colour} {y y' : ℝ} (h : MStep A κ y κ' y') (a b : 
     refine ⟨chaseO A κ a b p, _, _, _, _, _, _, _, _, ok, hend, ?_, hs,
       by fin_cases r <;> simp [chaseO], frames_chaseO κ a b p⟩
     rw [e1, hp]; ring
+  | follow θ hθ0 hθ1 hθ hk hsep =>
+    -- robot `0` moves to `a'`; from there it sees the flight of robot `1` from `b` to `b'`
+    obtain ⟨a', ha'⟩ : ∃ a', a + (b - a) * lamU A κ (b - a) = a' := ⟨_, rfl⟩
+    obtain ⟨b', hb'⟩ : ∃ b', b + (a - b) * lamU A κ (b - a) = b' := ⟨_, rfl⟩
+    obtain ⟨p, hp⟩ : ∃ p, p = a' + θ * (b - a) := ⟨_, rfl⟩
+    have e1 : p - a' = θ * (b - a) := by rw [hp]; ring
+    have hpa : p ≠ a' := fun h => mul_ne_zero hθ hba (by rw [← e1, h, sub_self])
+    have hmin : min b b' ≤ p := by
+      rw [hp, ← ha', ← hb']
+      rcases le_total a b with h | h
+      · exact (min_le_right _ _).trans (by nlinarith)
+      · exact (min_le_left _ _).trans (by nlinarith)
+    have hmax : p ≤ max b b' := by
+      rw [hp, ← ha', ← hb']
+      rcases le_total a b with h | h
+      · exact le_trans (by nlinarith) (le_max_left _ _)
+      · exact le_trans (by nlinarith) (le_max_right _ _)
+    obtain ⟨D, hD⟩ : ∃ D, a' + (p - a') * lamU A (ncU A κ (b - a)) (p - a') = D := ⟨_, rfl⟩
+    have hs : D ≠ b' := by
+      rw [← hD, e1, ← ha', ← hb']; intro h
+      have h3 : (b - a) * (1 - 2 * lamU A κ (b - a) -
+          lamU A (ncU A κ (b - a)) (θ * (b - a)) * θ) = 0 := by linear_combination -h
+      rcases mul_eq_zero.1 h3 with h | h
+      · exact hba h
+      · exact hsep h
+    obtain ⟨ok, hend⟩ := followO_ok (δ := δ) (A := A) κ _ n0 n1 a b a' b' p D d0 l0 d1 l1 hab rfl
+      ha' hb' hpa hmin hmax (by rw [e1]; exact hk) hD hs
+    refine ⟨followO κ _ a b a' b' p D, _, _, _, _, _, _, _, _, ok, hend, ?_, hs,
+      by fin_cases r <;> simp [followO], frames_followO κ _ a b a' b' p D⟩
+    rw [← hD, e1, ← ha', ← hb']; ring
 
 /-- **Closed sets of macro-steps.** Let `G` be a set of pairs (colour, signed
 coordinate), not empty, such that from every pair of `G` some macro-step leads

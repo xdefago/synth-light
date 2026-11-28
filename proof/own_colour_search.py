@@ -422,6 +422,14 @@ def macro_steps(same, m, k, y):
                 kp2, l2 = ent(k, th * y)
                 if kp2 and 1 - lam - l2 * th != 0:
                     out.append((k, (1 - lam - l2 * th) * y))
+    if lam != 0:                                         # follow: the flight is seen from the
+        nu = k if kp else 1 - k                          # coordinate (1 - lam) y to (1 - 2 lam) y
+        for f in [F(0)] + THETAS:
+            th = 1 - lam - f * lam
+            if th != 0:
+                kp2, l2 = ent(nu, th * y)
+                if kp2 and 1 - 2 * lam - l2 * th != 0:
+                    out.append((nu, (1 - 2 * lam - l2 * th) * y))
     return out
 
 

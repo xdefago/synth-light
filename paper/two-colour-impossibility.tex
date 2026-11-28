@@ -863,7 +863,7 @@ file & content & lines \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
-\texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemmas~\ref{lem:ochain} and~\ref{lem:oneside} & $622$ \\
+\texttt{OrientedSteps.lean} & Definition~\ref{def:macro}, Theorem~\ref{thm:closed}, Lemmas~\ref{lem:ochain} and~\ref{lem:oneside} & $708$ \\
 \texttt{OrientedFlight.lean} & Definitions~\ref{def:flight} and~\ref{def:trap}, Theorem~\ref{thm:trap}, Corollary~\ref{cor:trap} & $1092$ \\
 \texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
 \texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $216$ \\
@@ -2734,10 +2734,14 @@ the escape, the stagger and the hop, $0 < \theta \le 1$.
   $\theta \neq 0$ and $1 - \lambda \le \theta \le 1$; the entry $(\kappa,
   \theta y)$ keeps, with a fraction $\mu$; and $c = 1 - \lambda - \mu\theta
   \neq 0$. Then $\kappa' = \kappa$ and $y' = c\,y$.
+\item \emph{Follow.} Let $\nu = \nu_\kappa(y)$ and $\lambda =
+  \lambda_\kappa(y)$. $\theta \neq 0$ and $1 - 2\lambda \le \theta \le 1 -
+  \lambda$; the entry $(\nu, \theta y)$ keeps, with a fraction $\mu$; and $c =
+  1 - 2\lambda - \mu\theta \neq 0$. Then $\kappa' = \nu$ and $y' = c\,y$.
 \end{enumerate}
 \end{definition}
 
-Sync and solo are the simple steps of Lemma~\ref{lem:osimple}. The other five
+Sync and solo are the simple steps of Lemma~\ref{lem:osimple}. The other six
 are executions of the following shapes.
 
 \emph{Escape and window.} Both robots Look, and both head for the midpoint
@@ -2775,6 +2779,18 @@ entries halve, $y' = \frac12 (1 - \theta)\,y$ with $\frac12 \le \theta < 1$:
 the robots are closer and on the sides they started on. In an escape, and in a
 round of Lemma~\ref{lem:chain}, the robot that reads the flight stands on the
 midpoint, and the robots end on swapped sides.
+
+\emph{Follow.} Both robots Look. Both will take the colour $\nu$ and head for
+the point a fraction $\lambda$ of the way to the other. One moves there, and
+the other takes off. Seen from the new place of the first, the flight goes from
+the coordinate $(1 - \lambda)\,y$ to the coordinate $(1 - 2\lambda)\,y$. The
+first robot sees the second in flight at the coordinate $\theta y$, keeps its
+colour, and moves a fraction $\mu$ of the way to where it saw it. Then the
+second lands. With $\lambda = \frac12$ this is the escape, whether the entry
+$(\kappa, y)$ flips or keeps. With $\lambda = 1$ the robots first exchange
+their places: the first to land sees the other leave and follows it. If it
+reaches the point where it saw it, the robots end at the distance $(1 -
+|\theta|)\,|y|$, which the adversary chooses.
 
 In each case the final condition of the definition says that the two robots
 end at different points, and one checks that no intermediate configuration is
@@ -3180,25 +3196,30 @@ Corollary~\ref{cor:trap}(2), no bad pair & $64\,240$ \\
 Theorem~\ref{thm:trap}, a bad pair but no trap & $56\,704$ \\
 Lemma~\ref{lem:oneside} & $16$ \\
 Corollary~\ref{cor:ochain}, an entry that keeps and halves & $1\,360$ \\
-Theorem~\ref{thm:closed}, a closed set found & $536$ \\
-none of these & $40$ \\
+Theorem~\ref{thm:closed}, a closed set found & $576$ \\
+none of these & $0$ \\
 \midrule
 all tables & $1\,679\,616$ \\
 refuted by the explorer & $1\,679\,616$ \\
 \bottomrule
 \end{tabular}
 \end{center}
-The $40$ tables left out form $5$ classes up to exchanging the colours,
-exchanging the sides and shifting the bands. In each of them one side has
-only entries that flip, with a bad pair in one band and two entries that reach
-in the other: every coordinate of the first band is a trap. On the other side
-some entry keeps, and every entry that keeps reaches. Before the chase and
-Lemma~\ref{lem:ochain} the results of this section left out $256$ tables, in
+So no table with two bands is left out. The last to be covered were $40$
+tables, in $5$ classes up to exchanging the colours, exchanging the sides and
+shifting the bands. In each of them one side has only entries that flip, with
+a bad pair in one band and two entries that reach in the other: every
+coordinate of the first band is a trap. On the other side some entry keeps,
+and every entry that keeps reaches. Their closed sets alternate a hop, from
+that entry to the side of the trap, and a follow, back from the band whose two
+entries reach. Before the follow the results of this section left out these
+$40$ tables; before the chase and Lemma~\ref{lem:ochain}, $256$ tables, in
 $32$ classes; before Theorem~\ref{thm:trap}, $12\,120$ tables; and before
-Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside}, $122\,896$.
+Theorem~\ref{thm:closed} and Lemma~\ref{lem:oneside}, $122\,896$. For the
+tables of the row of Theorem~\ref{thm:closed}, the closed set comes from the
+script, and is not checked in Lean table by table.
 The last row is the explorer of Section~\ref{sec:octave}, restricted to Looks
 that read the looking robot's own colour. It refutes every one of the
-$1\,679\,616$ tables, those left out included, each by its own execution.
+$1\,679\,616$ tables, each by its own execution.
 
 With three bands there are $6^{12} = 2\,176\,782\,336$ tables, and
 Theorem~\ref{thm:trap} makes an exhaustive answer possible: only the tables
@@ -3212,12 +3233,12 @@ $71\,032$ have an endless simple run (Lemma~\ref{lem:osimple}), and the
 explorer refutes each of the other $39\,560$ (option \texttt{-{}-traps}). So
 every table with one, two or three bands is refuted: by a theorem of this
 section unless it has a trap, and by the explorer otherwise. Many tables with
-a trap fall under a result of this section too. Among the $39\,560$,
-Corollary~\ref{cor:ochain} applies to $33\,560$ and
-Lemma~\ref{lem:oneside} to $16$, and the script finds a closed set of
-macro-steps for $5\,804$ (options \texttt{-{}-traps -{}-classify}). For the
-other $180$, as for the $5$ classes with two bands, the explorer is the only
-refutation. None of them has an entry that keeps and halves. No three-move
+a trap fall under a result of this section too: with two bands, all of them.
+With three bands, among the $39\,560$, Corollary~\ref{cor:ochain} applies to
+$33\,560$ and Lemma~\ref{lem:oneside} to $16$, and the script finds a closed
+set of macro-steps for $5\,862$ (options \texttt{-{}-traps -{}-classify}).
+For the other $122$ the explorer is the only refutation. None of them has an
+entry that keeps and halves. No three-move
 table that resists the own-colour adversary is known. This is evidence that
 Theorem~\ref{thm:threeMoves} extends to fixed frames. It is not a proof.
 
@@ -3365,7 +3386,8 @@ never gathers the robots, and it stops only at traps.
 
 \texttt{MStep} is an inductive relation with one constructor per macro-step,
 and \texttt{mstep\_seg} realises each of them by an explicit segment; those of
-the stagger and of the hop are twenty events long, and that of the chase ten.
+the stagger and of the hop are twenty events long, that of the follow fifteen,
+and that of the chase ten.
 In Lean the side of Lemma~\ref{lem:ochain} is a sign $\sigma = \pm 1$, and
 the proof is the one given above: the closed set, and
 \texttt{no\_mirror\_of\_closed}. The enumeration behind
