@@ -1028,8 +1028,24 @@ halves (`no_mirror_of_keep_halve_scaling`), the relay on one side applies to
 first eight macro-steps, and for 122 with flight runs of at most two Looks at
 each flight. So no table with one, two or three bands is left uncovered. For
 the 5 984 tables, as for the 576 with two bands, the closed set comes from the
-script: Lean proves the criterion and every step, not each closed set. Nothing
-of the kind has been run with four bands or more.
+script: Lean proves the criterion and every step, not each closed set.
+
+With four bands there are 21 233 664 tables with a trap, counted in the same
+way. They have only been sampled:
+
+| | 1 000 000 drawn at random (`--sample 1000000 --seed 2`) | 20 000 drawn among those that need a closed set (`--sample 20000 --hard --seed 3`) |
+|---|---:|---:|
+| endless simple run | 722 599 | — |
+| `no_mirror_of_keep_halve_scaling` | 254 844 | — |
+| `no_mirror_of_stay_halve_side` | 8 | 4 |
+| closed set, first eight macro-steps | 22 476 | 19 912 |
+| closed set, with flight runs | 73 | 84 |
+| not covered | 0 | 0 |
+
+The second sample draws only tables with no endless simple run and no entry
+that keeps and halves: about one trap table in 44, so about 479 000 in all,
+of which the two samples hold some 42 500. The runs take 22 and 18 minutes on
+8 cores. Nothing has been run with five bands or more.
 
 Two further questions are open. With a fixed orientation and free units,
 the three moves are settled, but algorithms whose four entries use other fractions

@@ -18,9 +18,13 @@ Modes
   default        refute every same-colour table (up to colour swap and band shift)
   --no-flight    the same without in-flight reads: some tables survive
   --classify     which Lean theorem covers each table (no exploration). With --sides
-                 --traps: the same for the tables that contain a trap, up to symmetry
+                 --traps: the same for the tables that contain a trap, up to symmetry;
+                 `--sample N` draws N of them at random instead, and the tables that
+                 no theorem covers are printed
   --hard         with --sides --sample: draw only tables that the three results on
-                 whole ranges of coordinates leave out
+                 whole ranges of coordinates leave out; with --traps --classify --sample:
+                 only trap tables with no endless simple run and no entry that keeps
+                 and halves
   --traps        with --sides: explore every table that contains a trap, up to symmetry
                  (the only three-move tables that `no_mirror_of_no_trap` leaves).
                  `--checkpoint FILE` makes the run resumable.
@@ -53,6 +57,10 @@ Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
       python3 proof/own_colour_search.py --m 2 --sides --traps    # seconds
       python3 proof/own_colour_search.py --m 3 --sides --traps --classify   # 6 minutes on 8 cores
+      python3 proof/own_colour_search.py --m 4 --sides --traps --classify --sample 1000000 --seed 2
+                                                                  # 22 minutes on 8 cores
+      python3 proof/own_colour_search.py --m 4 --sides --traps --classify --sample 20000 --hard --seed 3
+                                                                  # 18 minutes on 8 cores
       python3 proof/own_colour_search.py --m 3 --sides --traps --checkpoint FILE   # hours
 """
 import argparse
@@ -339,20 +347,47 @@ def trap_tables(m):
     any entries that flip. The positive side is arbitrary. Tables with an entry that keeps and
     stays, or with a band and side in which both colours stay, are left out: they are refuted at
     once (`no_mirror_of_keep_stay`, `no_mirror_of_both_stay`)."""
+    pos_band, neg_band = trap_bands()
+    for neg in itertools.product(neg_band, repeat=m - 2):
+        for pos in itertools.product(pos_band, repeat=m):
+            yield trap_table(m, pos, neg)
+
+
+def trap_bands():
+    """the pairs of entries (of W, of B) allowed in a band of the positive side, and in a
+    band of the negative side other than the first and the last"""
     acts = [(c, mv) for c in (W, B) for mv in (S, H, O)]
     pos_band = [(eW, eB) for eW in acts for eB in acts
                 if eW != (W, S) and eB != (B, S) and not (eW[1] == S and eB[1] == S)]
     neg_band = [((B, a), (W, b)) for a in (S, H, O) for b in (S, H, O) if not (a == S and b == S)]
-    for neg in itertools.product(neg_band, repeat=m - 2):
-        for pos in itertools.product(pos_band, repeat=m):
-            same = [[None] * (2 * m), [None] * (2 * m)]
-            for b in range(m):
-                same[W][2 * b], same[B][2 * b] = pos[b]
-            same[W][1], same[B][1] = (B, S), (W, H)
-            same[W][2 * (m - 1) + 1], same[B][2 * (m - 1) + 1] = (B, O), (W, O)
-            for b in range(1, m - 1):
-                same[W][2 * b + 1], same[B][2 * b + 1] = neg[b - 1]
-            yield (tuple(same[W]), tuple(same[B]))
+    return pos_band, neg_band
+
+
+def trap_table(m, pos, neg):
+    same = [[None] * (2 * m), [None] * (2 * m)]
+    for b in range(m):
+        same[W][2 * b], same[B][2 * b] = pos[b]
+    same[W][1], same[B][1] = (B, S), (W, H)
+    same[W][2 * (m - 1) + 1], same[B][2 * (m - 1) + 1] = (B, O), (W, O)
+    for b in range(1, m - 1):
+        same[W][2 * b + 1], same[B][2 * b + 1] = neg[b - 1]
+    return (tuple(same[W]), tuple(same[B]))
+
+
+def random_trap_tables(m, n, seed, hard=False):
+    """n tables drawn uniformly, with replacement, among those of `trap_tables(m)`; with
+    `hard`, among those that have no endless simple run and no entry that keeps and halves,
+    which are the tables that need a closed set"""
+    rng = random.Random(seed)
+    pos_band, neg_band = trap_bands()
+    out = []
+    while len(out) < n:
+        t = trap_table(m, [rng.choice(pos_band) for _ in range(m)],
+                       [rng.choice(neg_band) for _ in range(m - 2)])
+        if hard and (keeps_and_halves(t, m) or classify_zone(t, m) != 'open'):
+            continue
+        out.append(t)
+    return out
 
 
 def classify_sides(same, m):
@@ -540,7 +575,8 @@ def macro_closed(same, m, cap=3000, steps=None):
 
 def classify_job(args):
     same, size, m = args
-    return classify_sides(same, m), size
+    c = classify_sides(same, m)
+    return c, size, (show(same, m) if c == 'open' else None)
 
 
 def init(m, moves, flight, sides, mono=False):
@@ -572,29 +608,41 @@ def main():
     if a.classify:
         cnt = {}
         ncls = {}
+        left = []
         n1 = a.m * (2 if a.sides else 1)
         if a.traps and not (a.sides and a.m >= 2 and a.moves == 'SHO'):
             sys.exit('--traps needs --sides, at least two bands and the three moves')
         if a.sides:
-            if a.traps:
+            if a.traps and a.sample:
+                jobs = [(same, 1, a.m)
+                        for same in random_trap_tables(a.m, a.sample, a.seed, a.hard)]
+            elif a.traps:
                 jobs = [(same, 1, a.m) for same in trap_tables(a.m)]
             else:
                 jobs = [(same, size, a.m) for same, size in side_orbits(a.m, acts)]
             with mp.Pool(a.procs, initializer=init,
                          initargs=(a.m, moves, not a.no_flight, a.sides, a.monotone)) as pool:
-                for c, size in pool.imap_unordered(classify_job, jobs, chunksize=64):
+                for c, size, text in pool.imap_unordered(classify_job, jobs, chunksize=64):
                     cnt[c] = cnt.get(c, 0) + size
                     ncls[c] = ncls.get(c, 0) + 1
+                    if text and a.traps:
+                        left.append(text)
         else:
             for combo in itertools.product(acts, repeat=2 * n1):
                 same = (combo[:n1], combo[n1:])
                 c = classify(same, a.m)
                 cnt[c] = cnt.get(c, 0) + 1
-        what = "same-colour tables with a trap, up to symmetry" if a.traps else "same-colour tables"
+        what = ("same-colour tables with a trap, drawn at random among those with no endless "
+                "simple run and no entry that keeps and halves" if a.traps and a.sample and a.hard
+                else "same-colour tables with a trap, drawn at random" if a.traps and a.sample
+                else "same-colour tables with a trap, up to symmetry" if a.traps
+                else "same-colour tables")
         print(f"m={a.m} sides={a.sides}: {sum(cnt.values())} {what}")
         for k, v in sorted(cnt.items(), key=lambda kv: -kv[1]):
             extra = f"  ({ncls[k]} classes)" if k in ncls and not a.traps else ""
             print(f"  {v:>9}  {k}{extra}")
+        for text in sorted(set(left)):
+            print(f"OPEN  {text}")
         return
     ncell = a.m * (2 if a.sides else 1)
     rng = random.Random(a.seed)
@@ -610,12 +658,14 @@ def main():
     elif a.traps:
         if not a.sides or a.m < 2 or a.moves != 'SHO':
             sys.exit('--traps needs --sides, at least two bands and the three moves')
-        every = list(trap_tables(a.m))
+        every = (random_trap_tables(a.m, a.sample, a.seed) if a.sample
+                 else list(trap_tables(a.m)))
         for t in every[:200]:
             assert has_trap(t, a.m)
         tabs = [t for t in every if classify_zone(t, a.m) == 'open']
-        what = (f"the {len(every)} same-colour tables with a trap (up to symmetry): "
-                f"{len(every) - len(tabs)} have an endless simple run, "
+        which = (f"{len(every)} same-colour tables with a trap, drawn at random" if a.sample
+                 else f"the {len(every)} same-colour tables with a trap (up to symmetry)")
+        what = (f"{which}: {len(every) - len(tabs)} have an endless simple run, "
                 f"the other {len(tabs)} are explored")
     elif a.sample:
         tabs = [tuple(tuple(rng.choice(acts) for _ in range(ncell)) for _ in (W, B))
