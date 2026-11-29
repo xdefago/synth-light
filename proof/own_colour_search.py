@@ -18,9 +18,10 @@ Modes
   default        refute every same-colour table (up to colour swap and band shift)
   --no-flight    the same without in-flight reads: some tables survive
   --classify     which Lean theorem covers each table (no exploration). With --sides
-                 --traps: the same for the tables that contain a trap, up to symmetry;
-                 `--sample N` draws N of them at random instead, and the tables that
-                 no theorem covers are printed
+                 --traps: the same for the tables that contain a trap, up to symmetry
+                 (`--checkpoint FILE` makes that run resumable); `--sample N` draws N
+                 of them at random instead. The tables that no theorem covers are
+                 printed
   --hard         with --sides --sample: draw only tables that the three results on
                  whole ranges of coordinates leave out; with --traps --classify --sample:
                  only trap tables with no endless simple run and no entry that keeps
@@ -52,15 +53,16 @@ Run:  python3 proof/own_colour_search.py --m 2
       python3 proof/own_colour_search.py --m 3 --classify
       python3 proof/own_colour_search.py --m 1 --sides
       python3 proof/own_colour_search.py --m 1 --sides --classify
-      python3 proof/own_colour_search.py --m 2 --sides --classify  # 5 minutes on 8 cores
+      python3 proof/own_colour_search.py --m 2 --sides --classify  # 20 seconds
       python3 proof/own_colour_search.py --m 2 --sides             # 35 minutes on 8 cores
       python3 proof/own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
       python3 proof/own_colour_search.py --m 2 --sides --traps    # seconds
-      python3 proof/own_colour_search.py --m 3 --sides --traps --classify   # 6 minutes on 8 cores
+      python3 proof/own_colour_search.py --m 3 --sides --traps --classify   # 7 seconds on 8 cores
+      python3 proof/own_colour_search.py --m 4 --sides --traps --classify   # 13 minutes on 8 cores
       python3 proof/own_colour_search.py --m 4 --sides --traps --classify --sample 1000000 --seed 2
-                                                                  # 22 minutes on 8 cores
+                                                                  # 1 minute on 8 cores
       python3 proof/own_colour_search.py --m 4 --sides --traps --classify --sample 20000 --hard --seed 3
-                                                                  # 18 minutes on 8 cores
+                                                                  # 30 seconds on 8 cores
       python3 proof/own_colour_search.py --m 3 --sides --traps --checkpoint FILE   # hours
 """
 import argparse
@@ -407,10 +409,11 @@ def classify_sides(same, m):
         return 'keep-and-halve chain on one side'
     if macro_closed(same, m):
         return 'closed set of macro-steps'
-    for depth in (1, 2):
+    for depth, most in ((1, 'one keep or flip'), (2, 'at most two keeps or flips'),
+                        (3, 'at most three keeps or flips')):
         if macro_closed(same, m, 1500,
                         lambda *a: macro_steps(*a) + flight_steps(*a, depth)):
-            return 'closed set, with flight runs'
+            return f'closed set, flight runs with {most}'
     return 'open'
 
 
@@ -526,7 +529,10 @@ def flight_steps(same, m, k, y, depth):
 
 def macro_closed(same, m, cap=3000, steps=None):
     """a cycle of macro-steps: its states, with their multiples by powers of 2^m, form a
-    closed set in the sense of `no_mirror_of_closed`"""
+    closed set in the sense of `no_mirror_of_closed`. The search expands states breadth
+    first, up to `cap` of them, and looks for a cycle among the expanded ones each time
+    their number doubles: a cycle found early is still there at the end, so the answer is
+    the one of a single look at the end."""
     steps = steps or macro_steps
     def norm(k, y):
         return k, y * fus.pow2(-m * (fus.log2floor(abs(y)) // m))
@@ -538,7 +544,32 @@ def macro_closed(same, m, cap=3000, steps=None):
                     st = norm(k, sg * y0 * fus.pow2(b))
                     if st not in index:
                         index[st] = len(order); order.append(st); adj.append([])
-    qi = 0
+
+    def cyclic(n):
+        colour = [0] * n
+        for r in range(n):
+            if colour[r]:
+                continue
+            stack = [(r, 0)]
+            colour[r] = 1
+            while stack:
+                v, pi = stack[-1]
+                if pi < len(adj[v]):
+                    stack[-1] = (v, pi + 1)
+                    w = adj[v][pi]
+                    if w >= n:
+                        continue
+                    if colour[w] == 1:
+                        return True
+                    if colour[w] == 0:
+                        colour[w] = 1
+                        stack.append((w, 0))
+                else:
+                    colour[v] = 2
+                    stack.pop()
+        return False
+
+    qi, look = 0, 8
     while qi < len(order) and len(order) <= cap:
         k, y = order[qi]
         for nk, ny in steps(same, m, k, y):
@@ -548,35 +579,39 @@ def macro_closed(same, m, cap=3000, steps=None):
                 j = len(order); index[st] = j; order.append(st); adj.append([])
             adj[qi].append(j)
         qi += 1
-    n = qi
-    colour = [0] * n
-    for r in range(n):
-        if colour[r]:
-            continue
-        stack = [(r, 0)]
-        colour[r] = 1
-        while stack:
-            v, pi = stack[-1]
-            if pi < len(adj[v]):
-                stack[-1] = (v, pi + 1)
-                w = adj[v][pi]
-                if w >= n:
-                    continue
-                if colour[w] == 1:
-                    return True
-                if colour[w] == 0:
-                    colour[w] = 1
-                    stack.append((w, 0))
-            else:
-                colour[v] = 2
-                stack.pop()
-    return False
+        if qi == look:
+            if cyclic(qi):
+                return True
+            look *= 2
+    return cyclic(qi)
 
 
 def classify_job(args):
     same, size, m = args
     c = classify_sides(same, m)
     return c, size, (show(same, m) if c == 'open' else None)
+
+
+def trap_units(m):
+    """the tables of `trap_tables(m)` cut into units of work: the bands of the negative
+    side and the first two bands of the positive side are fixed in a unit"""
+    pos_band, neg_band = trap_bands()
+    return [(m, neg, head) for neg in itertools.product(neg_band, repeat=m - 2)
+            for head in itertools.product(pos_band, repeat=2)]
+
+
+def classify_unit(args):
+    """classifies every table of a unit: the counts, and the tables that no theorem covers"""
+    m, neg, head = args
+    pos_band, _ = trap_bands()
+    cnt, left = {}, []
+    for tail in itertools.product(pos_band, repeat=m - 2):
+        same = trap_table(m, head + tail, neg)
+        c = classify_sides(same, m)
+        cnt[c] = cnt.get(c, 0) + 1
+        if c == 'open':
+            left.append(show(same, m))
+    return cnt, left
 
 
 def init(m, moves, flight, sides, mono=False):
@@ -617,11 +652,39 @@ def main():
                 jobs = [(same, 1, a.m)
                         for same in random_trap_tables(a.m, a.sample, a.seed, a.hard)]
             elif a.traps:
-                jobs = [(same, 1, a.m) for same in trap_tables(a.m)]
+                jobs = None
             else:
                 jobs = [(same, size, a.m) for same, size in side_orbits(a.m, acts)]
             with mp.Pool(a.procs, initializer=init,
                          initargs=(a.m, moves, not a.no_flight, a.sides, a.monotone)) as pool:
+                if jobs is None:
+                    units = trap_units(a.m)
+                    done, spent, t0 = 0, 0.0, time.time()
+                    key = {'what': f'trap tables m={a.m}', 'units': len(units), 'chunk': a.chunk}
+                    if a.checkpoint and os.path.exists(a.checkpoint):
+                        ck = json.load(open(a.checkpoint))
+                        if ck['key'] != key:
+                            sys.exit(f"{a.checkpoint} belongs to another run")
+                        done, spent, cnt, left = ck['done'], ck['seconds'], ck['cnt'], ck['left']
+                        print(f"resuming after {done} of {len(units)} units", flush=True)
+                    step = a.chunk if a.checkpoint else max(1, len(units))
+                    while done < len(units):
+                        part = units[done:done + step]
+                        for c1, l1 in pool.imap_unordered(classify_unit, part, chunksize=1):
+                            for c, v in c1.items():
+                                cnt[c] = cnt.get(c, 0) + v
+                            left.extend(l1)
+                        done += len(part)
+                        if a.checkpoint:
+                            total = spent + time.time() - t0
+                            tmp = a.checkpoint + '.tmp'
+                            with open(tmp, 'w') as fh:
+                                json.dump({'key': key, 'done': done, 'seconds': total,
+                                           'cnt': cnt, 'left': left}, fh)
+                            os.replace(tmp, a.checkpoint)
+                            print(f"  {done}/{len(units)} units, {sum(cnt.values())} tables, "
+                                  f"{len(left)} open, {total:.0f}s so far", flush=True)
+                    jobs = []
                 for c, size, text in pool.imap_unordered(classify_job, jobs, chunksize=64):
                     cnt[c] = cnt.get(c, 0) + size
                     ncls[c] = ncls.get(c, 0) + 1

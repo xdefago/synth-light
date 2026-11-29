@@ -124,8 +124,8 @@ place while the other flips and heads for the midpoint, such that at $y/2$ both
 colours flip and reach the other robot, and below $y/2$ both colours always
 flip. In particular a three-move algorithm fails if it never stays, or if its
 moves do not depend on the distance, whatever its colours do. An exhaustive
-search over the tables that read the side and one of two or three distance
-bands finds no algorithm.
+search over the tables that read the side and one of two, three or four
+distance bands finds no algorithm.
 
 A last section goes beyond two colours, for class~$\mathcal{L}$. With
 \emph{safe} lights, where a Look inside a write window may return any colour,
@@ -218,7 +218,7 @@ any moves, if on one side a colour keeps and halves on intervals arbitrarily
   close to~$0$; every band table with an entry that keeps and halves
   & impossible & \checkmark & Lem.~\ref{lem:ochain}, Cor.~\ref{cor:ochain} \\
 three moves with traps at arbitrarily small distances and no such intervals;
-  every table tried, with up to $4$ bands, has a closed set
+  every table with up to $4$ bands is refuted
   & open & search & Sec.~\ref{sec:oopen} \\
 arbitrary algorithms (this contains the open case with fixed units)
   & open & -- & Sec.~\ref{sec:oopen} \\
@@ -3245,8 +3245,9 @@ Theorem~\ref{thm:closed} the script looks for a cycle of macro-steps of
 Definition~\ref{def:macro}, with $\theta$ in a fixed list of ten values; the
 pairs of such a cycle, and their multiples by powers of $4$, form a closed
 set. If it finds none, it looks again with the flight steps of
-Definition~\ref{def:frun}, in runs that Look at each flight at most twice: at
-one of its ends, at its middle, or at one of two points of each octave.
+Definition~\ref{def:frun}, in flight runs that use rules (2) and (3) at most
+three times in all, with $c$ at an end of the flight, at its middle, or at
+one of two points of each octave.
 \begin{center}
 \begin{tabular}{@{}lr@{}}
 \toprule
@@ -3308,20 +3309,29 @@ applies with a closed set that comes from the script; Lean checks the theorem
 and every step, not each closed set.
 
 With four bands there are $21\,233\,664$ tables with a trap, counted in the
-same way. We have only sampled them. Among $1\,000\,000$ of them drawn at
-random (options \texttt{-{}-m 4 -{}-traps -{}-classify -{}-sample 1000000
--{}-seed 2}), $722\,599$ have an endless simple run,
-Corollary~\ref{cor:ochain} applies to $254\,844$ and
-Lemma~\ref{lem:oneside} to $8$, and the script finds a closed set for the
-other $22\,549$: for $22\,476$ with the steps of Definition~\ref{def:macro},
-and for $73$ with flight steps. None is left out. A second sample, of
-$20\,000$ tables drawn among those with no endless simple run and no entry
-that keeps and halves (option \texttt{-{}-hard}, seed $3$), gives the same
-answer: Lemma~\ref{lem:oneside} applies to $4$ of them, and the script finds a
-closed set for all the others, for $84$ of them with flight steps. About one
-table in $44$ is of that kind, so about $479\,000$ in all, and the two samples
-hold some $42\,500$ of them. With five bands or more nothing has been
-run. No three-move
+same way, and the script classifies all of them (options \texttt{-{}-m 4
+-{}-traps -{}-classify}). Of these, $15\,349\,184$ have an endless simple
+run, Corollary~\ref{cor:ochain} applies to $5\,404\,480$ and
+Lemma~\ref{lem:oneside} to $128$, and the script finds a closed set for the
+other $479\,872$: for $478\,087$ with the steps of
+Definition~\ref{def:macro}, and for $1\,785$ with flight steps. For $935$ of
+these, flight runs that use rules (2) and (3) once are enough, and for $849$,
+twice. One table needs them three times. Write $b = \lfloor \log_2 |y| \rfloor
+\bmod 4$ for the band of $y$. In this table \White{} flips in place, except at
+$y < 0$ with $b = 3$, where it flips and reaches. \Black{} always flips: at $y
+> 0$ it reaches if $b = 0$ and halves otherwise, and at $y < 0$ it halves if
+$b = 0$ and reaches otherwise. Its closed set is the set of pairs $(\Black,
+\frac98 \cdot 16^{-n})$, with one flight step of kind (a). From $[\Black,
+\frac98]$ both robots Look, and the flight is $\langle \White;\, 0 \to
+-\frac98 \rangle$. Three flips follow, with $c = -\frac{3}{64}$, $c =
+-\frac98$ and $c = -\frac{3}{64}$. They give $\langle \Black;\, -\frac98 \to
+-\frac{69}{64} \rangle$, then $\langle \White;\, -\frac{33}{64} \to
+\frac{3}{128} \rangle$, then $\langle \Black;\, \frac{3}{128} \to
+\frac{9}{128} \rangle$, and the robot lands at $[\Black, \frac{9}{128}]$,
+sixteen times closer. So the results of this section cover every table with up
+to four bands, on the same terms: for the $479\,872$ tables the closed set
+comes from the script. With five bands or more nothing has been run.
+No three-move
 table that resists the own-colour adversary is known. This is evidence that
 Theorem~\ref{thm:threeMoves} extends to fixed frames. It is not a proof.
 
@@ -3342,8 +3352,8 @@ flying robot comes towards the idle one from farther away, the idle robot
 reads only coordinates beyond $y$, and the algorithm can make all of them
 flip in place. So the adversary must not let such a flight arise, and the
 entries that decide this lie at coordinates it does not control. In a table
-with two or three bands it can always do so: the closed sets above never meet
-a dead end. We do not know how to do it in general, nor whether some algorithm
+with two, three or four bands it can always do so: the closed sets above never
+meet a dead end. We do not know how to do it in general, nor whether some algorithm
 with traps escapes every adversary.
 
 Two further questions are open. In the model of
@@ -3873,15 +3883,12 @@ python3 quantized_search.py --m 2 --no-flight
 # Section 10.7, fixed orientation
 python3 own_colour_search.py --m 1 --sides
 python3 own_colour_search.py --m 1 --sides --classify
-python3 own_colour_search.py --m 2 --sides --classify   # 1 minute on 8 cores
+python3 own_colour_search.py --m 2 --sides --classify   # 20 seconds
 python3 own_colour_search.py --m 2 --sides              # 35 minutes
 python3 own_colour_search.py --m 3 --sides --sample 20000 --hard --seed 11
 python3 own_colour_search.py --m 3 --sides --traps     # 5 hours on 6 cores
-python3 own_colour_search.py --m 3 --sides --traps --classify   # 6 minutes
-python3 own_colour_search.py --m 4 --sides --traps --classify \
-    --sample 1000000 --seed 2                           # 22 minutes
-python3 own_colour_search.py --m 4 --sides --traps --classify \
-    --sample 20000 --hard --seed 3                      # 18 minutes
+python3 own_colour_search.py --m 3 --sides --traps --classify   # 7 seconds
+python3 own_colour_search.py --m 4 --sides --traps --classify   # 13 minutes
 python3 flight_check.py     # the adversary of Theorem 51 on random tables
 \end{lstlisting}
 

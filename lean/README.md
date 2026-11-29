@@ -978,7 +978,7 @@ side.
 each three-move table that reads the colour, the side and one of two distance
 bands (the theorems are tried in this order; for the closed sets the script
 searches for a cycle of macro-steps, with `θ` in a fixed list, and then with
-flight runs of at most two Looks at each flight):
+flight runs of at most three `keep`, `flipA` or `flipB` steps):
 
 | | two bands and side |
 |---|---:|
@@ -1021,31 +1021,45 @@ three bands is refuted by the explorer. No counter-example is known. That is
 evidence, not proof.
 
 The Lean theorems now reach all these tables too.
-`proof/own_colour_search.py --m 3 --sides --traps --classify` (6 minutes on 8
+`proof/own_colour_search.py --m 3 --sides --traps --classify` (7 seconds on 8
 cores) classifies the 39 560 tables: 33 560 have an entry that keeps and
 halves (`no_mirror_of_keep_halve_scaling`), the relay on one side applies to
 16, and the script finds a closed set for the other 5 984: for 5 862 with the
-first eight macro-steps, and for 122 with flight runs of at most two Looks at
-each flight. So no table with one, two or three bands is left uncovered. For
+first eight macro-steps, and for 122 with flight runs (20 with one `keep` or
+flip step, 102 with two). So no table with one, two or three bands is left uncovered. For
 the 5 984 tables, as for the 576 with two bands, the closed set comes from the
 script: Lean proves the criterion and every step, not each closed set.
 
 With four bands there are 21 233 664 tables with a trap, counted in the same
-way. They have only been sampled:
+way, and `proof/own_colour_search.py --m 4 --sides --traps --classify`
+classifies them all (13 minutes on 8 cores; `--checkpoint FILE` makes the run
+resumable):
 
-| | 1 000 000 drawn at random (`--sample 1000000 --seed 2`) | 20 000 drawn among those that need a closed set (`--sample 20000 --hard --seed 3`) |
-|---|---:|---:|
-| endless simple run | 722 599 | — |
-| `no_mirror_of_keep_halve_scaling` | 254 844 | — |
-| `no_mirror_of_stay_halve_side` | 8 | 4 |
-| closed set, first eight macro-steps | 22 476 | 19 912 |
-| closed set, with flight runs | 73 | 84 |
-| not covered | 0 | 0 |
+| | four bands and side, tables with a trap |
+|---|---:|
+| endless simple run | 15 349 184 |
+| `no_mirror_of_keep_halve_scaling` | 5 404 480 |
+| `no_mirror_of_stay_halve_side` | 128 |
+| closed set, first eight macro-steps | 478 087 |
+| closed set, flight runs with one `keep` or flip step | 935 |
+| closed set, flight runs with two | 849 |
+| closed set, flight runs with three | 1 |
+| not covered | 0 |
 
-The second sample draws only tables with no endless simple run and no entry
-that keeps and halves: about one trap table in 44, so about 479 000 in all,
-of which the two samples hold some 42 500. The runs take 22 and 18 minutes on
-8 cores. Nothing has been run with five bands or more.
+So no table with up to four bands is left uncovered; for the 479 872 tables
+with a closed set, it comes from the script. One table needs a flight run
+with three steps. With `b = ⌊log₂ |y|⌋ mod 4`: White flips in place, except at
+`y < 0` with `b = 3`, where it flips and reaches; Black always flips, at
+`y > 0` it reaches if `b = 0` and halves otherwise, and at `y < 0` it halves
+if `b = 0` and reaches otherwise. Its closed set is `{(B, 9/8 · 16⁻ⁿ)}`:
+`flySync` from `[B, 9/8]` starts the run `⟨W; 0 → -9/8⟩`; `flipB` at
+`c = -3/64`, `flipA` at `c = -9/8` and `flipB` at `c = -3/64` lead to
+`⟨B; -9/8 → -69/64⟩`, `⟨W; -33/64 → 3/128⟩` and `⟨B; 3/128 → 9/128⟩`, which
+lands at `[B, 9/128]`.
+
+`--sample N` draws trap tables at random instead of enumerating them, and
+`--hard` only those with no endless simple run and no entry that keeps and
+halves. Nothing has been run with five bands or more.
 
 Two further questions are open. With a fixed orientation and free units,
 the three moves are settled, but algorithms whose four entries use other fractions

@@ -75,9 +75,10 @@ one colour flips in place while the other flips and heads for the midpoint,
 with both colours flipping and reaching at `y/2` and always flipping below
 `y/2`. So an algorithm that never stays fails, and so does one whose moves do
 not read the distance, whatever its colours do. A search refutes every table
-that reads the side and one, two or three distance bands. Of the 1,679,616
-tables with two bands, the Lean theorems cover all but 256; with three bands
-they cover every table without a trap, and the explorer refutes the others.
+that reads the side and one, two or three distance bands. With up to four
+bands, every table falls under a Lean theorem or has a closed set of
+macro-steps that a script finds (`RegularLights.no_mirror_of_closed` proves
+the criterion and every step, not each closed set).
 
 Section 11 leaves two colours, for class `L`. With *safe* lights no finite
 number of colours suffices (`RegularLights.Safe.no_classL_safe`), whatever the
