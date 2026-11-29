@@ -15,6 +15,7 @@ import RegularLights.OrientedRuns
 import RegularLights.OrientedSteps
 import RegularLights.OrientedFlight
 import RegularLights.OrientedSide
+import RegularLights.OrientedSideAny
 import RegularLights.OrientedOnly
 import RegularLights.ClassL
 import RegularLights.SafeLights
@@ -24,3 +25,8 @@ import RegularLights.LengthsReach
 import RegularLights.Lattice
 import RegularLights.LatticeHalve
 import RegularLights.LatticeCycles
+import RegularLights.FlightGame
+import RegularLights.FlightGameCheck
+import RegularLights.FlightGameSound
+import RegularLights.FlightGameCert
+import RegularLights.FlightGameMain

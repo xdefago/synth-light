@@ -63,22 +63,29 @@ table with up to three distance bands, and the theorems alone now refute them
 all.
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
-which side it sees its partner. That bit does not help: every algorithm whose
-same-colour moves are `Stay`/`ToHalf`/`ToOther`, chosen by colour and side,
-fails (`RegularLights.no_mirror_of_side_only_threeMoves`), and so do these
-three moves when each robot keeps its orientation and the adversary chooses the
-unit (`RegularLights.no_oriented_threeMoves`). When the rule reads the side
-and the distance together the question is open even for these three moves, but
-a solution is pinned down to one shape (`RegularLights.no_mirror_of_no_trap`):
+which side it sees its partner. That bit alone does not help: every algorithm
+whose same-colour rule reads the colour and the side but not the distance
+fails, whatever its moves (`RegularLights.no_mirror_of_side_only`), and so
+does every algorithm when each robot keeps its orientation and the adversary
+chooses the unit (`RegularLights.no_oriented`). When the rule reads the side
+and the distance together, a three-move solution is pinned down to one shape
+(`RegularLights.no_mirror_of_no_trap`):
 at arbitrarily small distances it must have a *trap*, a coordinate `y` at which
 one colour flips in place while the other flips and heads for the midpoint,
 with both colours flipping and reaching at `y/2` and always flipping below
 `y/2`. So an algorithm that never stays fails, and so does one whose moves do
-not read the distance, whatever its colours do. A search refutes every table
-that reads the side and one, two or three distance bands. With up to four
-bands, every table falls under a Lean theorem or has a closed set of
-macro-steps that a script finds (`RegularLights.no_mirror_of_closed` proves
-the criterion and every step, not each closed set).
+not read the distance, whatever its colours do. Traps do not help either:
+every three-move algorithm fails with fixed frames
+(`RegularLights.no_fixedFrame_threeMoves`). The case analysis behind this
+theorem has two real parameters. A script, `../proof/flight_cert.py`, writes
+it as 106 proof trees, and Lean's kernel checks them with a checker that is
+proved sound (`RegularLights.FG.cover_sound`). For other moves, with rules
+that read both the side and the distance, the question is open. Earlier searches
+agree: a search refutes every table that reads the side and one, two or three
+distance bands, and with up to five bands every table falls under a Lean
+theorem or has a closed set of macro-steps that a script finds
+(`RegularLights.no_mirror_of_closed` proves the criterion and every step, not
+each closed set).
 
 Section 11 leaves two colours, for class `L`. With *safe* lights no finite
 number of colours suffices (`RegularLights.Safe.no_classL_safe`), whatever the

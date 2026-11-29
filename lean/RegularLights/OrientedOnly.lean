@@ -1,4 +1,4 @@
-import RegularLights.OrientedSide
+import RegularLights.OrientedSideAny
 
 /-!
 # Fixed orientation, free units
@@ -11,9 +11,10 @@ The adversary still chooses the unit, and the origin, at every Look
 
 In that model distances carry no information, and every algorithm acts like a
 table with four same-colour entries: one per colour and per side on which the
-robot sees the other. So the case analysis of `OrientedSide.lean` settles the
-algorithms with the three moves (stay, midpoint, other robot):
-`no_oriented_threeMoves`.
+robot sees the other. So the case analysis of `OrientedSideAny.lean` settles
+every algorithm: `no_oriented`. Its special case for the three moves (stay,
+midpoint, other robot), `no_oriented_threeMoves`, came first, from
+`OrientedSide.lean`.
 
 The reduction goes through `scaleFree A`, the algorithm that rescales what it
 sees so that the other robot stands at distance `1` and then applies `A`. A Look
@@ -188,7 +189,13 @@ lemma SolvesRendezvousOriented.scaleFree (h : SolvesRendezvousOriented δ A) :
     rw [he]
     rfl
 
-/-! ## The theorem -/
+/-! ## The theorems -/
+
+/-- **Fixed orientation.** Let each robot keep its orientation, the adversary
+choosing the unit at every Look. Then no algorithm with two colours solves
+rendezvous. Nothing is assumed about the algorithm. -/
+theorem no_oriented : ¬ SolvesRendezvousOriented δ A :=
+  fun h => no_mirror_of_side_only sideOnly_scaleFree h.scaleFree
 
 /-- **Three moves with fixed orientation.** Let each robot keep its orientation,
 the adversary choosing the unit at every Look. Suppose that, when a robot reads
