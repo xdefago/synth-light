@@ -1049,8 +1049,10 @@ the frame with the same orientation and the distance as unit
 ### What is open with fixed frames
 
 With the three moves nothing: `no_fixedFrame_threeMoves` (see "Around the
-traps" below). For moves other than the three, with rules that read **both**
-the side and the distance, the question is open.
+traps" below). For fractions in `[0, 1]` whose displacements take each nonzero
+value countably often, a script answers (Theorem 63 of the note, not in Lean;
+see "Every fraction at once" below). For other moves, with rules that read
+**both** the side and the distance, the question is open.
 
 The searches of this section were made before that theorem and do not depend
 on it. They concern the three-move tables with a trap, the only ones that
@@ -1318,18 +1320,21 @@ simplex), and a last pass checks each tree again without searching.
 - With the hypothesis of `no_rendezvous_of_countable_lengths_near`, that each displacement
   other than 0 is taken at countably many coordinates (for instance rational
   fractions), funnels cannot exist and the adversary may read at generic
-  points of a path (`--countable`). The script then covers 168 of the 172
-  families of starts. The four that are left are the landings on an entry
-  that flips with a fraction strictly between 0 and 1, on a side whose entries
-  all flip. With the starts cut in eight parts (`--split`) six parts are
-  covered in each case (`s = 0`, `s = 1/2`, `1/2 < s < 1`, `1 < s < 2`,
-  `s = 2`, `s > 2`); the parts `s < 0` and `0 < s < 1/2` were not completed
-  (about 15 000 cuts each in 25 minutes, no table for the designer found). If
-  they are covered too, the argument of `no_mirror_threeMoves` gives the
-  impossibility for all fractions in `[0, 1]` whose displacements take each
-  nonzero value countably often. As it stands this is not established.
+  points of a path (`--countable`). The script then covers all 172 families
+  of starts: 164 in a minute (918 cuts, 6 097 nodes), and the eight landings
+  on an entry that flips with a fraction strictly between 0 and 1, which on a
+  side whose entries all flip take about 52 000 cuts and 170 000 nodes in
+  each of the two cases for the other side (an hour, with `--levels 0
+  --split`). With the argument of `no_mirror_threeMoves` this gives
+  Theorem 63 of the note: no algorithm whose same-colour fractions lie in
+  `[0, 1]` at small distances, with displacements that take each nonzero value
+  countably often, solves rendezvous with fixed frames. In particular for
+  rational fractions. This theorem is NOT in Lean: its case analysis is found
+  and checked by the script (exact arithmetic, a last pass that does not
+  search, and walks of each tree at random points with `--test`).
 
-A proof for every fraction in `[0, 1]` is missing.
+A proof for every fraction in `[0, 1]` is missing, and so is a formalisation
+of the countable case.
 
 Two questions are open. `no_mirror_of_no_trap` and `no_mirror_threeMoves` are
 for the fractions `0`, `1 / 2` and `1`: rules that read the distance with other fractions are

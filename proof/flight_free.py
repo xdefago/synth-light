@@ -68,22 +68,29 @@ Three modes.
                 countably many points avoid that value.
 
 Run:  python3 proof/flight_free.py --three         # 15 seconds on 8 cores
-      python3 proof/flight_free.py --no-funnel --skip "falls short"       # 7 minutes
+      python3 proof/flight_free.py --no-funnel --skip "falls short"       # half a minute
       python3 proof/flight_free.py --no-funnel --only "falls short" --sides NT,NT --budget 60
-      python3 proof/flight_free.py --countable --skip "falls short"       # 15 minutes
-      python3 proof/flight_free.py --countable --only "falls short" --levels 0 --split
+      python3 proof/flight_free.py --countable --skip "falls short" --test 500      # a minute
+      python3 proof/flight_free.py --countable --only "falls short" --levels 0 --split --test 1000
+                                                                          # an hour
       python3 proof/flight_free.py --corner [--countable]   # a lost flight: the designer holds
 
 Results. --three: 62 cuts, 1 040 nodes, every family covered. Any fraction, doomed by a
 trap only, without the landings on a flip that falls short: 164 families in the four cases
-of sides, 514 cuts, 3 770 nodes, all covered; on the landings on a flip that falls short
-the designer holds (the funnel). --countable: 172 families; the same 164 are covered (918
-cuts, 6 097 nodes), and the four landings on a flip that falls short on a side without
-trap, at once. The four others (sides AF,AF and AF,NT) are large. With --levels 0 --split,
-six of the eight parts of the starts are covered in each case (s = 0, s = 1/2,
-1/2 < s < 1, 1 < s < 2, s = 2, s > 2: 1 500 to 2 600 cuts and 4 700 to 8 000 nodes each,
-five to nine minutes); the parts s < 0 and 0 < s < 1/2 were not completed (about 15 000
-cuts each in 25 minutes, no hold found).
+of sides, 514 cuts, 3 770 nodes, all covered (half a minute on 8 cores); on the landings on
+a flip that falls short the designer holds (the funnel). --countable: all 172 families are
+covered. The same 164 take 918 cuts and 6 097 nodes (a minute). The eight landings on a
+flip that falls short are immediate on a side without trap; on a side whose entries all
+flip, with --levels 0 --split, they take about 52 000 cuts and 170 000 nodes in each of the
+two cases for the other side, with up to 14 parameters (the part s < 0 alone: 31 500 cuts,
+an hour on one core). So, with the proof of Theorem 59 of the note: no algorithm whose
+same-colour fractions lie in [0, 1] at small distances, with displacements that take each
+nonzero value countably often, solves rendezvous with fixed frames (Proposition 62 and
+Theorem 63 of the note; not in Lean).
+
+Checks: the last pass `verify`; --test N follows each tree at N random points with random
+entries (no failure; a tree followed with a wrong start or a wrong fact fails); --corner:
+from the lost flight of Remark 60 the designer holds in every mode.
 
 When a run is stopped, its workers must be stopped too:
       pkill -f flight_free.py; pkill -f multiprocessing.spawn
@@ -1677,6 +1684,94 @@ def verify(node, S, facts, reg, special):
     return tuple(tot)
 
 
+def walk(node, S, facts, pt, cons, rng):
+    """follow a certified tree at one point of the parameters, with one entry drawn at random
+    at each case, as a table would give it; every comparison met must hold at that point.
+    Returns the number of leaves reached. `cons`: the region the point must stay in"""
+    kind = node[0]
+    if kind == 'hold':
+        raise Fail('hold')
+    if kind == 'cut':
+        _, fk, j, parts = node
+        f = dict(fk)
+        if 0 in parts and rng.random() < 0.3:           # try the point of the part f = 0
+            rep = fscale({v: c for v, c in f.items() if v != j}, -1 / f[j])
+            pt2 = dict(pt)
+            pt2[j] = fval(rep, pt)
+            if all(fval(g, pt2) > 0 for g in cons):
+                del pt2[j]
+                facts0 = []
+                for x in facts:
+                    x = subst_fact(x, j, rep)
+                    if x not in facts0:
+                        facts0.append(x)
+                cons0 = [g for g in (fsubst(g, j, rep) for g in cons) if any(v for v in g)]
+                return walk(parts[0], fsubst(S, j, rep), facts0, pt2, cons0, rng)
+        v = fval(f, pt)
+        if v == 0:
+            return 0
+        sg = 1 if v > 0 else -1
+        return walk(parts[sg], S, facts, pt, cons + [fscale(f, sg)], rng)
+    if kind == 'gen':
+        _, th, yak, ybk, ph, child = node
+        ya, yb = dict(yak), dict(ybk)
+        va, vb = fval(ya, pt), fval(yb, pt)
+        sg = 1 if vb > va else -1
+        d = {th: F(1)}
+        pt = {**pt, th: va + F(rng.randint(1, 996), 997) * (vb - va)}
+        return walk(child, S, facts, pt, cons + [fscale(fadd(d, ya, -1), sg), fscale(fadd(yb, d, -1), sg)], rng)
+    ck = Check(S, facts, pt)
+    if kind == 'contra':
+        ck.contra()
+        return 1
+    if kind == 'idle':
+        ck.idle(node[1], set())
+        return 1
+    if kind == 'ask':
+        _, col, ykey, var, kids = node
+        y = dict(ykey)
+        sy = ck.ne(y)
+        kd = rng.choice(KINDS)
+        fact, val = ent_fact(col, ykey, y, kd, var, pt)
+        if val is not None:
+            d = {var: F(1)}
+            pt = {**pt, var: F(rng.randint(1, 996), 997) * fval(y, pt)}
+            cons = cons + [fscale(d, sy), fscale(fadd(y, d, -1), sy)]
+        return walk(kids[kd], S, facts + [fact], pt, cons, rng)
+    _, path, b, kids = node
+    k, s, t, sgt = ck.fly(path, b, set())
+    opts = doom_options(sgt)
+    return max(1, sum(walk(kids[o], S, add_facts(facts, doom_facts(o, k, s, t)), pt, cons, rng)
+                      for o in opts))
+
+
+def random_point(cons, rng):
+    """a random point of a region given at the start of a family"""
+    vs = sorted({v for g in cons for v in g if v})
+    for _ in range(2000):
+        pt = {v: F(rng.randint(-4000, 6000), 997) for v in vs}
+        if all(fval(g, pt) > 0 for g in cons):
+            return pt
+    return interior(cons, rng)
+
+
+def test_tree(tree, S, facts, cons, n, seed=5):
+    """n walks of the tree at random points: (walks done, leaves reached, failures)"""
+    rng = random.Random(seed)
+    done = leaves = bad = 0
+    first = ''
+    for _ in range(n):
+        try:
+            leaves += walk(tree, S, facts, random_point(cons, rng), list(cons), rng)
+            done += 1
+        except Resample:
+            pass
+        except (Fail, Split, KeyError) as e:
+            bad += 1
+            first = first or f'{type(e).__name__}: {e}'
+    return done, leaves, bad, first
+
+
 # ------------------------------------------------------------ the families of starts
 VS, VC, VD = 1, 2, 3                       # the start, the witness, the first given entry
 SF = {VS: F(1)}
@@ -1814,14 +1909,15 @@ def families(plus, minus, three, funnel=True):
 
 def job(args):
     (plus, minus, three, j, maxD, budget, verbose, check, funnel, generic, levels, ngen,
-     split) = args
+     split, ntest) = args
     sys.setrecursionlimit(200000)
     threading.stack_size(512 * 1024 * 1024)
     out = []
 
     def work():
-        global KINDS, NOTRAP, FUNNEL, GENERIC, LEVELS, NGEN, SPLIT
+        global KINDS, NOTRAP, FUNNEL, GENERIC, LEVELS, NGEN, SPLIT, VID
         LEVELS, NGEN, SPLIT = levels, ngen, split
+        VID = itertools.count(100)          # each family is then run in the same way
         KINDS = THREE if three else FREE
         NOTRAP = (plus == 'NT', minus == 'NT')
         FUNNEL = funnel and not three and not generic
@@ -1831,11 +1927,13 @@ def job(args):
         rank = {v: i for i, v in enumerate(sorted({v for g in cons for v in g if v}))}
         reg = Region(cons, interior(cons, st.rng), None, (rank, frozenset(), {}, {}))
         err = ''
-        ver = None
+        ver = tst = None
         try:
             tree = cover(S, facts, reg, special, st, 0)
             if check:
                 ver = verify(tree, S, facts, reg, special)
+            if ntest and not st.holds:
+                tst = test_tree(tree, S, facts, cons, ntest)
         except (Fail, Resample, Split) as e:
             err = f'{type(e).__name__}: {e}'[:200]
         holds = []
@@ -1845,7 +1943,8 @@ def job(args):
                          + '\n      start: ' + fstr(S2)
                          + ('\n' + g.table() if g is not None else '\n      (timeout)'))
         out.append((plus, minus, name, st.searches, st.cuts, st.nodes, st.leaves, st.looks,
-                    st.depth, st.maxvars, len(st.holds), holds, ver, time.time() - st.t0, err))
+                    st.depth, st.maxvars, len(st.holds), holds, ver, time.time() - st.t0, err,
+                    tst))
     th = threading.Thread(target=work)
     th.start()
     th.join()
@@ -1893,6 +1992,8 @@ def main():
     ap.add_argument('--split', action='store_true',
                     help='the starts in eight parts instead of two, to use more cores')
     ap.add_argument('--corner', action='store_true', help='a check on a flight that is lost')
+    ap.add_argument('--test', type=int, default=0,
+                    help='follow each tree at this many random points, with random entries')
     a = ap.parse_args()
     global SPLIT
     SPLIT = a.split
@@ -1910,13 +2011,18 @@ def main():
                 if a.only in fam[0] and not (a.skip and a.skip in fam[0]):
                     jobs.append((plus, minus, a.three, j, a.maxD, a.budget, a.verbose,
                                  not a.no_check, not a.no_funnel, a.countable,
-                                 tuple(int(x) for x in a.levels), a.ngen, a.split))
+                                 tuple(int(x) for x in a.levels), a.ngen, a.split, a.test))
     tot = [0] * 5
     bad = 0
+    tests = [0, 0, 0]
     t0 = time.time()
     with mp.Pool(a.procs) as pool:
         for (plus, minus, name, searches, cuts, nodes, leaves, lks, depth, nv, nh, holds, ver,
-             dt, err) in pool.imap_unordered(job, jobs):
+             dt, err, tst) in pool.imap_unordered(job, jobs):
+            if tst is not None:
+                tests = [x + y for x, y in zip(tests, tst[:3])]
+                if tst[2]:
+                    err += f' TEST FAILED {tst[2]} times: {tst[3]}'[:200]
             print(f'({plus},{minus}) {name:62} searches {searches:>5} cuts {cuts:>5} nodes '
                   f'{nodes:>6} Looks {lks:>6} params {nv:>2} holds {nh:>3} [{dt:.0f}s]'
                   + (f'  ERROR {err}' if err else '')
@@ -1929,6 +2035,9 @@ def main():
             bad += bool(err) or nh > 0
     print(f'all: {tot[0]} searches, {tot[1]} cuts, {tot[2]} nodes, {tot[3]} Looks, '
           f'{tot[4]} holds; {bad} families not covered  [{time.time() - t0:.0f}s]')
+    if a.test:
+        print(f'walks at random points: {tests[0]}, reaching {tests[1]} leaves; '
+              f'{tests[2]} failures')
 
 
 if __name__ == '__main__':

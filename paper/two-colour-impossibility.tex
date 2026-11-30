@@ -127,8 +127,13 @@ moves do not depend on the distance, whatever its colours do. Traps do not
 help either: every three-move algorithm fails with fixed frames. This too is
 proved in Lean. A script finds the case analysis, as proof trees over regions
 of two real parameters, and Lean's kernel checks the trees with a checker that
-is proved sound. For other moves, with rules that read both the side and the
-distance, the question is open.
+is proved sound. The same game, with the length of each move as a real
+parameter, extends this to every fraction in $[0, 1]$ at small distances,
+provided no length of move is used at uncountably many of them; for this last
+result the proof trees are checked by the script that finds them, not by Lean.
+Without the proviso the statement on which the proof rests is false, and for
+such moves, with rules that read both the side and the distance, the question
+is open.
 
 A last section goes beyond two colours, for class~$\mathcal{L}$. With
 \emph{safe} lights, where a Look inside a write window may return any colour,
@@ -221,6 +226,10 @@ any moves, if on one side a colour keeps and halves on intervals arbitrarily
   & impossible & \checkmark & Lem.~\ref{lem:ochain}, Cor.~\ref{cor:ochain} \\
 three moves, the rule reading the side and the distance in any way
   & impossible & \checkmark & Thm.~\ref{thm:three} \\
+fractions in $[0, 1]$ at small distances, each length of move used at
+  countably many coordinates (for instance rational fractions); the rule reads
+  the side and the distance in any way
+  & impossible & script & Thm.~\ref{thm:ccount} \\
 arbitrary algorithms (this contains the open case with fixed units)
   & open & -- & Sec.~\ref{sec:oopen} \\
 \midrule
@@ -350,8 +359,12 @@ Finally the three-move algorithms with traps fail too
 (Theorem~\ref{thm:three}): from a flight that does not lead into a trap, the
 adversary always reaches another one (Proposition~\ref{prop:game}). The case
 analysis behind this proposition is found by a script, which writes it as
-proof trees, and Lean's kernel checks the trees. For other moves the question
-is open.
+proof trees, and Lean's kernel checks the trees. With the displacement of
+each entry as a real parameter, the same game covers every fraction in $[0,
+1]$ whose displacements take each nonzero value countably often
+(Theorem~\ref{thm:ccount}); these trees are checked by the script that finds
+them, not by Lean. For other moves the question is open, and
+Remark~\ref{rem:funnel} shows where the argument stops.
 
 \paragraph{Safe lights.} Section~\ref{sec:safe} leaves two colours. It proves
 that with safe lights no algorithm of class~$\mathcal{L}$ solves rendezvous,
@@ -2492,8 +2505,11 @@ entries above a range of coordinates on which both colours flip
 (Definition~\ref{def:trap}). Section~\ref{sec:game} deals with the traps:
 Theorem~\ref{thm:three} is Theorem~\ref{thm:threeMoves} for fixed frames. Its
 proof is a case analysis that a script finds and Lean checks.
-Section~\ref{sec:oopen} says what is left open, and reports searches that
-refute every table they were given.
+Section~\ref{sec:cgame} plays the same game with other fractions, by a script
+only: it gives Theorem~\ref{thm:ccount}, for the fractions in $[0, 1]$ whose
+displacements are countably repeated, and a table that shows where the
+argument stops. Section~\ref{sec:oopen} says what is left open, and reports
+searches that refute every table they were given.
 
 \subsection{The model}
 
@@ -3621,12 +3637,257 @@ negative answer in general, and a positive one where each side has only
 entries that flip or has no trap, which is the case near~$0$ for an algorithm
 that has traps.
 
+\subsection{Other fractions}\label{sec:cgame}
+
+The game of Section~\ref{sec:game} is not tied to the three moves. This
+subsection plays it with other fractions in $[0, 1]$: first with one more
+fraction at a time, then with every fraction at once. The second version
+gives Theorem~\ref{thm:ccount}, the analogue for fixed frames of case~1 of
+Theorem~\ref{thm:countable}, and a table that shows why its hypothesis is
+needed (Remark~\ref{rem:funnel}). Its proof trees are found and checked by a
+script. They are not checked by Lean.
+
+\paragraph{More fractions.} The game of Section~\ref{sec:game} can be played
+with any finite set of fractions in $[0, 1]$, with one kind of entry that
+keeps and one that flips for each fraction. The script
+\texttt{proof/\allowbreak flight\_\allowbreak fractions.py} does so, with the
+proof trees and the checker of \texttt{flight\_\allowbreak cert.py}. This is a
+first step beyond the three moves. It is not in Lean. Three things change.
+\begin{itemize}
+\item The hypothesis that each side has only entries that flip, or has no
+  trap, is needed for every flight, not only for those that land on a trap.
+  With the fraction $\frac14$ and without this hypothesis, the designer holds
+  from the flights $\langle \White;\, s \to 1 \rangle$ with $s = \frac78,
+  \frac54, \frac32$ that land on an entry that flips and halves: its table has
+  entries that keep above traps, on their side.
+\item Both robots idle at an entry that flips with a new fraction is not an
+  outcome: the flight that starts there may be doomed. Case~1 of
+  Proposition~\ref{prop:game} becomes: the entry keeps, or it flips and
+  reaches, or it flips and stays while the entry of the other colour does one
+  of the two.
+\item The adversary must be able to read a robot in flight at the coordinates
+  where an entry is known to keep. With the three moves its read points
+  contain them. With the fraction $\frac13$ they do not. At a bad pair $y$
+  whose other colour flips with the fraction $\frac13$ at $y/2$, the toggling
+  colour can keep and halve at $y/3, y/6, \dots$ Step~(g) of the proof of
+  Theorem~\ref{thm:trap} gets the adversary out by a Look at the coordinate
+  $y/3$, which is not among the read points above; without it the designer
+  holds.
+\end{itemize}
+With these changes the adversary wins for every real start, in each of the
+four cases for the two sides:
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+fractions & regions & nodes & Looks \\
+\midrule
+$0, \frac13, \frac12, 1$ & $314$ & $16\,612$ & $16\,943$ \\
+$0, \frac14, \frac12, 1$ & $344$ & $22\,037$ & $21\,063$ \\
+$0, \frac12, \frac23, 1$ & $348$ & $27\,292$ & $24\,285$ \\
+$0, \frac12, \frac34, 1$ & $302$ & $15\,309$ & $14\,610$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+For each of these four sets, it follows that no algorithm whose same-colour
+fractions near~$0$ lie in the set solves rendezvous with fixed frames. The
+proof is that of Theorem~\ref{thm:three}, with one more case. If there is no
+trap near~$0$, no flight is doomed, and a flight starts from both robots idle
+unless the entry flips and halves, or flips and stays in a bad pair. And if
+every entry near~$0$ is of these two sorts, the algorithm has the three moves
+there, and Theorem~\ref{thm:three} applies. The proof trees are checked by the
+checker of the script, not by Lean. For the fraction $\frac15$, and for two
+new fractions at once ($\frac14$ and $\frac34$; $\frac13$ and $\frac23$;
+$\frac13$ and $\frac14$), the adversary wins the $816$ games played from
+sixteen starts; the covers of all real starts take longer and were not
+completed. Theorem~\ref{thm:ccount} below contains all these sets.
+
+\paragraph{Every fraction at once.} Each run above is for one set of
+fractions. A change of variable makes the game uniform in them. Describe the
+entry $(\kappa, y)$ by its \emph{displacement} $g_\kappa(y) = y\,
+\lambda_\kappa(y)$, as in Theorem~\ref{thm:countable}: a robot that uses the
+entry moves by $g_\kappa(y)$. A fraction in $[0, 1]$ is a displacement between
+$0$ and $y$, and the three moves are the displacements $0$, $y/2$ and $y$. Let
+the displacement of each entry that the game meets be a new real parameter.
+Then every coordinate is an affine form in the start $s$ and in these
+parameters, whatever the fractions are, and ``stays'', ``halves'' and
+``reaches'' are hyperplanes. The designer no longer chooses a fraction. A proof
+tree cases on whether an entry keeps or flips, and it cuts the space of
+parameters by a hyperplane when a comparison depends on them, as the trees of
+Section~\ref{sec:game} do for $s$ and $c$. One tree then holds for every
+fraction.
+
+The script \texttt{proof/\allowbreak flight\_\allowbreak free.py} plays this
+game. It finds a tree at one point of a region of parameters, checks it on the
+region, and cuts the region when a comparison does not hold on all of it; on
+the other parts it looks for a tree again, from the facts known at that node.
+A form is positive on a region exactly when it is a nonnegative constant plus
+a nonnegative combination of the forms that define the region, which a simplex
+in rational arithmetic decides. A last pass checks the whole tree again
+without searching. None of this is in Lean. Restricted to the three moves, the
+script covers every family of Section~\ref{sec:game} again, with $62$ cuts and
+$1\,040$ nodes.
+
+With every fraction of $[0, 1]$ allowed, the statement of
+Proposition~\ref{prop:game} is false, and the search finds why.
+
+\begin{remark}[A funnel]\label{rem:funnel}
+Let $\frac12 < s < 1$. Suppose that $\White$ flips with the displacement
+$\frac12$ at every coordinate $c$ with $s \le c \le 1$, so that $(\White, 1)$
+flips and halves; that $\Black$ flips at every coordinate of $(0, \frac12]$;
+and that $\White$ keeps, and moves, at every coordinate of $(0, \frac12]$.
+The positive side has no trap, since $\White$ keeps near~$0$, so the flight
+$\langle \White;\, s \to 1 \rangle$ is not doomed. But wherever the idle robot
+reads the other one, it flips and heads for the point at distance $\frac12$,
+which is the midpoint of its place and the landing point. The robot that lands
+can read the colour $\White$ only on the idle robot, at the coordinate~$1$,
+as long as that robot has not completed a write: it flips too, and heads for
+the same midpoint. If only one of them Looks, the two colours differ for good.
+The first to arrive at the midpoint has the colour $\Black$. To avoid
+gathering it must Look before the other one arrives. It reads that robot at a
+coordinate of $(0, \frac12]$, and flips back to $\White$. After that it can
+read $\White$ only through the write window of the other robot, at
+coordinates of $(0, \frac12]$, where it keeps. When that window closes the
+two colours differ for good. So no fair execution from this flight avoids
+gathering if every Look reads the looking robot's own colour, away from the
+other robot.
+\end{remark}
+
+The fractions of this table are $1/(2c)$ on a whole interval: the idle robot
+moves by an absolute length, and has the same destination wherever it sees the
+other one. This is the difficulty that Section~\ref{sec:beyond} describes for
+fixed units, and reading a robot in flight at another point does not help.
+With the option \texttt{-{}-no-funnel} the script finds the table: the
+designer holds from flights that land on an entry that flips and halves, with
+the displacement $\frac12$ at each point of the path where the adversary
+reads. The other landings do not meet this. For every fraction of $[0, 1]$,
+the conclusion of Proposition~\ref{prop:cgame} below holds without its
+hypothesis on the displacements, for every flight that is not doomed and does
+not land on an entry that flips with a fraction strictly between $0$ and~$1$:
+$164$ families of starts in the four cases for the sides, $514$ cuts,
+$3\,770$ nodes. If the flights that a funnel makes lost count as doomed too,
+the search does not end on the landings that are left: the designer combines
+funnels and traps there.
+
+Theorem~\ref{thm:countable} suggests the hypothesis under which a funnel
+cannot exist: for each colour $\kappa$, $g_\kappa$ takes each value $\ell \neq
+0$ at countably many coordinates. It holds when the fractions take countably
+many values, for instance when they are rational. The adversary can then read
+a robot in flight at a \emph{generic} point of its path. Its coordinate is one
+more parameter $\theta$ of the tree, between the coordinates of the two ends,
+and the tree must hold for every $\theta$ outside a countable set. So a cut
+leaves out the part $f = 0$ when that part would fix $\theta$, or the
+displacement of an entry at a coordinate that moves with $\theta$, to a value
+known before $\theta$ is chosen: all but countably many points of the path
+avoid that value. With this hypothesis the adversary wins.
+
+\begin{proposition}[From a flight that is not doomed, with countably repeated
+displacements]\label{prop:cgame}
+Let $R > 0$. Suppose that $0 \le \lambda_\kappa(y) \le 1$ for both colours and
+every $y$ with $0 < |y| < R$; that for each colour $\kappa$, $g_\kappa$ takes
+each value $\ell \neq 0$ at countably many of these $y$ only; that none of
+these entries keeps and stays, and at none of these coordinates both colours
+stay; and that on each side, either both colours flip at every such $y$, or
+there is no trap at any such $y$. Let $\langle \kappa;\, s \to t \rangle$ be a
+flight that is not doomed, with $t \neq 0$ and $|s|, |t|, |s - t| < R$. Then
+some finite execution from this flight, in which every Look is a mirror Look
+that reads the looking robot's own colour, has no gathered configuration and
+ends as in Proposition~\ref{prop:game}, with its case~1 replaced by: both
+robots are idle with a colour $\kappa'$ at a coordinate $y' \neq 0$, where the
+entry $(\kappa', y')$ keeps, or flips and reaches, or flips in place while
+the entry $(\ov{\kappa'}, y')$ keeps, or flips and reaches.
+\end{proposition}
+
+The proof is the set of trees that the script finds with the option
+\texttt{-{}-countable}, and that its last pass checks. It is not in Lean.
+There are $172$ families of starts in the four cases for the sides. The $164$
+families above take $918$ cuts and $6\,097$ nodes, in a minute on eight
+cores. The eight others are the landings on an entry that flips with a
+fraction strictly between $0$ and~$1$. On a side that has no trap they are
+immediate. On a side whose entries all flip they are much larger. With the
+starts cut in eight parts (option \texttt{-{}-split}) they take about
+$52\,000$ cuts and $170\,000$ nodes in each of the two cases for the other
+side, with up to $14$ parameters; the part $s < 0$ alone has $31\,500$ cuts,
+and runs for an hour.
+
+\begin{theorem}[Fixed frames, countably repeated
+displacements]\label{thm:ccount}
+Let $\varepsilon > 0$. Suppose that $0 \le \lambda_\kappa(y) \le 1$ for both
+colours and every $y$ with $0 < |y| \le \varepsilon$, and that for each colour
+$\kappa$, $g_\kappa$ takes each value $\ell \neq 0$ at countably many of these
+$y$ only. Then, for every $\delta$, $A$ does not solve rendezvous with mirror
+frames, and so not with fixed frames either. This holds in particular when the
+fractions $\lambda_\kappa(y)$ with $|y| \le \varepsilon$ take countably many
+values.
+\end{theorem}
+
+This is case~1 of Theorem~\ref{thm:countable} for fixed frames, and it
+contains Theorem~\ref{thm:three}. Unlike the other theorems of this note it is
+not formalised: it rests on Proposition~\ref{prop:cgame}, and so on the
+script.
+
+\begin{proof}
+Suppose that $A$ solves rendezvous with mirror frames. By
+Corollary~\ref{cor:osimple}, up to $\varepsilon$ no entry keeps and stays, and
+at no coordinate do both colours stay. A side that has a trap at some $y_1$
+with $|y_1| \le \varepsilon$ has only entries that flip up to $|y_1|/2$. Let
+$R$ be the smallest such $|y_1|/2$ over the two sides, or $\varepsilon$ if
+neither side has a trap. Below $R$ each side has only entries that flip, or
+has no trap. The fractions lie in $[0, 1]$, so no robot leaves the segment
+between the two starting points: if these are less than $R$ apart, every
+coordinate read is below $R$ in absolute value, and every flight has $|s|,
+|t|, |s - t| < R$.
+
+\emph{A first flight.} Let both robots start idle with a colour $\kappa$, at
+a coordinate $g$ with $0 < |g| < R$, and let $d = g_\kappa(g)$. If the entry
+$(\kappa, g)$ keeps and $d \neq g$, one robot Looks and takes off: the flight
+$\langle \kappa;\, g \to g - d \rangle$ is not doomed, because its first entry
+does not flip in place. If the entry reaches, steps (b) and (c) of the proof
+of Theorem~\ref{thm:trap} give a flight that starts at the coordinate~$0$, and
+such a flight is never doomed. If it flips with $d \notin \{0, g/2, g\}$,
+both robots Look, one completes its move and the other takes off: this is the
+flight $\langle \ov\kappa;\, g - d \to g - 2d \rangle$. If it is doomed, there
+is a trap at $y = g - 2d$, and $|y| < R$; the adversary then starts from both
+robots idle at the coordinate $y/2$, where the entries flip and reach. If the
+entry flips in place, the adversary starts with the colour $\ov\kappa$, whose
+entry at $g$ does not flip in place. One case is left: every entry below $R$
+flips and halves, or flips in place facing an entry that flips and halves.
+Then $A$ has the three moves below $R$, and Theorem~\ref{thm:three} applies.
+
+\emph{From a flight to the next.} Let $I$ be the set of the flights inside
+the segment, with $t \neq 0$, that are not doomed. From a flight of $I$,
+Proposition~\ref{prop:cgame} leads to another one, or to both robots idle as
+in its case~1. There a flight of $I$ starts as above: the entry keeps, or
+reaches; or it flips in place, both robots flip in place, and the entry of
+the other colour keeps or reaches. When one robot takes off alone the
+adversary chooses the one that has not completed a cycle since the previous
+flight, if there is one. The proof ends as that of Theorem~\ref{thm:three},
+with Lemma~\ref{lem:rounds}.
+\end{proof}
+
+Three checks were made on the script, besides its last pass. First, it follows
+each tree at random values of the parameters, and draws each entry at random
+as a table would give it (option \texttt{-{}-test}): every comparison met on
+the way must hold. None of the $82\,000$ walks made on the $164$ families fails. A tree followed with a wrong start or with a
+wrong fact does fail. Second, from the flight of Remark~\ref{rem:corner},
+which is lost, the designer holds in every mode (option \texttt{-{}-corner}).
+Third, with the three moves the script agrees with Section~\ref{sec:game}, as
+said above.
+
+What is missing: a proof for every fraction in $[0, 1]$, where the funnels
+must be met by other means than a flight; and a formalisation of
+Proposition~\ref{prop:cgame}, in which the forms of
+\texttt{FlightGameCheck.lean} would have one coefficient per parameter, and a
+generic point would need the countability argument. Fractions outside $[0,
+1]$ and steps of fixed length are untouched.
+
 \subsection{What is open}\label{sec:oopen}
 
-With the three moves, Theorem~\ref{thm:three} answers the question. For moves
-other than the three, with rules that read both the side and the distance, the
-question is open: see the end of this subsection. And no argument of this
-section gives the robots different units.
+With the three moves, Theorem~\ref{thm:three} answers the question, and
+Theorem~\ref{thm:ccount} extends the answer, by a computation that is not
+formalised, to the fractions in $[0, 1]$ whose displacements take each nonzero
+value countably often. For other moves, with rules that read both the side
+and the distance, the question is open. And no argument of this section gives
+the robots different units.
 
 The searches below were made before the proof of
 Section~\ref{sec:game} and do not depend on it. They concern the three-move
@@ -3754,168 +4015,17 @@ No three-move
 table resists the own-colour adversary, as Theorem~\ref{thm:three} says.
 
 Two questions are open. Theorems~\ref{thm:trap} and~\ref{thm:three} are for
-the fractions $0$, $\frac12$ and $1$. Definition~\ref{def:macro} and
-Theorem~\ref{thm:closed} apply to every fraction as they stand, and
-Theorem~\ref{thm:sideany} uses them so. But for rules that read the distance
-with other fractions, only the results that are not about the three moves
-apply, such as Theorem~\ref{thm:noreach} and Lemmas~\ref{lem:ochain}
+the fractions $0$, $\frac12$ and $1$, and Theorem~\ref{thm:ccount} for
+fractions in $[0, 1]$ with countably repeated displacements.
+Definition~\ref{def:macro} and Theorem~\ref{thm:closed} apply to every
+fraction as they stand, and Theorem~\ref{thm:sideany} uses them so. But for
+rules that read the distance with other moves, such as a displacement taken on
+a whole interval (Remark~\ref{rem:funnel}) or a fraction outside $[0, 1]$,
+only the results that are not about the three moves apply, such as
+Theorem~\ref{thm:noreach} and Lemmas~\ref{lem:ochain}
 and~\ref{lem:oneside}. And every execution of this
 section gives the robots mirror frames with a common unit: the adversary could
 also give them different units, which no argument here uses.
-
-\paragraph{More fractions.} The game of Section~\ref{sec:game} can be played
-with any finite set of fractions in $[0, 1]$, with one kind of entry that
-keeps and one that flips for each fraction. The script
-\texttt{proof/\allowbreak flight\_\allowbreak fractions.py} does so, with the
-proof trees and the checker of \texttt{flight\_\allowbreak cert.py}. This is a
-first step beyond the three moves. It is not in Lean. Three things change.
-\begin{itemize}
-\item The hypothesis that each side has only entries that flip, or has no
-  trap, is needed for every flight, not only for those that land on a trap.
-  With the fraction $\frac14$ and without this hypothesis, the designer holds
-  from the flights $\langle \White;\, s \to 1 \rangle$ with $s = \frac78,
-  \frac54, \frac32$ that land on an entry that flips and halves: its table has
-  entries that keep above traps, on their side.
-\item Both robots idle at an entry that flips with a new fraction is not an
-  outcome: the flight that starts there may be doomed. Case~1 of
-  Proposition~\ref{prop:game} becomes: the entry keeps, or it flips and
-  reaches, or it flips and stays while the entry of the other colour does one
-  of the two.
-\item The adversary must be able to read a robot in flight at the coordinates
-  where an entry is known to keep. With the three moves its read points
-  contain them. With the fraction $\frac13$ they do not. At a bad pair $y$
-  whose other colour flips with the fraction $\frac13$ at $y/2$, the toggling
-  colour can keep and halve at $y/3, y/6, \dots$ Step~(g) of the proof of
-  Theorem~\ref{thm:trap} gets the adversary out by a Look at the coordinate
-  $y/3$, which is not among the read points above; without it the designer
-  holds.
-\end{itemize}
-With these changes the adversary wins for every real start, in each of the
-four cases for the two sides:
-\begin{center}
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-fractions & regions & nodes & Looks \\
-\midrule
-$0, \frac13, \frac12, 1$ & $314$ & $16\,612$ & $16\,943$ \\
-$0, \frac14, \frac12, 1$ & $344$ & $22\,037$ & $21\,063$ \\
-$0, \frac12, \frac23, 1$ & $348$ & $27\,292$ & $24\,285$ \\
-$0, \frac12, \frac34, 1$ & $302$ & $15\,309$ & $14\,610$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-For each of these four sets, it follows that no algorithm whose same-colour
-fractions near~$0$ lie in the set solves rendezvous with fixed frames. The
-proof is that of Theorem~\ref{thm:three}, with one more case. If there is no
-trap near~$0$, no flight is doomed, and a flight starts from both robots idle
-unless the entry flips and halves, or flips and stays in a bad pair. And if
-every entry near~$0$ is of these two sorts, the algorithm has the three moves
-there, and Theorem~\ref{thm:three} applies. The proof trees are checked by the
-checker of the script, not by Lean. For the fraction $\frac15$, and for two
-new fractions at once ($\frac14$ and $\frac34$; $\frac13$ and $\frac23$;
-$\frac13$ and $\frac14$), the adversary wins the $816$ games played from
-sixteen starts; the covers of all real starts take longer and were not
-completed.
-
-\paragraph{Every fraction at once.} Each run above is for one set of
-fractions. A change of variable makes the game uniform in them. Describe the
-entry $(\kappa, y)$ by its \emph{displacement} $g_\kappa(y) = y\,
-\lambda_\kappa(y)$, as in Theorem~\ref{thm:countable}: a robot that uses the
-entry moves by $g_\kappa(y)$. A fraction in $[0, 1]$ is a displacement between
-$0$ and $y$, and the three moves are the displacements $0$, $y/2$ and $y$. Let
-the displacement of each entry that the game meets be a new real parameter.
-Then every coordinate is an affine form in the start $s$ and in these
-parameters, whatever the fractions are, and ``stays'', ``halves'' and
-``reaches'' are hyperplanes. The designer no longer chooses a fraction. A proof
-tree cases on whether an entry keeps or flips, and it cuts the space of
-parameters by a hyperplane when a comparison depends on them, as the trees of
-Section~\ref{sec:game} do for $s$ and $c$. One tree then holds for every
-fraction.
-
-The script \texttt{proof/\allowbreak flight\_\allowbreak free.py} plays this
-game. It finds a tree at one point of a region of parameters, checks it on the
-region, and cuts the region when a comparison does not hold on all of it; on
-the other parts it looks for a tree again, from the facts known at that node.
-A form is positive on a region exactly when it is a nonnegative constant plus
-a nonnegative combination of the forms that define the region, which a simplex
-in rational arithmetic decides. A last pass checks the whole tree again
-without searching. None of this is in Lean. Restricted to the three moves, the
-script covers every family of Section~\ref{sec:game} again, with $62$ cuts and
-$1\,040$ nodes.
-
-With every fraction of $[0, 1]$ allowed, the statement of
-Proposition~\ref{prop:game} is false, and the search finds why.
-
-\begin{remark}[A funnel]\label{rem:funnel}
-Let $\frac12 < s < 1$. Suppose that $\White$ flips with the displacement
-$\frac12$ at every coordinate $c$ with $s \le c \le 1$, so that $(\White, 1)$
-flips and halves; that $\Black$ flips at every coordinate of $(0, \frac12]$;
-and that $\White$ keeps, and moves, at every coordinate of $(0, \frac12]$.
-The positive side has no trap, since $\White$ keeps near~$0$, so the flight
-$\langle \White;\, s \to 1 \rangle$ is not doomed. But wherever the idle robot
-reads the other one, it flips and heads for the point at distance $\frac12$,
-which is the midpoint of its place and the landing point. The robot that lands
-can read the colour $\White$ only on the idle robot, at the coordinate~$1$,
-as long as that robot has not completed a write: it flips too, and heads for
-the same midpoint. If only one of them Looks, the two colours differ for good.
-The first to arrive at the midpoint has the colour $\Black$. To avoid
-gathering it must Look before the other one arrives. It reads that robot at a
-coordinate of $(0, \frac12]$, and flips back to $\White$. After that it can
-read $\White$ only through the write window of the other robot, at
-coordinates of $(0, \frac12]$, where it keeps. When that window closes the
-two colours differ for good. So no fair execution from this flight avoids
-gathering if every Look reads the looking robot's own colour, away from the
-other robot.
-\end{remark}
-
-The fractions of this table are $1/(2c)$ on a whole interval: the idle robot
-moves by an absolute length, and has the same destination wherever it sees the
-other one. This is the difficulty that Section~\ref{sec:beyond} describes for
-fixed units, and reading a robot in flight at another point does not help.
-With the option \texttt{-{}-no-funnel} the script finds the table: the
-designer holds from flights that land on an entry that flips and halves, with
-the displacement $\frac12$ at each point of the path where the adversary
-reads. The other landings do not meet this. For every fraction of $[0, 1]$,
-with no other hypothesis, the adversary reaches case~1 or case~2 from every
-flight that is not doomed, unless the flight lands on an entry that flips with
-a fraction strictly between $0$ and~$1$: $164$ families of starts in the four
-cases for the sides, $514$ cuts, $3\,770$ nodes. If the flights that a funnel
-makes lost count as doomed too, the search does not end on the landings that
-are left: the designer combines funnels and traps there.
-
-Theorem~\ref{thm:countable} suggests the hypothesis under which a funnel
-cannot exist: for each colour $\kappa$, $g_\kappa$ takes each value $\ell \neq
-0$ at countably many coordinates. It holds when the fractions take countably
-many values, for instance when they are rational. The adversary can then read
-a robot in flight at a \emph{generic} point of its path. Its coordinate is one
-more parameter $\theta$ of the tree, between the coordinates of the two ends,
-and the tree must hold for every $\theta$ outside a countable set. So a cut
-leaves out the part $f = 0$ when that part would fix $\theta$, or the
-displacement of an entry at a coordinate that moves with $\theta$, to a value
-known before $\theta$ is chosen: all but countably many points of the path
-avoid that value. With this hypothesis (option \texttt{-{}-countable}) there
-are $172$ families of starts. The script covers the $164$ above ($918$ cuts,
-$6\,097$ nodes), and at once the four landings on an entry that flips with a
-fraction strictly between $0$ and~$1$ on a side that has no trap. The four
-others are the same landings on a side whose entries all flip, in the two
-cases for the other side, and they are much larger. With the starts cut in
-eight parts (option \texttt{-{}-split}), six parts are covered in each of the
-two cases: $s = 0$, $s = \frac12$, $\frac12 < s < 1$, $1 < s < 2$, $s = 2$
-and $s > 2$, with $1\,500$ to $2\,600$ cuts and $4\,700$ to $8\,000$ nodes
-each, up to $14$ parameters, in five to nine minutes. The parts $s < 0$ and
-$0 < s < \frac12$ were not completed: after $25$ minutes and about $15\,000$
-cuts each, the search was still finding a tree at every point it tried, and
-no table for the designer.
-
-If these parts are covered as well, the proof of
-Theorem~\ref{thm:three} and the case added in the previous paragraph give:
-no algorithm whose same-colour fractions near~$0$ lie in $[0, 1]$, with
-displacements that take each nonzero value countably often, solves rendezvous
-with fixed frames. As it stands this is not established. What is missing
-beyond that: a proof for every fraction in $[0, 1]$, where the funnels must be
-met by other means than a flight; and a formalisation, in which the forms of
-\texttt{FlightGameCheck.lean} would have one coefficient per parameter.
-Fractions outside $[0, 1]$ and steps of fixed length are untouched.
 
 \subsection{In Lean}\label{sec:olean}
 
@@ -4361,7 +4471,9 @@ only give the adversary more.
   both, a three-move algorithm fails
   unless it has traps at arbitrarily small distances
   (Theorem~\ref{thm:trap}), and it fails with traps too
-  (Theorem~\ref{thm:three}). For
+  (Theorem~\ref{thm:three}). So does an algorithm whose fractions lie in
+  $[0, 1]$ at small distances, with displacements that take each nonzero value
+  countably often (Theorem~\ref{thm:ccount}, which is not formalised). For
   other moves the question is open: the other results for that model,
   Theorems~\ref{thm:noreach},
   \ref{thm:flipmove} and~\ref{thm:closed}, Corollary~\ref{cor:osimple} and
@@ -4397,7 +4509,11 @@ only give the adversary more.
   checks it: the kernel evaluates a checker, which is proved sound, on the
   proof trees that the search wrote. The searches of
   Sections~\ref{sec:octave} and~\ref{sec:oopen} are cross-checks, and
-  evidence about the open cases.
+  evidence about the open cases. One theorem is not formalised:
+  Theorem~\ref{thm:ccount}. Its case analysis,
+  Proposition~\ref{prop:cgame}, is found by a search too, and checked on
+  every region of parameters by a pass of the same script that does not
+  search, in exact arithmetic; Lean has not checked it.
 \end{enumerate}
 
 \appendix
@@ -4498,10 +4614,11 @@ python3 flight_fractions.py 3/4
 python3 flight_fractions.py 1/5 --concrete     # sixteen starts only
 python3 flight_fractions.py 1/3,1/4 --concrete
 python3 flight_free.py --three             # every fraction at once: the three moves, as a check
-python3 flight_free.py --no-funnel --skip "falls short"    # any fraction: 164 families (7 minutes)
+python3 flight_free.py --no-funnel --skip "falls short"    # any fraction: 164 families (half a minute)
 python3 flight_free.py --no-funnel --only "falls short" --sides NT,NT --budget 60   # the funnel
-python3 flight_free.py --countable --skip "falls short"    # 164 families (15 minutes)
-python3 flight_free.py --countable --only "falls short" --levels 0 --split   # s < 0 and 0 < s < 1/2 not completed
+python3 flight_free.py --countable --skip "falls short" --test 500     # Proposition 62: 164 families (a minute)
+python3 flight_free.py --countable --only "falls short" --levels 0 --split --test 1000   # the 8 others (an hour)
+python3 flight_free.py --corner; python3 flight_free.py --corner --countable   # a lost flight
 python3 lost_flights.py --m 2 --tables 75 --flights 120            # 2 minutes
 python3 lost_flights.py --m 3 --tables 160 --flights 100 --seed 2  # 7 minutes
 python3 lost_flights.py --m 4 --tables 240 --flights 80 --seed 3   # 14 minutes
