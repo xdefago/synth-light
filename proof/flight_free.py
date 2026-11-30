@@ -93,8 +93,11 @@ landings on a flip that falls short on a side without trap, for the checker of
 `lean/RegularLights/FlightFreeCheck.lean`; the kernel checks them, and
 `lean/RegularLights/FlightFreeMain.lean` deduces `flight_free` and
 `no_mirror_free_of_no_trap` (such an algorithm fails unless it has traps at arbitrarily
-small distances). The landings on a flip that falls short on a side whose entries all
-flip are not in Lean: for them Theorem 63 rests on this script.
+small distances). With `--short` it writes the trees of the landings on a flip that falls
+short on a side whose entries all flip, as bytes; these are too large for the kernel, and
+Lean runs the same checker on them as compiled code (`native_decide`). Then
+`lean/RegularLights/FlightFreeAll.lean` has Proposition 62 (`flight_free_all`) and
+Theorem 63 (`no_mirror_free`).
 
 Checks: the last pass `verify`; --test N follows each tree at N random points with random
 entries (no failure; a tree followed with a wrong start or a wrong fact fails); --corner:

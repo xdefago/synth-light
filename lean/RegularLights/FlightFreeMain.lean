@@ -17,8 +17,8 @@ algorithm whose same-colour fractions lie between `0` and `1` up to `ε`
 
 The second restriction leaves out the flights that land on an entry that flips
 with a fraction strictly between `0` and `1`, on a side whose entries all flip.
-The script `proof/flight_free.py` has proof trees for them too, but they are
-too large to be written for Lean: 340 000 nodes.
+Their proof trees are too large for the kernel. `FlightFreeAll.lean` treats
+this case with `native_decide`; nothing in the present file depends on it.
 
 The proof applies `FF.tree_sound` to the twelve trees of
 `FlightFreeCert.lean`, one for each case of the two sides and each part of the
@@ -289,19 +289,21 @@ lemma free_take_off {ε : ℝ} (hz : FreeZone A ε) {κ : Colour} {a b lo hi : �
           rw [this]
           exact not_doomed_keep hy0 hk
 
-/-- From a flight that is not doomed to the next one, when there is no trap.
-The robot that was in flight lands, and the robot that is idle at the end has
-completed a cycle. -/
-lemma free_next {R : ℝ} (hz : FreeZone A R) (hC : CountDisp A R)
-    (hno : ∀ t y, y ≠ 0 → |y| ≤ R → ¬ Trap A t y) {lo hi : ℝ} (hw : hi - lo ≤ R) {j : Fin 2}
-    {c : Config} (hc : GoodFlight A lo hi j c) :
+/-- What the flight game gives between `lo` and `hi`: from every flight that
+is not doomed, the outcome `FF.GameStep`. -/
+def FreeGame (δ : ℝ) (A : Algorithm) (lo hi : ℝ) : Prop :=
+  ∀ (j : Fin 2) (κ : Colour) {a ℓ x : ℝ}, a ≠ ℓ → x ≠ ℓ → lo ≤ a ∧ a ≤ hi → lo ≤ ℓ ∧ ℓ ≤ hi →
+    lo ≤ x ∧ x ≤ hi → ¬ Doomed A κ (co (other j) a x) (co (other j) ℓ x) →
+    FF.GameStep δ A j lo hi (flightCfg j κ a ℓ x)
+
+/-- From a flight that is not doomed to the next one. The robot that was in
+flight lands, and the robot that is idle at the end has completed a cycle. -/
+lemma free_next {R : ℝ} (hz : FreeZone A R) {lo hi : ℝ} (hgame : FreeGame δ A lo hi)
+    (hw : hi - lo ≤ R) {j : Fin 2} {c : Config} (hc : GoodFlight A lo hi j c) :
     ∃ (l : Seg) (j' : Fin 2), SegOK δ A c l ∧ GoodFlight A lo hi j' (segEnd A c l) ∧
       (j, Event.em) ∈ l ∧ (other j', Event.em) ∈ l ∧ ∀ e ∈ l, FixedFrame sg e := by
   obtain ⟨κ, a, ℓ, x, rfl, hal, hxl, ha, hl, hx, hnd⟩ := hc
-  have nz : ∀ {y u : ℝ}, y * u ≠ 0 → y ≠ 0 := fun h h0 => h (by rw [h0, zero_mul])
-  obtain ⟨l1, ok1, fr1, em1, hout⟩ := flight_free (δ := δ) hz hC j κ hal hxl hw ha hl hx hnd
-    (Or.inl fun κ' y hy hyR => hno κ' y (nz hy.ne') hyR)
-    (Or.inl fun κ' y hy hyR => hno κ' y (nz hy.ne) hyR)
+  obtain ⟨l1, ok1, fr1, em1, hout⟩ := hgame j κ hal hxl ha hl hx hnd
   rcases hout with ⟨κ', pz, px, e1, hpq, hpz, hpx, hgood⟩ |
     ⟨j', κ', a', ℓ', x', e1, h1, h2, b1, b2, b3, hnd', em'⟩
   · -- both robots idle: write the configuration with robots `0` and `1`
@@ -348,13 +350,13 @@ lemma free_next {R : ℝ} (hz : FreeZone A R) (hC : CountDisp A R)
 
 /-- From a flight that is not doomed, any prescribed robot completes a cycle
 and the adversary reaches another such flight. -/
-lemma free_steps {R : ℝ} (hz : FreeZone A R) (hC : CountDisp A R)
-    (hno : ∀ t y, y ≠ 0 → |y| ≤ R → ¬ Trap A t y) {lo hi : ℝ} (hw : hi - lo ≤ R) (c : Config)
+lemma free_steps {R : ℝ} (hz : FreeZone A R) {lo hi : ℝ} (hgame : FreeGame δ A lo hi)
+    (hw : hi - lo ≤ R) (c : Config)
     (hc : ∃ j, GoodFlight A lo hi j c) (r : Fin 2) :
     ∃ l : Seg, SegOK δ A c l ∧ (∃ j, GoodFlight A lo hi j (segEnd A c l)) ∧
       (r, Event.em) ∈ l ∧ ∀ e ∈ l, FixedFrame sg e := by
   obtain ⟨j, hj⟩ := hc
-  obtain ⟨l1, j1, ok1, g1, em1, em1', fr1⟩ := free_next (δ := δ) hz hC hno hw hj
+  obtain ⟨l1, j1, ok1, g1, em1, em1', fr1⟩ := free_next hz hgame hw hj
   by_cases hr : r = j
   · subst hr
     exact ⟨l1, ok1, ⟨j1, g1⟩, em1, fr1⟩
@@ -364,7 +366,7 @@ lemma free_steps {R : ℝ} (hz : FreeZone A R) (hC : CountDisp A R)
       subst hro
       exact ⟨l1, ok1, ⟨_, g1⟩, em1', fr1⟩
     · have hj1' : j1 = other j := eq_other_of_ne hj1
-      obtain ⟨l2, j2, ok2, g2, em2, -, fr2⟩ := free_next (δ := δ) hz hC hno hw g1
+      obtain ⟨l2, j2, ok2, g2, em2, -, fr2⟩ := free_next hz hgame hw g1
       refine ⟨l1 ++ l2, (SegOK_append _ _ _).2 ⟨ok1, ok2⟩, ⟨j2, ?_⟩,
         List.mem_append_right _ ?_, frames_append fr1 fr2⟩
       · rw [segEnd_append]; exact g2
@@ -421,9 +423,14 @@ theorem no_mirror_free_of_no_trap {ε : ℝ} (hε : 0 < ε)
     have := hbx (1 - lamU A κ g) (by linarith) (by linarith)
     rw [show g * (1 - lamU A κ g) = g - g * lamU A κ g by ring] at this
     exact this
+  have nz : ∀ {y u : ℝ}, y * u ≠ 0 → y ≠ 0 := fun h h0 => h (by rw [h0, zero_mul])
+  have hgame : FreeGame δ A (min 0 g) (max 0 g) := fun j κ' _ _ _ hal hxl ha hl hx hnd =>
+    flight_free hz hC j κ' hal hxl hw ha hl hx hnd
+      (Or.inl fun κ'' y hy hyR => hno κ'' y (nz hy.ne') hyR)
+      (Or.inl fun κ'' y hy hyR => hno κ'' y (nz hy.ne) hyR)
   refine not_mirror_of_steps (fun c => ∃ j, GoodFlight A (min 0 g) (max 0 g) j c)
     (startGap κ g) (initial_startGap κ hg) (runSync κ 0 g (g * lamU A κ g) (g - g * lamU A κ g))
-    okp (frames_runSync κ 0 g _ _) ?_ (fun c hc r => free_steps hz hC hno hw c hc r)
+    okp (frames_runSync κ 0 g _ _) ?_ (fun c hc r => free_steps hz hgame hw c hc r)
   have hx1 : g * lamU A κ g ≠ g - g * lamU A κ g := by
     intro h
     have : g * (lamU A κ g - 1 / 2) = 0 := by linarith

@@ -22,17 +22,29 @@ introduces them, and the lists of forms and of facts are kept exactly as the Lea
 keeps them, so that the certificates name the right forms.
 
 The landings on an entry that flips with a fraction strictly between 0 and 1, on a side
-whose entries all flip, are not written: their trees are too large (340 000 nodes).
+whose entries all flip, are not written there: their trees are too large for the kernel.
+With `--short` they are written as bytes, for the machine of
+`lean/RegularLights/FlightFreeDecode.lean`, in `FlightFreeShortAF.lean` and
+`FlightFreeShortNT.lean` (the entries of the other side all flip, or that side has no
+trap). Each file has one tree for the starts below the landing coordinate and one for the
+starts above it, put together from the eight parts of `flight_free.py --split` by cuts on
+the start. Lean runs the checker on the decoded trees with `native_decide`.
 
 Run:  python3 proof/flight_free_lean.py --lean lean/RegularLights/FlightFreeCert.lean
+      python3 proof/flight_free_lean.py --short lean/RegularLights/FlightFreeShort
+          [--cache DIR]     keeps the sixteen trees of the search in DIR, or reads them there
+          [--other AF]      one of the two files only
 
-Result: twelve trees, 9 132 nodes, 65 215 certificates, 2.8 MB (two minutes on 8 cores).
-The kernel checks them in four minutes (`lake build`).
+Results. --lean: twelve trees, 9 132 nodes, 65 215 certificates, 2.8 MB (two minutes on 8
+cores); the kernel checks them in four minutes (`lake build`). --short: four trees,
+444 000 nodes, 5.3 million certificates, 4.3 MB of bytes, 8.7 MB of Lean (the search takes 45
+minutes on 8 cores, the writing 25 more); Lean checks each file in a minute.
 """
 import argparse
 import itertools
 import multiprocessing as mp
 import os
+import pickle
 import random
 import re
 import sys
@@ -487,6 +499,283 @@ class Emit:
         return re.sub(r'⟪(\d+):(\d+)⟫', lambda m: str(base(int(m.group(1))) + int(m.group(2))), text)
 
 
+# ------------------------------------------------------------ trees written as bytes
+# A tree with 100 000 nodes is too long for Lean to read as a term. `Compact` writes it as
+# a program for the machine of `lean/RegularLights/FlightFreeDecode.lean`: one instruction
+# for each value (a number, then the numbers that follow it; its other arguments are on the
+# stack), `store` after a value that is used again and `load` where it is.
+TOK = re.compile(r'[()\[\]⟨⟩,]|[^\s()\[\]⟨⟩,]+')
+CLOSE = {'(': ')', '[': ']', '⟨': '⟩'}
+STORE, LOAD = 42, 43
+
+
+def parse(text):
+    """a Lean term as nested lists: [bracket, item, ...]; an item is the list of the terms
+    between two commas, and a term is a string or a nested list"""
+    stack = [['top', []]]
+    for t in TOK.findall(text):
+        if t in CLOSE:
+            new = [t, []]
+            stack[-1][-1].append(new)
+            stack.append(new)
+        elif t in (')', ']', '⟩'):
+            node = stack.pop()
+            if CLOSE[node[0]] != t:
+                raise Fail('brackets')
+        elif t == ',':
+            stack[-1].append([])
+        else:
+            stack[-1][-1].append(t)
+    if len(stack) != 1:
+        raise Fail('brackets')
+    return stack[0][1][0]
+
+
+def varint(n):
+    """base 128, the least significant digit first; every digit but the last has 128 added"""
+    out = []
+    while n >= 128:
+        out.append(128 + n % 128)
+        n //= 128
+    out.append(n)
+    return out
+
+
+def ratcode(text):
+    x = F(text)
+    a = 2 * x.numerator if x.numerator >= 0 else -2 * x.numerator - 1
+    return varint(a) + varint(x.denominator)
+
+
+def flag(text):
+    return [1 if text == 'true' else 0]
+
+
+class Enc:
+    """the values of a tree, each one once: (instruction, numbers, arguments)"""
+
+    def __init__(self):
+        self.ids = {}
+        self.objs = []
+
+    def mk(self, op, imm=(), kids=()):
+        key = (op, tuple(imm), tuple(kids))
+        i = self.ids.get(key)
+        if i is None:
+            i = self.ids[key] = len(self.objs)
+            self.objs.append(key)
+        return i
+
+    @staticmethod
+    def app(x):
+        """(head, arguments) of a term"""
+        if isinstance(x, str):
+            return x, []
+        if x[0] != '(' or len(x) != 2:
+            raise Fail('not an application')
+        return x[1][0], x[1][1:]
+
+    def terms(self, x):
+        items = [it for it in x[1:] if it]
+        out = varint(len(items))
+        for (tup,) in items:
+            out += varint(int(tup[1][0])) + ratcode(tup[2][0])
+        return out
+
+    def aff(self, x):
+        return self.mk(2, self.terms(x))
+
+    def pc(self, x):
+        return self.mk(1, ratcode(x[1][0]) + self.terms(x[2][0]))
+
+    def ne(self, x):
+        h, a = self.app(x)
+        return self.mk({'.pos': 3, '.neg': 4}[h], (), [self.pc(a[0])])
+
+    def ge(self, x):
+        h, a = self.app(x)
+        return self.mk(5) if h == '.zero' else self.mk(6, (), [self.pc(a[0])])
+
+    def btw(self, x):
+        h, a = self.app(x)
+        return self.mk({'.up': 7, '.down': 8}[h], (), [self.ge(a[0]), self.ge(a[1])])
+
+    def side(self, x):
+        h, a = self.app(x)
+        return self.mk({'.apart': 9, '.owes': 10}[h], (), [self.ne(a[0])])
+
+    def rng(self, x):
+        return self.mk(11, varint(int(x[1][0])), [self.ge(x[2][0]), self.ge(x[3][0])])
+
+    def step(self, it):
+        h, a = it[0], it[1:]
+        if h == '.comp':
+            return self.mk(12, flag(a[0]), [self.side(a[1])])
+        if h in ('.adv', '.old', '.new'):
+            return self.mk({'.adv': 13, '.old': 14, '.new': 15}[h], flag(a[0]), [self.ne(a[1])])
+        return self.mk(16, flag(a[0]),
+                       [self.aff(a[1]), self.btw(a[2]), self.side(a[3]), self.ne(a[4])])
+
+    def steps(self, x):
+        kids = [self.step(it) for it in x[1:] if it]
+        return self.mk(17, varint(len(kids)), kids)
+
+    def clash(self, x):
+        h, a = self.app(x)
+        if h == '.two':
+            if a[0] == 'none':
+                return self.mk(18)
+            return self.mk(19, (), [self.ne(self.app(a[0])[1][0])])
+        if h == '.both':
+            return self.mk(20)
+        if h == '.ray':
+            return self.mk(21, flag(a[0]), [self.pc(a[1]), self.ge(a[2])])
+        if h in ('.pos', '.neg'):
+            return self.mk({'.pos': 22, '.neg': 23}[h], (), [self.pc(a[0])])
+        if h == '.seg':
+            if a[0] == 'none':
+                return self.mk(24, (), [self.btw(a[1])])
+            return self.mk(25, (), [self.ne(self.app(a[0])[1][0]), self.btw(a[1])])
+        if h == '.segboth':
+            return self.mk(26, (), [self.btw(a[0])])
+        return self.mk(27, (), [self.aff(a[0]), self.ne(a[1]), self.btw(a[2]), self.btw(a[3])])
+
+    @staticmethod
+    def place(text):
+        """the place of an avoided value: known when the whole tree is written"""
+        m = re.fullmatch(r'⟪(\d+):(\d+)⟫', text)
+        return ('place', int(m.group(1)), int(m.group(2)))
+
+    def how(self, x):
+        h, a = self.app(x)
+        if h == '.pure':
+            return self.mk(28, [self.place(a[0])])
+        return self.mk(29, [self.place(a[0])] + varint(int(a[1])), [self.ne(a[2])])
+
+    def spec(self, it):
+        h, a = it[0], it[1:]
+        if h == '.pure':
+            return self.mk(30, (), [self.aff(a[0])])
+        return self.mk(31, flag(a[0]), [self.aff(a[1]), self.aff(a[2])])
+
+    def specs(self, x):
+        kids = [self.spec(it) for it in x[1:] if it]
+        return self.mk(32, varint(len(kids)), kids)
+
+    def tree(self, x, done):
+        """`done`: the subtrees already written, named §0, §1, ... in the term"""
+        h, a = self.app(x)
+
+        def T(t):
+            return done[int(t[1:])] if isinstance(t, str) and t[0] == '§' else self.tree(t, done)
+        if h == '.contra':
+            return self.mk(39, varint(int(a[0])) + varint(int(a[1])), [self.clash(a[2])])
+        if h == '.cut':
+            return self.mk(34, varint(int(a[1])), [self.aff(a[0]), T(a[2]), T(a[3]), T(a[4])])
+        if h == '.cutA':
+            return self.mk(35, (), [self.aff(a[0]), self.how(a[1]), T(a[2]), T(a[3])])
+        if h == '.fly':
+            return self.mk(37, flag(a[1]), [self.steps(a[0]), self.ne(a[2]), self.ne(a[3]),
+                                            self.rng(a[4]), self.rng(a[5]), T(a[6])])
+        if h == '.idle':
+            return self.mk(38, (), [self.steps(a[0]), self.ne(a[1])])
+        if h == '.ask':
+            return self.mk(33, flag(a[0]), [self.aff(a[1]), self.ne(a[2]), self.rng(a[3])]
+                           + [T(t) for t in a[4:9]])
+        if h == '.gen':
+            return self.mk(36, (), [self.aff(a[0]), self.aff(a[1]), self.ne(a[2]), self.rng(a[3]),
+                                    self.rng(a[4]), self.specs(a[5]), T(a[6])])
+        if h == '.witK':
+            return self.mk(40, (), [T(t) for t in a[:4]])
+        if h == '.witD':
+            return self.mk(41, (), [self.pc(a[0]), self.ne(a[1])] + [T(t) for t in a[2:6]])
+        raise Fail(f'unknown node {h}')
+
+    def program(self, root, place):
+        """(the bytes, the number of entries of the table, the number of instructions)"""
+        objs = self.objs
+        imms = []
+        for op, imm, kids in objs:
+            flat = []
+            for x in imm:
+                flat += varint(place(x[1], x[2])) if isinstance(x, tuple) else [x]
+            imms.append(flat)
+        size = [0] * len(objs)              # bytes when written in full
+        for i, (op, imm, kids) in enumerate(objs):     # the arguments come before
+            size[i] = 1 + len(imms[i]) + sum(size[k] for k in kids)
+        uses = [0] * len(objs)
+        uses[root] = 1
+        todo = [root]
+        while todo:
+            i = todo.pop()
+            for k in objs[i][2]:
+                uses[k] += 1
+                if uses[k] == 1:
+                    todo.append(k)
+        slot = {}
+        out = []
+        count = 0
+        todo = [(root, False)]
+        while todo:
+            i, built = todo.pop()
+            if built:
+                out.append(objs[i][0])
+                out += imms[i]
+                count += 1
+                if uses[i] > 1 and size[i] > 3:
+                    slot[i] = len(slot)
+                    out.append(STORE)
+                    count += 1
+            elif i in slot:
+                out.append(LOAD)
+                out += varint(slot[i])
+                count += 1
+            else:
+                todo.append((i, True))
+                todo.extend((k, False) for k in reversed(objs[i][2]))
+        return out, len(slot), count
+
+
+class Compact(Emit):
+    """the trees of `Emit`, as programs: each node is read back from the Lean term that
+    `Emit` writes for it, in which the subtrees already written are replaced by names"""
+
+    def __init__(self, nt, seed=3):
+        super().__init__(nt, seed)
+        self.enc = Enc()
+        self.frames = [[]]
+
+    def tree(self, node, cx, ind):
+        self.frames.append([])
+        text = super().tree(node, cx, 0)
+        kids = self.frames.pop()
+        if kids:
+            head = text[:len(text) - sum(n for n, _ in kids) - len(kids)]
+            head += ' '.join(f'§{k}' for k in range(len(kids))) + ')'
+        else:
+            head = text
+        i = self.enc.tree(parse(head), [k for _, k in kids])
+        self.frames[-1].append((len(text), i))
+        return text
+
+    def program(self):
+        (_, root), = self.frames[0]
+        place = lambda gid, k: sum(len(self.req[g]) for g in self.stack[gid]) + k
+        return self.enc.program(root, place)
+
+
+def lean_bytes(name, code, per=1024, row=256):
+    """the bytes as Lean definitions: numbers of `per` bytes, `row` of them in a list"""
+    code = list(code) + [0] * (-len(code) % per)
+    nums = ['0x' + bytes(code[i:i + per]).hex() for i in range(0, len(code), per)]
+    parts = []
+    for j in range(0, len(nums), row):
+        parts.append(f'set_option maxRecDepth 100000 in\ndef {name}_{j // row} : List ℕ := [\n'
+                     + ',\n'.join(nums[j:j + row]) + ']\n')
+    cat = ' ++ '.join(f'{name}_{j}' for j in range(len(parts)))
+    return '\n'.join(parts), cat
+
+
 # ------------------------------------------------------------ the trees of the families
 def family_job(args):
     plus, minus, j = args
@@ -641,12 +930,173 @@ def root_job(args):
     return out[0]
 
 
+# ------------------------------------------------------------ the large families
+# The landings on an entry that flips with a fraction strictly between 0 and 1, on a side
+# whose entries all flip: `flight_free.py` covers them with the starts in eight parts.
+SHORT = 'lands on a flip that falls short'
+PARTS = ('s < 0', 's = 0', '0 < s < 1/2', 's = 1/2', '1/2 < s < 1', '1 < s < 2', 's = 2', 's > 2')
+
+
+def short_setup(minus):
+    ff.KINDS = ff.FREE
+    ff.NOTRAP = (False, minus == 'NT')
+    ff.FUNNEL = False
+    ff.GENERIC = True
+    ff.LEVELS, ff.NGEN, ff.SPLIT = (0,), 2, True
+
+
+def short_job(args):
+    minus, k, cache = args
+    fn = os.path.join(cache, f'short_{minus}_{k}.pkl') if cache else ''
+    if fn and os.path.exists(fn):
+        with open(fn, 'rb') as f:
+            return minus, k, pickle.load(f)
+    sys.setrecursionlimit(1000000)
+    threading.stack_size(1024 * 1024 * 1024)
+    out = []
+
+    def work():
+        short_setup(minus)
+        ff.VID = itertools.count(100)
+        fam, = [x for x in ff.families('AF', minus, False, False) if x[0] == f'{SHORT}; {PARTS[k]}']
+        name, S, facts, cons, special = fam
+        st = ff.Stats(10)
+        rank = {v: i for i, v in enumerate(sorted({v for g in cons for v in g if v}))}
+        reg = ff.Region(cons, ff.interior(cons, st.rng), None, (rank, frozenset(), {}, {}))
+        tree = ff.cover(S, facts, reg, special, st, 0)
+        ok = not st.holds and ff.verify(tree, S, facts, reg, special)[3] == 0
+        out.append(tree if ok else None)
+        if fn and ok:
+            with open(fn, 'wb') as f:
+                pickle.dump(tree, f, protocol=4)
+    th = threading.Thread(target=work)
+    th.start()
+    th.join()
+    return minus, k, out[0]
+
+
+def short_trees(procs, cache, sides):
+    jobs = [(minus, k, cache) for minus in sides for k in range(len(PARTS))]
+    jobs.sort(key=lambda j: j[1] not in (0, 2))        # the long ones first
+    trees = {}
+    with mp.Pool(procs) as pool:
+        for minus, k, tree in pool.imap_unordered(short_job, jobs):
+            if tree is None:
+                raise Fail(f'no tree for (AF,{minus}) {SHORT}; {PARTS[k]}')
+            trees[(minus, PARTS[k])] = tree
+    return trees
+
+
+def assemble_short(T, part):
+    """one tree for the starts s < 1, one for s > 1: the parts under cuts on s"""
+    def cut(c, plus, minus, zero):
+        return ('cut', fkey(fadd(ff.SF, fconst(c), -1)), 1, {1: T[plus], -1: T[minus], 0: T[zero]})
+    if part == 's < 1':
+        T = dict(T, inner=cut(F(1, 2), '1/2 < s < 1', '0 < s < 1/2', 's = 1/2'))
+        return cut(0, 'inner', 's < 0', 's = 0')
+    return cut(2, 's > 2', '1 < s < 2', 's = 2')
+
+
+SHORT_HEAD = """import RegularLights.FlightFreeDecode
+
+/-!
+# The flight game with every fraction: the landings on a flip that falls short
+
+Generated by `proof/flight_free_lean.py --short`. Do not edit.
+
+The flights that land on an entry that flips with a fraction strictly between
+`0` and `1`, on a side whose entries all flip; the entries of the other side
+%s. For the starts below the landing coordinate and
+for those above it, a proof tree written as bytes (`FlightFreeDecode.lean`)
+and the statement that the checker of `FlightFreeCheck.lean` accepts the tree
+that `decode` builds from them.
+
+These trees are too large for the kernel, which needs about 15 ms and 4 MB
+for each node. The two statements are proved by `native_decide`: the checker
+is compiled and run. They depend on the axioms `Lean.ofReduceBool` and
+`Lean.trustCompiler`, and so does what is deduced from them
+(`FlightFreeAll.lean`).
+-/
+
+namespace RegularLights
+
+namespace FF
+
+namespace Short
+
+"""
+
+
+def short_root_job(args):
+    minus, part, T = args
+    sys.setrecursionlimit(1000000)
+    threading.stack_size(1024 * 1024 * 1024)
+    out = []
+
+    def work():
+        side = ([('neg', B), ('neg', W)] if minus == 'AF' else []) + [('pos', B), ('pos', W)]
+        scons = [fadd(ONE, ff.SF, -1)] if part == 's < 1' else [fadd(ff.SF, ONE, -1)]
+        em = Compact((False, minus == 'NT'))
+        ren = {1: 1, 3: 2}                 # the start, the displacement of the landing entry
+        G = scons + strictly(True, 3, {}, ONE)
+        Phi = [('ent', W, ONEK, True, fkey(var(3)))] + side
+        em.tree(assemble_short(T, part), Cx(3, ren, dict(ff.SF), Reg(list(G), em.rng), Phi, {}, []), 0)
+        code, slots, count = em.program()
+        depth = max(1, (max(slots, 1) - 1).bit_length())
+        ident = f'af_{minus.lower()}_{"lt" if part == "s < 1" else "gt"}'
+        defs, cat = lean_bytes(ident, code)
+        gam = '[' + ', '.join(em.aff(g, ren) for g in G) + ']'
+        phi = ', '.join(f'.ent {bl(f[1])} {em.aff(f[2], ren)} {bl(f[3])} {em.aff(f[4], ren)}'
+                        if f[0] == 'ent' else f'.{f[0]} {bl(f[1])}' for f in Phi)
+        text = (defs + f'\n/-- Sides (AF, {minus}), {part}: the program. -/\n'
+                f'def {ident} : List ℕ :=\n  {cat}\n\n'
+                f'theorem {ident}_ok :\n    checkTree (false, {bl(minus == "NT")}) 3 [(1, 1)] {gam}\n'
+                f'      [{phi}] []\n      (decode {depth} {ident}) = true := by\n  native_decide\n')
+        out.append((minus, ident, text, em.nodes, em.certs, len(code), count, slots))
+    th = threading.Thread(target=work)
+    th.start()
+    th.join()
+    return out[0]
+
+
+def write_short(prefix, procs, cache, sides):
+    t0 = time.time()
+    trees = short_trees(procs, cache, sides)
+    print(f'{len(trees)} trees of the large families  [{time.time() - t0:.0f}s]', flush=True)
+    jobs = [(minus, part, {p: t for (m, p), t in trees.items() if m == minus})
+            for minus in sides for part in ('s < 1', 's > 1')]
+    texts = {minus: [] for minus in sides}
+    tot = [0, 0, 0]
+    with mp.Pool(min(procs, len(jobs))) as pool:
+        for minus, ident, text, nodes, certs, nbytes, count, slots in pool.imap(short_root_job, jobs):
+            print(f'{ident:10} nodes {nodes:>7}  certificates {certs:>8}  bytes {nbytes:>8}  '
+                  f'instructions {count:>7}  table {slots:>6}  [{time.time() - t0:.0f}s]', flush=True)
+            texts[minus].append(text)
+            tot = [x + y for x, y in zip(tot, (nodes, certs, nbytes))]
+    print(f'all: {tot[0]} nodes, {tot[1]} certificates, {tot[2]} bytes  [{time.time() - t0:.0f}s]')
+    for minus in sides:
+        what = 'all flip too' if minus == 'AF' else 'have no trap'
+        fn = f'{prefix}{minus}.lean'
+        with open(fn, 'w') as f:
+            f.write(SHORT_HEAD % what + '\n'.join(texts[minus])
+                    + '\nend Short\n\nend FF\n\nend RegularLights\n')
+        print(f'written: {fn}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lean', default='', help='the Lean file to write')
     ap.add_argument('--procs', type=int, default=8)
     ap.add_argument('--sides', default='', help='e.g. NT,NT')
+    ap.add_argument('--short', default='',
+                    help='write the large families: the Lean files <this>AF.lean and <this>NT.lean')
+    ap.add_argument('--cache', default='',
+                    help='a directory where the trees of the large families are kept')
+    ap.add_argument('--other', default='AF,NT', help='with --short: the cases for the other side')
     a = ap.parse_args()
+    if a.short:
+        write_short(a.short, a.procs, a.cache, a.other.split(','))
+        return
     t0 = time.time()
     trees = family_trees(a.procs, a.sides)
     print(f'{len(trees)} family trees  [{time.time() - t0:.0f}s]', flush=True)

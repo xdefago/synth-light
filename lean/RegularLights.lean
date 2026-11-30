@@ -35,3 +35,7 @@ import RegularLights.FlightFreeSound
 import RegularLights.FlightFreeTree
 import RegularLights.FlightFreeCert
 import RegularLights.FlightFreeMain
+import RegularLights.FlightFreeDecode
+import RegularLights.FlightFreeShortAF
+import RegularLights.FlightFreeShortNT
+import RegularLights.FlightFreeAll
