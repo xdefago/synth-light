@@ -30,3 +30,8 @@ import RegularLights.FlightGameCheck
 import RegularLights.FlightGameSound
 import RegularLights.FlightGameCert
 import RegularLights.FlightGameMain
+import RegularLights.FlightFreeCheck
+import RegularLights.FlightFreeSound
+import RegularLights.FlightFreeTree
+import RegularLights.FlightFreeCert
+import RegularLights.FlightFreeMain

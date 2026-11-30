@@ -79,12 +79,18 @@ every three-move algorithm fails with fixed frames
 (`RegularLights.no_fixedFrame_threeMoves`). The case analysis behind this
 theorem has two real parameters. A script, `../proof/flight_cert.py`, writes
 it as 106 proof trees, and Lean's kernel checks them with a checker that is
-proved sound (`RegularLights.FG.cover_sound`). One more step is not in Lean
-(Section 10.8, Theorem 63): with the displacement of each entry as a real
+proved sound (`RegularLights.FG.cover_sound`). One more step is in Lean in
+part (Section 10.8, Theorem 63): with the displacement of each entry as a real
 parameter, `../proof/flight_free.py` plays the same game for every fraction in
 `[0, 1]` at once, and it wins when each nonzero displacement is used at
-countably many coordinates, for instance with rational fractions. Its proof
-trees are checked by the script, in exact arithmetic. Without that hypothesis
+countably many coordinates, for instance with rational fractions. Lean checks
+its proof trees too (`RegularLights.flight_free`, with a second checker,
+`RegularLights.FF.tree_sound`), and proves that such a solution needs a trap
+(`RegularLights.no_fixedFrame_free_of_no_trap`, Corollary 64). One case is
+left to the script, which checks it in exact arithmetic: a flight that lands
+on an entry that flips with a fraction strictly between 0 and 1, on a side
+whose entries all flip. Its trees are too large for Lean as they stand.
+Without the hypothesis on the displacements
 the statement the proof rests on is false (Remark 61, a "funnel"), and for
 such moves, with rules that read both the side and the distance, the question
 is open. Earlier searches

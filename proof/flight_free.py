@@ -79,14 +79,22 @@ Results. --three: 62 cuts, 1 040 nodes, every family covered. Any fraction, doom
 trap only, without the landings on a flip that falls short: 164 families in the four cases
 of sides, 514 cuts, 3 770 nodes, all covered (half a minute on 8 cores); on the landings on
 a flip that falls short the designer holds (the funnel). --countable: all 172 families are
-covered. The same 164 take 918 cuts and 6 097 nodes (a minute). The eight landings on a
+covered. The same 164 take 1 174 cuts and 7 790 nodes (a minute). The eight landings on a
 flip that falls short are immediate on a side without trap; on a side whose entries all
 flip, with --levels 0 --split, they take about 52 000 cuts and 170 000 nodes in each of the
 two cases for the other side, with up to 14 parameters (the part s < 0 alone: 31 500 cuts,
 an hour on one core). So, with the proof of Theorem 59 of the note: no algorithm whose
 same-colour fractions lie in [0, 1] at small distances, with displacements that take each
 nonzero value countably often, solves rendezvous with fixed frames (Proposition 62 and
-Theorem 63 of the note; not in Lean).
+Theorem 63 of the note).
+
+In Lean: `proof/flight_free_lean.py` writes the trees of the 164 families, and of the
+landings on a flip that falls short on a side without trap, for the checker of
+`lean/RegularLights/FlightFreeCheck.lean`; the kernel checks them, and
+`lean/RegularLights/FlightFreeMain.lean` deduces `flight_free` and
+`no_mirror_free_of_no_trap` (such an algorithm fails unless it has traps at arbitrarily
+small distances). The landings on a flip that falls short on a side whose entries all
+flip are not in Lean: for them Theorem 63 rests on this script.
 
 Checks: the last pass `verify`; --test N follows each tree at N random points with random
 entries (no failure; a tree followed with a wrong start or a wrong fact fails); --corner:
@@ -259,8 +267,9 @@ def num(f, pt):
 
 
 # ------------------------------------------------------------ exact signs on a region
-def lp_feasible(cols, b):
-    """is there x >= 0 with sum_j x_j cols[j] = b? Phase 1 of the simplex, Bland's rule"""
+def lp_feasible(cols, b, solution=False):
+    """is there x >= 0 with sum_j x_j cols[j] = b? Phase 1 of the simplex, Bland's rule.
+    With `solution`: such an x, or None"""
     r, n = len(b), len(cols)
     T = [[cols[j][i] for j in range(n)] + [b[i]] for i in range(r)]
     for row in T:
@@ -271,7 +280,13 @@ def lp_feasible(cols, b):
     while True:
         art = [i for i in range(r) if basis[i] >= n and T[i][n] != 0]
         if not art:
-            return True
+            if not solution:
+                return True
+            x = [F(0)] * n
+            for i in range(r):
+                if basis[i] < n:
+                    x[basis[i]] = T[i][n]
+            return x
         arts = [i for i in range(r) if basis[i] >= n]
         ent = -1
         for j in range(n):
@@ -279,7 +294,7 @@ def lp_feasible(cols, b):
                 ent = j
                 break
         if ent < 0:
-            return False
+            return None if solution else False
         best, br = None, -1
         for i in range(r):
             a = T[i][ent]
@@ -317,6 +332,24 @@ def farkas(cons, f):
     cols = [[g.get(k, 0) for k in keys] for g in cons]
     cols.append([1 if k == 0 else 0 for k in keys])
     return lp_feasible(cols, [f.get(k, 0) for k in keys])
+
+
+def farkas_cert(cons, f):
+    """(c0, [(i, multiplier)]) with f = c0 + sum of multiplier * cons[i], c0 >= 0 and positive
+    multipliers; None if there is none"""
+    keys = {0}
+    for g in cons:
+        keys.update(g)
+    for v in f:
+        if v not in keys:
+            return None
+    keys = sorted(keys)
+    cols = [[g.get(k, 0) for k in keys] for g in cons]
+    cols.append([1 if k == 0 else 0 for k in keys])
+    x = lp_feasible(cols, [f.get(k, 0) for k in keys], solution=True)
+    if x is None:
+        return None
+    return x[-1], [(i, l) for i, l in enumerate(x[:-1]) if l != 0]
 
 
 def normal(f):
@@ -1162,6 +1195,13 @@ class Check:
         self.first([[lambda: self.ge(fadd(p, a, -1)), lambda: self.ge(fadd(b, p, -1))],
                     [lambda: self.ge(fadd(a, p, -1)), lambda: self.ge(fadd(p, b, -1))]])
 
+    def in_range(self, y):
+        """|y| is at most the width of the start: 1, |S| or |S - 1|"""
+        S = self.S
+        one = fconst(1)
+        self.first([[lambda m=m: self.ge(fadd(m, y, -1)), lambda m=m: self.ge(fadd(m, y))]
+                    for m in (one, S, fscale(S, -1), fadd(S, one, -1), fadd(one, S, -1))])
+
     def inray(self, y, h):
         """y = theta * h with 0 < theta <= 1"""
         self.first([[lambda: self.gt(y), lambda: self.ge(fadd(h, y, -1))],
@@ -1263,6 +1303,8 @@ class Check:
             s, t = fadd(rb[0], ra[0], -1), fadd(rb[3], ra[0], -1)
         st = self.ne(t)
         self.ne(fadd(s, t, -1))
+        self.in_range(s)
+        self.in_range(t)
         return ra[1], s, t, st
 
     # contradictions ------------------------------------------------------
@@ -1398,6 +1440,7 @@ def prune(node, ck):
         _, col, ykey, var, kids = node
         y = dict(ykey)
         ck.ne(y)
+        ck.in_range(y)
         out, used = {}, set()
         for k in KINDS:
             fact, val = ent_fact(col, ykey, y, k, var, ck.pt)
@@ -1559,9 +1602,12 @@ def build(node, S, facts, reg, special, st, depth):
         elif kind == 'ask':
             y = dict(node[2])
             sy = ck.ne(y)
+            ck.in_range(y)
         elif kind == 'gen':
             ya, yb = dict(node[2]), dict(node[3])
             sg = ck.ne(fadd(yb, ya, -1))
+            ck.in_range(ya)
+            ck.in_range(yb)
         else:
             k, s, t, sgt = ck.fly(node[1], node[2], set())
     except Split as e:
@@ -1659,12 +1705,15 @@ def verify(node, S, facts, reg, special):
             raise Fail('a generic point without the hypothesis')
         ya, yb = dict(yak), dict(ybk)
         sg = ck.ne(fadd(yb, ya, -1))
+        ck.in_range(ya)
+        ck.in_range(yb)
         r = verify(child, S, facts, gen_region(reg, th, ya, yb, sg, ph), special)
         return (1 + r[0],) + tuple(r[1:])
     if kind == 'ask':
         _, col, ykey, var, kids = node
         y = dict(ykey)
         sy = ck.ne(y)
+        ck.in_range(y)
         tot = [1, 0, 0, 0]
         for kd in KINDS:
             fact, val = ent_fact(col, ykey, y, kd, var, reg.pt)
@@ -1731,6 +1780,7 @@ def walk(node, S, facts, pt, cons, rng):
         _, col, ykey, var, kids = node
         y = dict(ykey)
         sy = ck.ne(y)
+        ck.in_range(y)
         kd = rng.choice(KINDS)
         fact, val = ent_fact(col, ykey, y, kd, var, pt)
         if val is not None:
