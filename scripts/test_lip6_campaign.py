@@ -110,6 +110,19 @@ class SubmissionTests(unittest.TestCase):
         record = json.loads((self.runs / "submission-1410800.json").read_text())
         self.assertEqual([job["mode"] for job in record["jobs"]], ["validation", "cover"])
 
+    def test_cover_split_and_part_list_reach_the_worker_and_the_record(self):
+        self.args.mode = "cover"
+        self.args.with_validation = True
+        self.args.cover_split = 5
+        self.args.cover_only = "77,278,400"
+        ssh = self.submit([self.result("1410800"), self.result("1410801")])
+        self.assertNotIn("--cover-split", ssh.call_args_list[0].args[1])
+        self.assertIn("--cover-split 5 --cover-only 77,278,400", ssh.call_args_list[1].args[1])
+        record = json.loads((self.runs / "submission-1410800.json").read_text())
+        self.assertEqual(record["jobs"][1]["cover_options"],
+                         ["--cover-split", "5", "--cover-only", "77,278,400"])
+        self.assertNotIn("cover_options", record["jobs"][0])
+
     def test_new_validation_cannot_be_combined_with_an_old_dependency(self):
         self.args.mode = "cover"
         self.args.with_validation = True
@@ -215,6 +228,59 @@ class OfflinePackageTests(unittest.TestCase):
         self.assertTrue((self.root / 'cluster/runs/validation-passed.json').exists())
         cover_gate = next(argv for name, argv, _ in stages if name == 'cover-selftest')
         self.assertEqual(cover_gate[:4], ['sh', str(campaign.DRIVER), 'cover', '--selftest'])
+
+
+    def test_cover_worker_gives_sweep_audit_and_certs_the_same_split_and_parts(self):
+        with tarfile.open(self.archive()) as tar:
+            tar.extractall(self.root, filter='data')
+        runs = self.root / 'cluster/runs'
+        runs.mkdir(parents=True, exist_ok=True)
+        snapshot = campaign.digest(self.root / campaign.MANIFEST)
+        (runs / 'validation-passed.json').write_text(json.dumps({'snapshot': snapshot, 'job_id': '1'}))
+        stages = []
+        def log(name, argv, env, cwd=None):
+            stages.append((name, [str(a) for a in argv]))
+            path = self.root / (name + '.log')
+            path.write_text('\nSTART now\nSPACE EXHAUSTED: every filling\n')
+            return path
+        certs = []
+        def run(argv, **kwargs):
+            certs.append([str(a) for a in argv])
+            kwargs['stdout'].write('[]')
+            return subprocess.CompletedProcess(argv, 0)
+        def work(cores, split, only):
+            del stages[:], certs[:]
+            args = argparse.Namespace(local=False, mode='cover', cores=cores, shards=96, chunk=4096,
+                                      cover_split=split, cover_only=only)
+            with patch.object(campaign.platform, 'system', return_value='Linux'), \
+                 patch.object(campaign.platform, 'machine', return_value='x86_64'), \
+                 patch.dict(campaign.os.environ, {'OAR_JOB_ID': '1500000'}), \
+                 patch.object(campaign.signal, 'signal'), \
+                 patch.object(campaign, 'run_logged', side_effect=log), \
+                 patch.object(campaign.subprocess, 'run', side_effect=run), redirect_stdout(io.StringIO()):
+                campaign.worker(args)
+        def check(cores):
+            tail = ['--threads', str(cores), '--out', str(runs / 'cover'), '--shard', '0/1',
+                    '--split', '5', '--only', '77,278,400']
+            sweep = next(argv for name, argv in stages if name == 'cover-sweep')
+            audit = next(argv for name, argv in stages if name == 'cover-audit')
+            self.assertEqual(sweep[-len(tail):], tail)
+            self.assertEqual(audit[-len(tail):], tail)
+            self.assertEqual(certs[0][-len(tail):], tail)
+            status = json.loads((runs / 'cover-status.json').read_text())
+            self.assertEqual(status['state'], 'complete')
+            self.assertEqual(status['cover_options'], ['--cover-split', '5', '--cover-only', '77,278,400'])
+        work(32, 5, '77,278,400')
+        check(32)
+        # A resubmission with no options, and another core count, sweeps as the first job did.
+        work(24, 0, '')
+        check(24)
+        # One with other options is stopped before it reaches the checker.
+        with self.assertRaisesRegex(RuntimeError, "started with '--cover-split 5 --cover-only 77,278,400'"):
+            work(24, 4, '77,278,400')
+        self.assertEqual(stages, [])
+        status = json.loads((runs / 'cover-status.json').read_text())
+        self.assertEqual(status['state'], 'failed')
 
 
 class CoverDriverTests(unittest.TestCase):

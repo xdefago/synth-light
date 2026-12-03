@@ -247,10 +247,11 @@ python3 scripts/lip6_campaign.py submit cover --run-dir lip6-runs/synth-light-<i
 ```
 
 A file lock refuses overlapping workers of the same mode. Census resumes at
-chunk boundaries. Cover resumes at apart-part boundaries: interruption discards
-the currently unfinished part, which can represent days of work. The existing
-cover documentation estimates a worst part at roughly 18 core-days on its
-measured machine; more threads do not split one part. Measure on LIP6 before
+chunk boundaries. Cover submitted as above resumes at apart-part boundaries:
+interruption discards the currently unfinished part, which can represent weeks
+of work, and more threads do not split one part. Submit cover with
+`--cover-split` instead (next section): it then resumes at a unit of at most a
+few hours, and the threads share one part. Measure on LIP6 before
 claiming a completion date. **Do not resume a VOID/provenance failure**; inspect
 and resolve its cause. Source changes require a fresh deployment directory.
 
@@ -259,6 +260,65 @@ Retrieve the run without deleting either copy:
 ```sh
 rsync -az --partial hpc:lip6-runs/synth-light-<id>/cluster/runs/ cluster/runs/lip6-results/
 ```
+
+## Finishing the cover sweep in units
+
+The first cover job (1414150, 12 cores on `big19`) was killed at its 1000-hour
+walltime on 2026-11-30. Its results file holds **503 complete apart parts** and
+one `INCOMPLETE` record (part 400, stopped by `--max-leaves`). The twelve parts
+in flight were lost, among them part 77 after 41.7 days and part 278 after 27.8
+days. Resubmitting that job as it was would walk those two from zero again, and
+neither fits in 1000 hours.
+
+The sweep can now be cut into units (`campaign-settle/README.md` §7.1). The 34
+apart parts the first results file does not hold are swept by a fresh
+deployment, into a results file of their own:
+
+```sh
+# the source changed, so the executables are rebuilt; the first bundle is kept
+python3 scripts/build_lip6_linux.py --output cluster/runs/linux-x86_64-units
+python3 scripts/lip6_campaign.py deploy --prebuilt cluster/runs/linux-x86_64-units
+python3 scripts/lip6_campaign.py submit cover --with-validation \
+    --run-dir lip6-runs/synth-light-<new-id> --cover-cores 32 --cover-split 5 \
+    --cover-only 77,278,400,448,486,489,504,506,510,512,513,514,515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,531,532,533,534,535,536
+```
+
+* `--cover-split 5` cuts each part into 9^5 = 59 049 units of 6 561 fillings.
+  A unit costs at most about 2.4 hours at the slowest rate seen (1.33 s a
+  filling, part 77), and that is what a kill loses per thread.
+* `--cover-only` is the list of parts with no `END ... complete` line in the
+  first results file, read from that file on 2026-12-01.
+* `--cover-cores 32` needs one `big` node with 32 free cores (the 40- and
+  48-core nodes). `/nodes=1` is kept: the units of a part share their patterns
+  inside one process. Use 24 if no such node is free.
+
+**To resume after a kill, submit cover again in the same directory**, without
+`--with-validation`:
+
+```sh
+python3 scripts/lip6_campaign.py submit cover --run-dir lip6-runs/synth-light-<new-id> \
+    --cover-cores 32
+```
+
+The first cover job of a deployment writes its split and its list to
+`cluster/runs/cover-options.json`, and a later job reads them back. A
+resubmission therefore needs neither option, and one given other ones stops
+before it reaches the checker. The checker would refuse them too: a results
+file names its split and its list in its first lines. The core count may change
+between submissions.
+
+The job begins as every cover job does: the self-test, phase 0 and the census
+run again under the new build before the sweep starts. Together they took
+about two hours on the first deployment.
+
+The progress lines keep their shape. A part in progress prints, at most every
+five minutes, the line the old sweep printed from inside a part, now about the
+units of it that are in the file, with `units done/59049` at the end; its
+seconds are core-seconds. A finished part prints its `[k/34] apart ...` line.
+
+The first deployment directory stays as it is: it holds the 503 parts of build
+`bd9eeaf46342c481`. The final statement is over the two results files, of two
+builds, and is to be reported as such. Nothing merges them yet.
 
 ## Work still absent from the executable campaign
 

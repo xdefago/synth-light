@@ -6986,6 +6986,16 @@ impl Cover {
         self.rebuild();
     }
 
+    /// A cover that starts from patterns already collected, built once
+    /// instead of once per pattern.
+    fn with(order: [u8; 9], pats: &[Pat]) -> Cover {
+        let mut c = Cover::new(order);
+        c.pats.extend_from_slice(pats);
+        c.version = pats.len() as u64;
+        c.rebuild();
+        c
+    }
+
     fn covered(&self, f: &Fill) -> bool {
         if self.words == 0 {
             return false;
@@ -7122,7 +7132,11 @@ impl ApartCounts {
     /// scoped worker -- losing the record (it is written only after
     /// `sweep_apart` returns) and aborting the shard.
     fn check(&self, what: &str) {
-        let total = 9u64.pow(9);
+        self.check_total(what, 9u64.pow(9))
+    }
+    /// The same two identities for one unit of an apart part, which holds
+    /// `total = 9^(9 - depth)` fillings.
+    fn check_total(&self, what: &str, total: u64) {
         assert_eq!(
             self.covered + self.tested,
             total,
@@ -7417,9 +7431,34 @@ impl Rng {
     }
 }
 
-/// Everything one apart part produced.  Written as one record, under one lock,
-/// so a shard that is killed resumes at an apart-part boundary and never in the
-/// middle of one.
+/// Counters that every unit of one apart part shares.
+///
+/// `--cert-every` and `--yes-crosscheck` sample one pattern, or one YES, in K
+/// of an apart part.  Counted per unit they would sample the first of every
+/// unit instead, which with `--split 5` is up to 59 049 times as many, so the
+/// ordinal is the part's and the units draw from it.
+struct PartShared {
+    /// patterns the apart part has collected so far, its seeds included
+    npat: AtomicU64,
+    /// fillings of the apart part certified so far
+    nyes: AtomicU64,
+}
+
+impl PartShared {
+    fn new(npat: u64, nyes: u64) -> PartShared {
+        PartShared { npat: AtomicU64::new(npat), nyes: AtomicU64::new(nyes) }
+    }
+}
+
+/// Everything one UNIT of an apart part produced.  Written as one record, under
+/// one lock, so a shard that is killed resumes at a unit boundary and never in
+/// the middle of one.
+///
+/// A unit is the set of fillings whose first `depth` slots, in the walk order
+/// of the apart part, spell `unit` in base 9.  With `--split 0` there is one
+/// unit, the whole apart part, and a kill loses whatever that part had cost so
+/// far -- 41 days for apart part 77 on the first LIP6 run.  With `--split D`
+/// there are `9^D`, none of more than `9^(9-D)` fillings.
 struct ApartOut {
     idx: usize,
     code: String,
@@ -7433,7 +7472,13 @@ struct ApartOut {
     audit_fail: u64,
     audit_inside_broken: u64,
     audit_inside_tried: u64,
-    /// false when `--max-leaves` stopped the walk: the apart part is NOT
+    /// which unit of the apart part this is, and at what depth it was cut
+    unit: u64,
+    depth: u32,
+    /// how many patterns of the part's pool the walk started from: the first
+    /// `pool` of them, in the order the results file holds them
+    pool: usize,
+    /// false when `--max-leaves` stopped the walk: the unit is NOT
     /// classified and the record says so rather than quietly reporting totals
     /// that do not add up
     complete: bool,
@@ -7462,9 +7507,70 @@ struct Walker<'a> {
     hb_every: Duration,
     hb: Instant,
     t_start: Instant,
+    shared: &'a PartShared,
 }
 
 impl<'a> Walker<'a> {
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        idx: usize,
+        code: &str,
+        apart: Fill,
+        order: [u8; 9],
+        n: u32,
+        o: &'a Opts,
+        sr: &'a mut Search,
+        ck: &'a mut over::Checker,
+        cfg: &SweepCfg,
+        shared: &'a PartShared,
+        depth: u32,
+        unit: u64,
+    ) -> Walker<'a> {
+        Walker {
+            apart,
+            n,
+            o,
+            sr,
+            ck,
+            cover: Cover::new(order),
+            out: ApartOut {
+                idx,
+                code: code.to_string(),
+                order,
+                counts: ApartCounts::default(),
+                pats: Vec::new(),
+                yes: Vec::new(),
+                und: Vec::new(),
+                certs: Vec::new(),
+                audit_ok: 0,
+                audit_fail: 0,
+                audit_inside_broken: 0,
+                audit_inside_tried: 0,
+                unit,
+                depth,
+                pool: 0,
+                complete: true,
+            },
+            acc: (0..=9).map(|_| Vec::new()).collect(),
+            f: [0u8; 9],
+            // unit 0 keeps the seed every apart part has always had
+            rng: Rng::new(
+                0x5EED_u64.wrapping_mul(idx as u64 + 7) ^ unit.wrapping_mul(0x9E37_79B9_7F4A_7C15),
+            ),
+            leaf_cap: cfg.max_leaves,
+            stopped: false,
+            cert_every: cfg.cert_every,
+            cover_audit: cfg.cover_audit,
+            max_out: cfg.max_out,
+            yes_crosscheck: cfg.yes_crosscheck,
+            capped_out: false,
+            hb_every: cfg.heartbeat,
+            hb: Instant::now(),
+            t_start: Instant::now(),
+            shared,
+        }
+    }
+
     /// A line every `--heartbeat` seconds while one apart part is in progress.
     ///
     /// The per-apart-part line in `run_sweep` is the real progress report, but
@@ -7479,7 +7585,9 @@ impl<'a> Walker<'a> {
     /// the ones it pruned, so the percentage is of the space and not of the
     /// leaves.
     fn heartbeat(&mut self) {
-        if self.hb_every.is_zero() || self.hb.elapsed() < self.hb_every {
+        // A unit of a split apart part is short and there are thousands of
+        // them, so `run_sweep` reports the apart part as its units finish.
+        if self.out.depth > 0 || self.hb_every.is_zero() || self.hb.elapsed() < self.hb_every {
             return;
         }
         self.hb = Instant::now();
@@ -7533,6 +7641,32 @@ impl<'a> Walker<'a> {
             }
         }
         false
+    }
+
+    /// Walk one unit: the subtree below the prefix that `unit` spells, in
+    /// base 9, on the first `depth` slots of the walk order.
+    ///
+    /// A pattern all of whose slots lie in the prefix covers the unit whole,
+    /// so that is tested first, depth by depth, exactly as `go` would have
+    /// tested it on the way down.  With `depth == 0` there is no prefix and
+    /// this is the walk of the whole apart part.
+    fn run_unit(&mut self) {
+        let depth = self.out.depth as usize;
+        let mut x = self.out.unit;
+        for d in (0..depth).rev() {
+            self.f[self.cover.order[d] as usize] = (x % 9) as u8;
+            x /= 9;
+        }
+        assert_eq!(x, 0, "unit {} is not below 9^{}", self.out.unit, depth);
+        self.rebuild_acc();
+        for d in 0..depth {
+            if self.pruned(d) {
+                self.out.counts.visits += 1;
+                self.out.counts.covered += 9u64.pow(9 - depth as u32);
+                return;
+            }
+        }
+        self.go(depth);
     }
 
     fn go(&mut self, d: usize) {
@@ -7600,7 +7734,8 @@ impl<'a> Walker<'a> {
             } else {
                 self.capped_out = true;
             }
-            if self.yes_crosscheck > 0 && self.out.counts.yes % self.yes_crosscheck == 1 {
+            let nth = self.shared.nyes.fetch_add(1, Ordering::Relaxed);
+            if self.yes_crosscheck > 0 && nth % self.yes_crosscheck == 0 {
                 let t = Instant::now();
                 let out = decide(self.sr, &a, self.o);
                 self.out.counts.us_decide += t.elapsed().as_micros() as u64;
@@ -7630,6 +7765,9 @@ impl<'a> Walker<'a> {
                 match p {
                     Some(p) => {
                         self.out.counts.pats += 1;
+                        // this pattern's ordinal in its apart part, from 0,
+                        // the seeds counted first
+                        let nth = self.shared.npat.fetch_add(1, Ordering::Relaxed);
                         if self.out.pats.len() < self.max_out {
                             self.out.pats.push(p);
                         } else {
@@ -7637,14 +7775,15 @@ impl<'a> Walker<'a> {
                         }
                         if let Some(c) = cert.as_ref() {
                             self.audit(&p, c);
-                            // `(pats - 1) % k == 0`, not `pats % k == 1`:
+                            // `nth % k == 0` with `nth` counted from 0, which
+                            // is `(pats - 1) % k == 0` and not `pats % k == 1`:
                             // with k = 1 the latter is never true, so
                             // `--cert-every 1` -- the setting an operator
                             // reaches for to get the most external validation
                             // possible -- silently produced NO certificates at
                             // all.  Both agree for every k > 1.
                             if self.cert_every > 0
-                                && (self.out.counts.pats - 1) % self.cert_every == 0
+                                && nth % self.cert_every == 0
                                 && self.out.certs.len() < self.max_out
                             {
                                 self.emit_certs(&p, c);
@@ -7748,9 +7887,27 @@ impl<'a> Walker<'a> {
     }
 }
 
-/// Sweep one residue apart part: every filling of its nine co-located rules,
-/// classified YES, NO or UNDECIDED.
-fn sweep_apart(
+/// What seeding one apart part produced: the walk order, and the patterns the
+/// cover of every one of its units starts from.
+///
+/// Seeding is done ONCE per apart part and written to the results file before
+/// any unit of the part is walked.  A resumed run reads it back and never
+/// recomputes it: a unit is named by a prefix IN THIS ORDER, so a second
+/// seeding that came out differently would give the same unit numbers to
+/// different fillings, and the units already in the file would no longer
+/// partition the part.
+struct Seeded {
+    apart: Fill,
+    order: [u8; 9],
+    pats: Vec<Pat>,
+    /// `pats`, the audit tallies and the time; no filling is counted here
+    counts: ApartCounts,
+    audit_inside_broken: u64,
+    audit_inside_tried: u64,
+}
+
+/// Seed one residue apart part.
+fn seed_part(
     idx: usize,
     code: &str,
     o: &Opts,
@@ -7758,7 +7915,7 @@ fn sweep_apart(
     sr: &mut Search,
     ck: &mut over::Checker,
     cfg: &SweepCfg,
-) -> ApartOut {
+) -> Seeded {
     let t_all = Instant::now();
     let apart = apart_of(code, n)
         .unwrap_or_else(|| panic!("{}", format!("apart part {idx} is not a class-L code: {code}")));
@@ -7796,72 +7953,94 @@ fn sweep_apart(
     let mut order = [0u8; 9];
     order.copy_from_slice(&ord);
 
-    let mut w = Walker {
-        apart,
-        n,
-        o,
-        sr,
-        ck,
-        cover: Cover::new(order),
-        out: ApartOut {
-            idx,
-            code: code.to_string(),
-            order,
-            counts: ApartCounts::default(),
-            pats: Vec::new(),
-            yes: Vec::new(),
-            und: Vec::new(),
-            certs: Vec::new(),
-            audit_ok: 0,
-            audit_fail: 0,
-            audit_inside_broken: 0,
-            audit_inside_tried: 0,
-            complete: true,
-        },
-        acc: (0..=9).map(|_| Vec::new()).collect(),
-        f: [0u8; 9],
-        rng: Rng::new(0x5EED_u64.wrapping_mul(idx as u64 + 7)),
-        leaf_cap: cfg.max_leaves,
-        stopped: false,
-        cert_every: cfg.cert_every,
-        cover_audit: cfg.cover_audit,
-        max_out: cfg.max_out,
-        yes_crosscheck: cfg.yes_crosscheck,
-        capped_out: false,
-        hb_every: cfg.heartbeat,
-        hb: Instant::now(),
-        t_start: t_all,
-    };
-    // The seed patterns are refutations like any other and go straight in; the
-    // fillings they came from are NOT counted as tested, because the walk will
-    // reach each of them again and either prune it (the usual case, since a
-    // pattern covers its own filling) or test it.
-    for (p, _) in seeds.iter() {
-        w.cover.push(*p);
-        w.out.counts.pats += 1;
-        if w.out.pats.len() < w.max_out {
-            w.out.pats.push(*p);
-        }
-    }
+    // The seed patterns are refutations like any other; the fillings they came
+    // from are NOT counted as tested, because the walk will reach each of them
+    // again and either prune it (the usual case, since a pattern covers its own
+    // filling) or test it.  They are audited like any other pattern.
+    let shared = PartShared::new(0, 0);
+    let mut w = Walker::new(idx, code, apart, order, n, o, sr, ck, cfg, &shared, 0, 0);
     for (p, c) in seeds.iter() {
         if let Some(c) = c.as_ref() {
             // the seed fillings are not in `w.f`, so audit against the
             // pattern's own values, which is what the cover will use
-            let saved = w.f;
             w.f = p.val;
             w.audit(p, c);
-            w.f = saved;
         }
     }
-    w.rebuild_acc();
-    w.go(0);
+    if w.out.audit_fail > 0 {
+        panic!(
+            "{}",
+            format!(
+                "COVER AUDIT FAILED while seeding apart part {idx}: {} of {} covered algorithms \
+                 did not replay the certificate they are refuted by.  Every NO this program \
+                 reports without running a checker rests on that replay, so the shard stops here.",
+                w.out.audit_fail,
+                w.out.audit_fail + w.out.audit_ok
+            )
+        );
+    }
+    let mut counts = ApartCounts::default();
+    counts.pats = seeds.len() as u64;
+    counts.audit_ok = w.out.audit_ok;
+    counts.audit_fail = w.out.audit_fail;
+    counts.us_total = t_all.elapsed().as_micros() as u64;
+    Seeded {
+        apart,
+        order,
+        pats: seeds.iter().map(|s| s.0).collect(),
+        counts,
+        audit_inside_broken: w.out.audit_inside_broken,
+        audit_inside_tried: w.out.audit_inside_tried,
+    }
+}
+
+/// Sweep one unit of a residue apart part: every filling below the unit's
+/// prefix, classified YES, NO or UNDECIDED.
+///
+/// `pool` is what the cover starts from: the seeds of the part, and the
+/// patterns of the units of the part that had FINISHED AND BEEN WRITTEN when
+/// this one started.  A pattern of an apart part is a refutation of every
+/// filling of that part that agrees with it, whichever unit found it, so
+/// borrowing it is exactly what the unsplit walk did when it carried its cover
+/// from one subtree to the next.  Only written patterns are borrowed, so that
+/// every NO a record claims without a checker run rests on patterns the file
+/// holds, however the run ends.
+#[allow(clippy::too_many_arguments)]
+fn sweep_unit(
+    idx: usize,
+    code: &str,
+    seeded: &Seeded,
+    pool: &[Pat],
+    shared: &PartShared,
+    depth: u32,
+    unit: u64,
+    o: &Opts,
+    n: u32,
+    sr: &mut Search,
+    ck: &mut over::Checker,
+    cfg: &SweepCfg,
+) -> ApartOut {
+    let t_all = Instant::now();
+    let apart = seeded.apart;
+    let name = if depth == 0 {
+        format!("apart part {idx}")
+    } else {
+        format!("apart part {idx}, unit {unit} of 9^{depth}")
+    };
+    let mut w =
+        Walker::new(idx, code, apart, seeded.order, n, o, sr, ck, cfg, shared, depth, unit);
+    w.cover = Cover::with(seeded.order, pool);
+    w.out.pool = pool.len();
+    w.run_unit();
 
     // ---- settle.  A filling tested early can be covered by a pattern found
     // later: the borrowed refutation is an execution of it, so it is NO, and
     // the checker simply had not seen that lasso at the budget it ran at.  An
     // undecided that the final cover reaches is therefore re-classified; a YES
     // that it reaches is a contradiction between the two checkers and stops the
-    // run, because one of them would then be unsound.
+    // run, because one of them would then be unsound.  (Across the units of a
+    // split apart part the same two tests are made by `audit`, against the
+    // patterns of the whole part.)
     let mut kept: Vec<(Fill, Mark)> = Vec::new();
     for (f, m) in w.out.und.drain(..).collect::<Vec<_>>() {
         if w.cover.covered(&f) {
@@ -7884,7 +8063,7 @@ fn sweep_apart(
             panic!(
                 "{}",
                 format!(
-                    "CONTRADICTION in apart part {idx}: fast_check certifies {} and a \
+                    "CONTRADICTION in {name}: fast_check certifies {} and a \
                      collected refutation covers it.  One of the two checkers is unsound; \
                      stopping rather than reporting either answer.",
                     a.code()
@@ -7896,7 +8075,7 @@ fn sweep_apart(
         panic!(
             "{}",
             format!(
-                "COVER AUDIT FAILED in apart part {idx}: {} of {} covered algorithms did not \
+                "COVER AUDIT FAILED in {name}: {} of {} covered algorithms did not \
                  replay the certificate they are refuted by.  Every NO this program reports \
                  without running a checker rests on that replay, so the shard stops here.",
                 w.out.audit_fail,
@@ -7911,9 +8090,40 @@ fn sweep_apart(
     w.out.counts.audit_fail = w.out.audit_fail;
     w.out.counts.us_total = t_all.elapsed().as_micros() as u64;
     if w.out.complete {
-        w.out.counts.check(&format!("apart part {idx} ({code})"));
+        w.out.counts.check_total(&format!("{name} ({code})"), 9u64.pow(9 - depth));
     }
     w.out
+}
+
+/// Sweep one residue apart part in one piece: seed it, then walk it as its
+/// single unit.  This is what `probe` measures, and what the sweep did before
+/// `--split`; the seeding is folded into the result so that it reads as one
+/// record of the whole part.
+fn sweep_apart(
+    idx: usize,
+    code: &str,
+    o: &Opts,
+    n: u32,
+    sr: &mut Search,
+    ck: &mut over::Checker,
+    cfg: &SweepCfg,
+) -> ApartOut {
+    let seeded = seed_part(idx, code, o, n, sr, ck, cfg);
+    let shared = PartShared::new(seeded.pats.len() as u64, 0);
+    let mut r = sweep_unit(idx, code, &seeded, &seeded.pats, &shared, 0, 0, o, n, sr, ck, cfg);
+    let mut pats: Vec<Pat> = seeded.pats.iter().copied().take(cfg.max_out).collect();
+    let room = cfg.max_out - pats.len();
+    pats.extend(r.pats.iter().copied().take(room));
+    r.pats = pats;
+    r.counts.pats += seeded.counts.pats;
+    r.audit_ok += seeded.counts.audit_ok;
+    r.audit_fail += seeded.counts.audit_fail;
+    r.audit_inside_broken += seeded.audit_inside_broken;
+    r.audit_inside_tried += seeded.audit_inside_tried;
+    r.counts.audit_ok = r.audit_ok;
+    r.counts.audit_fail = r.audit_fail;
+    r.counts.us_total += seeded.counts.us_total;
+    r
 }
 
 /// The knobs of one sweep, carried together so the fingerprint can name all of
@@ -7930,6 +8140,9 @@ struct SweepCfg {
     yes_crosscheck: u64,
     /// how often a worker says where it is inside one apart part; 0 silences it
     heartbeat: Duration,
+    /// cut every apart part into `9^split` units, each written as its own
+    /// record, so that a killed run loses at most the units in flight
+    split: u32,
 }
 // --------------------------------------------------------- the campaign plumbing
 
@@ -8341,32 +8554,51 @@ fn cross_check(derived: &[String], path: &str) -> bool {
 }
 // --------------------------------------------------------------- the records
 //
-// The results file is also the checkpoint.  One apart part is one record,
-// written under one lock and ended by its own `END` line, so a process killed
-// at any moment resumes at an apart-part boundary: a record without its `END`
-// is discarded on the next run and that apart part is swept again.  There is no
-// second file to fall out of step with it.
+// The results file is also the checkpoint.  One unit of an apart part is one
+// record, written under one lock and ended by its own `END` line, so a process
+// killed at any moment resumes at a unit boundary: a record without its `END`
+// is discarded on the next run and that unit is swept again.  There is no
+// second file to fall out of step with it.  (`--split 0` makes the unit the
+// whole apart part, which is what a record used to be.)
 
-const RESULT_MAGIC: &str = "campaign_cover-results 1";
+const RESULT_MAGIC: &str = "campaign_cover-results 2";
 
 fn fingerprint(args: &Args) -> String {
     let o = &args.opts;
     let c = &args.cfg;
+    let only = if args.only.is_empty() {
+        "all".to_string()
+    } else {
+        args.only.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")
+    };
     format!(
         "{RESULT_MAGIC}\n\
-         what colors={} light={:?} residue={} shard={}/{}\n\
+         what colors={} light={:?} residue={} shard={}/{} split={} only={}\n\
          how budgets={:?} final={}@{:07b} mask={:07b} skip_sync={} skip_dfs={} skip_bfs={} \
          lean_bfs={} early_exit={} witness_ceiling={}\n\
          cover seed_fillings={} max_leaves={} cert_every={} cover_audit={} max_out={} \
          yes_crosscheck={} flight_aware={}\n\
          who build={}",
-        args.colors, o.light, residue_id(&args.residue), args.shard, args.shards,
+        args.colors, o.light, residue_id(&args.residue), args.shard, args.shards, c.split, only,
         &o.budgets[..o.nbudgets], o.final_budget, o.final_mask, o.flight_mask,
         o.skip_sync, o.skip_dfs, o.skip_bfs, o.lean_bfs, o.early_exit, o.witness_ceiling,
         c.seed_fillings, c.max_leaves, c.cert_every, c.cover_audit, c.max_out,
         c.yes_crosscheck, args.flight_aware,
         build_id(),
     )
+}
+
+/// The apart parts a run answers for: its shard of the residue, and of those
+/// only the ones `--only` names.
+fn my_parts(args: &Args, nres: usize) -> Vec<usize> {
+    if let Some(i) = args.only.iter().find(|i| **i >= nres) {
+        eprintln!("--only names apart part {i}, and the residue has only {nres} (0..{})", nres - 1);
+        std::process::exit(2);
+    }
+    (0..nres)
+        .filter(|i| (*i as u64) % args.shards == args.shard)
+        .filter(|i| args.only.is_empty() || args.only.binary_search(i).is_ok())
+        .collect()
 }
 
 /// How the residue list is named in a results file's fingerprint.
@@ -8399,14 +8631,71 @@ fn fill_str(f: &Fill) -> String {
     f.iter().map(|d| (b'0' + d) as char).collect()
 }
 
-fn record_text(r: &ApartOut, capped: bool) -> String {
-    let mut s = String::new();
-    s.push_str(&format!("APART {} {}\n", r.idx, r.code));
-    s.push_str(&format!(
-        "ORDER {} {}\n",
-        r.idx,
-        r.order.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("")
+// The results file, format 2.  After the fingerprint it is a sequence of
+// records, each kept only once its last line has been written:
+//
+//   APART i code / ORDER i d.. / PAT i p .. / AUDIT .. / COUNTS .. / END i seeded
+//       the seeding of apart part i: its walk order and its seed patterns
+//   UNIT i u n / PAT .. / YES .. / UND .. / CERT .. / AUDIT .. / [CAPPED i] /
+//   COUNTS .. / END i complete
+//       unit u of apart part i, walked from the first n patterns of the part
+//   COV i u n covertests us .
+//       the same, in one line, for a unit one of those n patterns covers whole
+//
+// The POOL of an apart part is its seed patterns followed by the patterns of
+// its complete units, in the order the file holds them.  A unit names how many
+// of them it started from, so what a record claims can be recomputed from the
+// records before it.
+
+fn seed_text(idx: usize, code: &str, s: &Seeded) -> String {
+    let mut t = String::new();
+    t.push_str(&format!("APART {idx} {code}\n"));
+    t.push_str(&format!(
+        "ORDER {idx} {}\n",
+        s.order.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("")
     ));
+    for p in s.pats.iter() {
+        t.push_str(&format!("PAT {idx} {}\n", p.show()));
+    }
+    t.push_str(&format!(
+        "AUDIT {idx} ok {} fail {} inside-broken {}/{}\n",
+        s.counts.audit_ok, s.counts.audit_fail, s.audit_inside_broken, s.audit_inside_tried
+    ));
+    t.push_str(&format!(
+        "COUNTS {idx}{}\n",
+        s.counts.fields().iter().map(|v| format!(" {v}")).collect::<String>()
+    ));
+    t.push_str(&format!("END {idx} seeded\n"));
+    t
+}
+
+/// The counts of a unit that a pattern of its pool covers whole.
+fn cov_counts(depth: u32, covertests: u64, us: u64) -> ApartCounts {
+    ApartCounts {
+        covered: 9u64.pow(9 - depth),
+        visits: 1,
+        covertests,
+        us_total: us,
+        ..ApartCounts::default()
+    }
+}
+
+fn record_text(r: &ApartOut, capped: bool) -> String {
+    // Most units of a split apart part are covered whole by a pattern found
+    // elsewhere in the part and never reach a checker; one line each.
+    let c = &r.counts;
+    if r.complete
+        && c.fields() == cov_counts(r.depth, c.covertests, c.us_total).fields()
+        && r.pats.is_empty()
+        && r.yes.is_empty()
+        && r.und.is_empty()
+        && r.certs.is_empty()
+        && r.audit_inside_tried == 0
+    {
+        return format!("COV {} {} {} {} {} .\n", r.idx, r.unit, r.pool, c.covertests, c.us_total);
+    }
+    let mut s = String::new();
+    s.push_str(&format!("UNIT {} {} {}\n", r.idx, r.unit, r.pool));
     for p in r.pats.iter() {
         s.push_str(&format!("PAT {} {}\n", r.idx, p.show()));
     }
@@ -8439,17 +8728,87 @@ fn record_text(r: &ApartOut, capped: bool) -> String {
     s
 }
 
+fn parse_fill(s: &str) -> Option<Fill> {
+    let b = s.as_bytes();
+    if b.len() != 9 || b.iter().any(|c| !(b'0'..=b'8').contains(c)) {
+        return None;
+    }
+    let mut f = [0u8; 9];
+    for k in 0..9 {
+        f[k] = b[k] - b'0';
+    }
+    Some(f)
+}
+
+/// One complete unit of a results file.
+struct UnitRec {
+    unit: u64,
+    /// the cover it started from: the first `pool` patterns of its apart part
+    pool: u32,
+    /// the patterns it found, as `(start, len)` in the pool of its apart part
+    own: (u32, u32),
+    covered: u64,
+    /// refuted by a checker run, and how many of those left no pattern
+    no: u64,
+    nnp: u64,
+    yes: u64,
+    und: u64,
+    /// its lists were cut at `--max-out`
+    capped: bool,
+}
+
+/// What the patterns of a record must cover, from its counts alone: `(at
+/// least, at most)`.
+///
+/// AT LEAST the fillings the walk skipped and the ones it refuted with a
+/// pattern, because a pattern carries the values of the filling it came from
+/// and so covers it.  AT MOST everything that is neither YES nor still
+/// UNDECIDED, because a YES a pattern covers is a contradiction and an
+/// UNDECIDED one covers was re-classified NO by `settle`.  When every
+/// refutation left a pattern the two ends are equal, and the count is exact.
+///
+/// The old check was `covered <= count` alone, which a record could satisfy
+/// with a tally that was off by as many fillings as it had refuted.
+fn cover_window(c: &UnitRec, total: u64) -> (u64, u64) {
+    let lo = c.covered + c.no.saturating_sub(c.nnp);
+    // a list cut at --max-out was not settled past the cut
+    let hi = total.saturating_sub(c.yes + if c.capped { 0 } else { c.und });
+    (lo, hi)
+}
+
+/// What a results file holds about one apart part.
+struct PartFile {
+    code: String,
+    order: [u8; 9],
+    /// how many of `pool` are the seeds
+    nseed: usize,
+    seed_counts: ApartCounts,
+    /// the seeds, then the patterns of the complete units, in file order
+    pool: Vec<Pat>,
+    units: Vec<UnitRec>,
+    /// one bit per unit: is it in `units`?
+    have: Vec<u64>,
+    /// the seeding and the complete units, summed
+    counts: ApartCounts,
+    /// some unit's lists were cut at `--max-out`
+    capped: bool,
+    /// the YES and UNDECIDED fillings of the complete units, kept only when
+    /// `resume` is asked for them (`audit` is the one reader)
+    yes: Vec<Fill>,
+    und: Vec<(Fill, u8)>,
+}
+
 /// What a results file already holds.
 struct Resumed {
+    parts: HashMap<usize, PartFile>,
+    /// the apart parts EVERY unit of which is complete, with their sums
     done: HashMap<usize, ApartCounts>,
-    incomplete: Vec<usize>,
-    yes: Vec<(usize, String)>,
-    und: Vec<(usize, String, String)>,
-    pats: HashMap<usize, Vec<Pat>>,
+    /// units that `--max-leaves` stopped: `(apart part, unit)`
+    incomplete: Vec<(usize, u64)>,
     certs: Vec<(usize, String, String)>,
     /// certificates found in records that never reached `END complete`.
     ///
-    /// The sweep is right to discard an unfinished apart part and redo it: its
+    /// The sweep is right to discard an unfinished unit and redo it: its
     /// COUNTS are a partial tally and must not be added to anything.  But a
     /// certificate is not a tally -- it is a self-contained execution that
     /// either replays or does not -- so throwing it away costs evidence and
@@ -8457,28 +8816,83 @@ struct Resumed {
     certs_partial: Vec<(usize, String, String)>,
     audit_ok: u64,
     audit_fail: u64,
+    /// finished records that cannot be used and are not kept: a unit whose
+    /// apart part has no seeding before it, or a second copy of a unit
+    dropped: usize,
+    /// records that are finished and contradict themselves.  The sweep asserts
+    /// the same identities before it writes, so one of these means the file
+    /// was damaged, and nothing is resumed from it.
+    bad: Vec<String>,
 }
 
-/// Read a results file, keeping exactly the records that reached their `END`
-/// line, and rewrite it so that a half-written record cannot be mistaken for a
-/// finished one.  A file whose header does not match the run is refused.
-fn resume(path: &str, fp: &str, rewrite: bool) -> (Resumed, Option<fs::File>) {
+/// Read a results file, keeping exactly the records that reached their last
+/// line, and (with `rewrite`) rewrite it so that a half-written record cannot
+/// be mistaken for a finished one.  A file whose header does not match the run
+/// is refused.
+///
+/// The file is read a line at a time and rewritten through a temporary file
+/// that replaces it in one rename: a results file is tens of days of work, and
+/// rewriting it in place left a window in which a kill destroyed it.
+fn resume(
+    path: &str,
+    fp: &str,
+    depth: u32,
+    rewrite: bool,
+    lists: bool,
+) -> (Resumed, Option<fs::File>) {
+    let nunits = 9u64.pow(depth);
+    let unit_total = 9u64.pow(9 - depth);
     let mut r = Resumed {
+        parts: HashMap::new(),
         done: HashMap::new(),
         incomplete: Vec::new(),
-        yes: Vec::new(),
-        und: Vec::new(),
-        pats: HashMap::new(),
         certs: Vec::new(),
         certs_partial: Vec::new(),
         audit_ok: 0,
         audit_fail: 0,
+        dropped: 0,
+        bad: Vec::new(),
     };
-    let mut keep = String::new();
-    if let Ok(txt) = fs::read_to_string(path) {
+    let tmp = format!("{path}.tmp");
+    let mut keep: Option<std::io::BufWriter<fs::File>> = if rewrite {
+        let f = fs::File::create(&tmp)
+            .unwrap_or_else(|e| panic!("{}", format!("writing {tmp}: {e}")));
+        let mut w = std::io::BufWriter::new(f);
+        w.write_all(format!("{fp}\n").as_bytes())
+            .unwrap_or_else(|e| panic!("{}", format!("writing {tmp}: {e}")));
+        Some(w)
+    } else {
+        None
+    };
+    let put = |keep: &mut Option<std::io::BufWriter<fs::File>>, lines: &[String]| {
+        if let Some(w) = keep.as_mut() {
+            for x in lines {
+                w.write_all(x.as_bytes())
+                    .and_then(|_| w.write_all(b"\n"))
+                    .unwrap_or_else(|e| panic!("{}", format!("writing {tmp}: {e}")));
+            }
+        }
+    };
+
+    /// what kind of record is open
+    #[derive(Clone, Copy, PartialEq)]
+    enum Open {
+        None,
+        Seed(usize),
+        Unit(usize, u64, u64),
+    }
+    if let Ok(file) = fs::File::open(path) {
+        let mut lines = std::io::BufReader::new(file).lines();
         let nl = fp.lines().count();
-        let head: String = txt.lines().take(nl).collect::<Vec<_>>().join("\n");
-        if !txt.is_empty() && head != *fp {
+        let mut head: Vec<String> = Vec::new();
+        for _ in 0..nl {
+            match lines.next() {
+                Some(Ok(l)) => head.push(l),
+                _ => break,
+            }
+        }
+        let head = head.join("\n");
+        if !head.is_empty() && head != *fp {
             eprintln!(
                 "refusing to use {path}: it describes a different run.\n\
                  A results file that does not match would mix two checkers' answers into \
@@ -8490,60 +8904,189 @@ fn resume(path: &str, fp: &str, rewrite: bool) -> (Resumed, Option<fs::File>) {
                     eprintln!("  wanted : {b}");
                 }
             }
+            if rewrite {
+                drop(keep.take());
+                let _ = fs::remove_file(&tmp);
+            }
             std::process::exit(2);
         }
-        keep.push_str(fp);
-        keep.push('\n');
         // a record is kept only once its END line has been seen
+        let mut open = Open::None;
         let mut pend: Vec<String> = Vec::new();
-        let mut p_yes: Vec<(usize, String)> = Vec::new();
-        let mut p_und: Vec<(usize, String, String)> = Vec::new();
+        let mut p_code = String::new();
+        let mut p_order: Option<[u8; 9]> = None;
+        let mut p_yes: Vec<Fill> = Vec::new();
+        let mut p_und: Vec<(Fill, u8)> = Vec::new();
         let mut p_cert: Vec<(usize, String, String)> = Vec::new();
-        let mut p_pat: Vec<(usize, Pat)> = Vec::new();
+        let mut p_pat: Vec<Pat> = Vec::new();
         let mut p_counts: Option<(usize, ApartCounts)> = None;
         let mut p_audit = (0u64, 0u64);
-        for l in txt.lines().skip(nl) {
+        let mut p_capped = false;
+        // Add one complete unit to its apart part.  `Err` says why the record
+        // cannot be used.
+        let add_unit = |r: &mut Resumed,
+                            i: usize,
+                            u: u64,
+                            n: u64,
+                            c: ApartCounts,
+                            capped: bool,
+                            pats: &[Pat],
+                            yes: &mut Vec<Fill>,
+                            und: &mut Vec<(Fill, u8)>|
+         -> Result<(), ()> {
+            let pf = match r.parts.get_mut(&i) {
+                Some(pf) => pf,
+                None => return Err(()),
+            };
+            if u >= nunits {
+                r.bad.push(format!(
+                    "apart part {i}: unit {u} does not exist at --split {depth} (9^{depth} = {nunits})"
+                ));
+                return Err(());
+            }
+            if pf.have[(u / 64) as usize] >> (u % 64) & 1 == 1 {
+                return Err(());
+            }
+            if n as usize > pf.pool.len() || (n as usize) < pf.nseed {
+                r.bad.push(format!(
+                    "apart part {i}, unit {u}: it claims to start from {n} patterns, and the \
+                     file holds {} before it ({} of them seeds)",
+                    pf.pool.len(),
+                    pf.nseed
+                ));
+                return Err(());
+            }
+            if c.covered + c.tested != unit_total
+                || c.covered + c.no + c.yes + c.und() != unit_total
+            {
+                r.bad.push(format!(
+                    "apart part {i}, unit {u}: the counts do not add up to 9^{}",
+                    9 - depth
+                ));
+                return Err(());
+            }
+            pf.have[(u / 64) as usize] |= 1 << (u % 64);
+            pf.units.push(UnitRec {
+                unit: u,
+                pool: n as u32,
+                own: (pf.pool.len() as u32, pats.len() as u32),
+                covered: c.covered,
+                no: c.no,
+                nnp: c.no_nopattern,
+                yes: c.yes,
+                und: c.und(),
+                capped,
+            });
+            pf.capped |= capped;
+            pf.pool.extend_from_slice(pats);
+            pf.counts.add(&c);
+            if lists {
+                pf.yes.append(yes);
+                pf.und.append(und);
+            }
+            Ok(())
+        };
+        for l in lines {
+            let l = l.unwrap_or_else(|e| panic!("{}", format!("reading {path}: {e}")));
             let mut it = l.split_whitespace();
             let tag = it.next().unwrap_or("");
+            let num = |it: &mut std::str::SplitWhitespace| -> u64 {
+                it.next().and_then(|t| t.parse().ok()).unwrap_or(u64::MAX)
+            };
             match tag {
-                "APART" => {
+                "APART" | "UNIT" | "COV" => {
                     pend.clear();
+                    p_order = None;
                     p_yes.clear();
                     p_und.clear();
                     p_cert.clear();
                     p_pat.clear();
                     p_counts = None;
                     p_audit = (0, 0);
-                    pend.push(l.to_string());
+                    p_capped = false;
+                    open = Open::None;
+                    let i = num(&mut it) as usize;
+                    if tag == "APART" {
+                        p_code = it.next().unwrap_or("").to_string();
+                        open = Open::Seed(i);
+                        pend.push(l.clone());
+                    } else if tag == "UNIT" {
+                        let u = num(&mut it);
+                        let n = num(&mut it);
+                        open = Open::Unit(i, u, n);
+                        pend.push(l.clone());
+                    } else {
+                        // one line is the whole record
+                        let u = num(&mut it);
+                        let n = num(&mut it);
+                        let ct = num(&mut it);
+                        let us = num(&mut it);
+                        // the closing dot is what says the line is whole: a
+                        // kill can cut a line anywhere, a digit included
+                        if us == u64::MAX || it.next() != Some(".") {
+                            continue;
+                        }
+                        let c = cov_counts(depth, ct, us);
+                        if add_unit(&mut r, i, u, n, c, false, &[], &mut p_yes, &mut p_und).is_ok() {
+                            put(&mut keep, &[l.clone()]);
+                        } else {
+                            r.dropped += 1;
+                        }
+                    }
+                }
+                "ORDER" => {
+                    let _ = it.next();
+                    if let Some(f) = it.next().and_then(parse_fill) {
+                        let mut seen = [false; 9];
+                        for d in f.iter() {
+                            seen[*d as usize] = true;
+                        }
+                        if seen.iter().all(|x| *x) {
+                            p_order = Some(f);
+                        }
+                    }
+                    pend.push(l);
                 }
                 "YES" => {
-                    let i: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(usize::MAX);
-                    if let Some(f) = it.next() {
-                        p_yes.push((i, f.to_string()));
+                    let _ = it.next();
+                    if lists {
+                        if let Some(f) = it.next().and_then(parse_fill) {
+                            p_yes.push(f);
+                        }
                     }
-                    pend.push(l.to_string());
+                    pend.push(l);
                 }
                 "UND" => {
-                    let i: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(usize::MAX);
-                    let m = it.next().unwrap_or("?").to_string();
-                    if let Some(f) = it.next() {
-                        p_und.push((i, m, f.to_string()));
+                    let _ = it.next();
+                    if lists {
+                        let m = match it.next().unwrap_or("?") {
+                            "exh" => 0u8,
+                            "rexh" => 1,
+                            "trunc" => 2,
+                            _ => 3,
+                        };
+                        if let Some(f) = it.next().and_then(parse_fill) {
+                            p_und.push((f, m));
+                        }
                     }
-                    pend.push(l.to_string());
+                    pend.push(l);
                 }
                 "PAT" => {
-                    let i: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(usize::MAX);
-                    if let Some(p) = it.next().and_then(Pat::parse) {
-                        p_pat.push((i, p));
+                    let _ = it.next();
+                    match it.next().and_then(Pat::parse) {
+                        Some(p) => p_pat.push(p),
+                        // a pattern that cannot be read back would silently
+                        // shrink the pool every later unit counts from
+                        None => open = Open::None,
                     }
-                    pend.push(l.to_string());
+                    pend.push(l);
                 }
                 "CERT" => {
-                    let i: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(usize::MAX);
+                    let i = num(&mut it) as usize;
                     let what = it.next().unwrap_or("?").to_string();
                     let j = l.splitn(4, ' ').nth(3).unwrap_or("").to_string();
                     p_cert.push((i, what, j));
-                    pend.push(l.to_string());
+                    pend.push(l);
                 }
                 "AUDIT" => {
                     let _ = it.next();
@@ -8551,61 +9094,103 @@ fn resume(path: &str, fp: &str, rewrite: bool) -> (Resumed, Option<fs::File>) {
                     p_audit.0 = it.next().and_then(|t| t.parse().ok()).unwrap_or(0);
                     let _ = it.next();
                     p_audit.1 = it.next().and_then(|t| t.parse().ok()).unwrap_or(0);
-                    pend.push(l.to_string());
+                    pend.push(l);
+                }
+                "CAPPED" => {
+                    p_capped = true;
+                    pend.push(l);
                 }
                 "COUNTS" => {
-                    let i: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(usize::MAX);
+                    let i = num(&mut it) as usize;
                     let v: Vec<u64> = it.filter_map(|t| t.parse().ok()).collect();
                     if v.len() == 20 {
                         p_counts = Some((i, ApartCounts::from_fields(&v)));
                     }
-                    pend.push(l.to_string());
+                    pend.push(l);
                 }
                 "END" => {
-                    let i: usize = it.next().and_then(|t| t.parse().ok()).unwrap_or(usize::MAX);
-                    let how = it.next().unwrap_or("");
-                    pend.push(l.to_string());
-                    if how == "complete" {
-                        if let Some((j, c)) = p_counts {
-                            if j == i {
-                                r.done.insert(i, c);
-                                r.yes.extend(p_yes.drain(..));
-                                r.und.extend(p_und.drain(..));
-                                r.certs.extend(p_cert.drain(..));
-                                for (k, p) in p_pat.drain(..) {
-                                    r.pats.entry(k).or_insert_with(Vec::new).push(p);
-                                }
-                                r.audit_ok += p_audit.0;
-                                r.audit_fail += p_audit.1;
-                                for x in pend.iter() {
-                                    keep.push_str(x);
-                                    keep.push('\n');
-                                }
+                    let i = num(&mut it) as usize;
+                    let how = it.next().unwrap_or("").to_string();
+                    pend.push(l);
+                    let counts = match p_counts {
+                        Some((j, c)) if j == i => Some(c),
+                        _ => None,
+                    };
+                    let mut kept = false;
+                    match (open, how.as_str(), counts) {
+                        (Open::Seed(j), "seeded", Some(c)) if j == i && p_order.is_some() => {
+                            if r.parts.contains_key(&i) {
+                                r.dropped += 1;
+                            } else {
+                                r.parts.insert(
+                                    i,
+                                    PartFile {
+                                        code: p_code.clone(),
+                                        order: p_order.unwrap(),
+                                        nseed: p_pat.len(),
+                                        seed_counts: c,
+                                        pool: p_pat.clone(),
+                                        units: Vec::new(),
+                                        have: vec![0u64; ((nunits + 63) / 64) as usize],
+                                        counts: c,
+                                        capped: false,
+                                        yes: Vec::new(),
+                                        und: Vec::new(),
+                                    },
+                                );
+                                kept = true;
                             }
                         }
-                    } else {
-                        r.incomplete.push(i);
-                        r.certs_partial.extend(p_cert.drain(..));
+                        (Open::Unit(j, u, n), "complete", Some(c)) if j == i => {
+                            if add_unit(
+                                &mut r, i, u, n, c, p_capped, &p_pat, &mut p_yes, &mut p_und,
+                            )
+                            .is_ok()
+                            {
+                                kept = true;
+                            } else {
+                                r.dropped += 1;
+                            }
+                        }
+                        (Open::Unit(j, u, _), "INCOMPLETE", _) if j == i => {
+                            r.incomplete.push((i, u));
+                            r.certs_partial.extend(p_cert.drain(..));
+                        }
+                        _ => {}
                     }
+                    if kept {
+                        r.certs.extend(p_cert.drain(..));
+                        r.audit_ok += p_audit.0;
+                        r.audit_fail += p_audit.1;
+                        put(&mut keep, &pend);
+                    }
+                    open = Open::None;
+                    pend.clear();
+                    p_order = None;
                     p_yes.clear();
                     p_und.clear();
                     p_cert.clear();
                     p_pat.clear();
                     p_counts = None;
                     p_audit = (0, 0);
-                    pend.clear();
+                    p_capped = false;
                 }
-                _ => pend.push(l.to_string()),
+                _ => pend.push(l),
             }
         }
-    } else {
-        keep.push_str(fp);
-        keep.push('\n');
+    }
+    for (i, pf) in r.parts.iter() {
+        if pf.units.len() as u64 == nunits {
+            r.done.insert(*i, pf.counts);
+        }
     }
     if !rewrite {
         return (r, None);
     }
-    fs::write(path, &keep).unwrap_or_else(|e| panic!("{}", format!("writing {path}: {e}")));
+    let mut w = keep.take().unwrap();
+    w.flush().unwrap_or_else(|e| panic!("{}", format!("writing {tmp}: {e}")));
+    drop(w);
+    fs::rename(&tmp, path).unwrap_or_else(|e| panic!("{}", format!("replacing {path}: {e}")));
     let f = fs::OpenOptions::new()
         .append(true)
         .open(path)
@@ -8628,6 +9213,29 @@ fn read_list(path: &str) -> Vec<String> {
 
 // --------------------------------------------------------------- the sweep
 
+/// One apart part of a sweep in progress.
+struct PartRun {
+    idx: usize,
+    /// its seeding: read back from the results file, or computed by the first
+    /// worker to reach the part, which writes it before anyone walks a unit
+    seeded: std::sync::OnceLock<Seeded>,
+    shared: PartShared,
+    /// the units the results file already held when the run started
+    have: Vec<u64>,
+    st: Mutex<PartSt>,
+}
+
+/// What changes as the units of an apart part finish.  A record is written,
+/// and its patterns join the pool, under this one lock, so the order of the
+/// pool here is the order of the records in the file.
+struct PartSt {
+    pool: Vec<Pat>,
+    counts: ApartCounts,
+    left: u64,
+    incomplete: bool,
+    said: Instant,
+}
+
 fn run_sweep(args: &Args, threads: usize, parts: Option<Vec<usize>>) {
     let n = args.colors;
     let residue = read_list(&args.residue);
@@ -8649,21 +9257,94 @@ fn run_sweep(args: &Args, threads: usize, parts: Option<Vec<usize>>) {
     );
     let mine: Vec<usize> = match parts {
         Some(v) => v,
-        None => (0..residue.len()).filter(|i| (*i as u64) % args.shards == args.shard).collect(),
+        None => my_parts(args, residue.len()),
     };
+    let depth = args.cfg.split;
+    let nunits = 9u64.pow(depth);
     let path = format!("{}/results-{}-of-{}.log", args.out, args.shard, args.shards);
     let fp = fingerprint(args);
-    let (prev, file) = resume(&path, &fp, true);
+    let (prev, file) = resume(&path, &fp, depth, true, false);
+    if !prev.bad.is_empty() {
+        eprintln!("refusing to resume from {path}: it holds records that contradict themselves.");
+        for m in prev.bad.iter().take(20) {
+            eprintln!("  {m}");
+        }
+        std::process::exit(2);
+    }
     let log = Mutex::new(file.unwrap());
-    let todo: Vec<usize> = mine.iter().copied().filter(|i| !prev.done.contains_key(i)).collect();
+
+    let mut runs: Vec<PartRun> = Vec::new();
+    let mut total0 = ApartCounts::default();
+    let mut units_left = 0u64;
+    let mut parts_done = 0usize;
+    for &i in mine.iter() {
+        let mut run = PartRun {
+            idx: i,
+            seeded: std::sync::OnceLock::new(),
+            shared: PartShared::new(0, 0),
+            have: Vec::new(),
+            st: Mutex::new(PartSt {
+                pool: Vec::new(),
+                counts: ApartCounts::default(),
+                left: nunits,
+                incomplete: false,
+                said: Instant::now(),
+            }),
+        };
+        if let Some(pf) = prev.parts.get(&i) {
+            if pf.code != residue[i] {
+                eprintln!(
+                    "refusing to resume from {path}: its apart part {i} is {}, and the residue \
+                     file says {}",
+                    pf.code, residue[i]
+                );
+                std::process::exit(2);
+            }
+            let apart = apart_of(&pf.code, n).unwrap_or_else(|| {
+                panic!("{}", format!("apart part {i} is not a class-L code: {}", pf.code))
+            });
+            // The seeding is the file's, never a second computation: the units
+            // in the file are prefixes in the order it recorded.
+            run.seeded
+                .set(Seeded {
+                    apart,
+                    order: pf.order,
+                    pats: pf.pool[..pf.nseed].to_vec(),
+                    counts: pf.seed_counts,
+                    audit_inside_broken: 0,
+                    audit_inside_tried: 0,
+                })
+                .ok();
+            run.shared = PartShared::new(pf.pool.len() as u64, pf.counts.yes);
+            run.have = pf.have.clone();
+            let st = run.st.get_mut().unwrap();
+            st.pool = pf.pool.clone();
+            st.counts = pf.counts;
+            st.left = nunits - pf.units.len() as u64;
+            total0.add(&pf.counts);
+        }
+        let left = run.st.get_mut().unwrap().left;
+        units_left += left;
+        if left == 0 {
+            parts_done += 1;
+        }
+        runs.push(run);
+    }
     println!(
         "shard {}/{}: {} apart parts, {} already in {path}, {} to do",
         args.shard,
         args.shards,
         mine.len(),
-        mine.len() - todo.len(),
-        todo.len()
+        parts_done,
+        mine.len() - parts_done
     );
+    if depth > 0 {
+        println!(
+            "  --split {depth}: {nunits} units per apart part, of at most {} fillings each; \
+             {units_left} units to do",
+            9u64.pow(9 - depth)
+        );
+    }
     if !prev.incomplete.is_empty() {
         println!(
             "  {} earlier record(s) were INCOMPLETE (--max-leaves) and are redone: {:?}",
@@ -8671,16 +9352,18 @@ fn run_sweep(args: &Args, threads: usize, parts: Option<Vec<usize>>) {
             &prev.incomplete[..prev.incomplete.len().min(10)]
         );
     }
+    if prev.dropped > 0 {
+        println!(
+            "  {} finished record(s) could not be used (a unit with no seeding before it, or a \
+             second copy of a unit) and were dropped",
+            prev.dropped
+        );
+    }
 
-    let total = Mutex::new({
-        let mut c = ApartCounts::default();
-        for v in prev.done.values() {
-            c.add(v);
-        }
-        c
-    });
-    let nparts_done = AtomicUsize::new(prev.done.len());
-    let next = AtomicUsize::new(0);
+    let total = Mutex::new(total0);
+    let nparts_done = AtomicUsize::new(parts_done);
+    let next = AtomicU64::new(0);
+    let span = runs.len() as u64 * nunits;
     let t0 = Instant::now();
     let nmine = mine.len();
     thread::scope(|sc| {
@@ -8689,48 +9372,113 @@ fn run_sweep(args: &Args, threads: usize, parts: Option<Vec<usize>>) {
                 let mut sr = mk_search(n, &args.opts);
                 let mut ck = over::Checker::with(n, args.opts.light, args.flight_aware);
                 loop {
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    if k >= todo.len() {
+                    // Units are handed out in order, apart part by apart part,
+                    // so the workers crowd onto one part and each unit starts
+                    // from what the units before it found.
+                    let j = next.fetch_add(1, Ordering::Relaxed);
+                    if j >= span {
                         break;
                     }
-                    let i = todo[k];
-                    let r = sweep_apart(i, &residue[i], &args.opts, n, &mut sr, &mut ck, &args.cfg);
+                    let pr = &runs[(j / nunits) as usize];
+                    let u = j % nunits;
+                    if !pr.have.is_empty() && pr.have[(u / 64) as usize] >> (u % 64) & 1 == 1 {
+                        continue;
+                    }
+                    let i = pr.idx;
+                    let seeded = pr.seeded.get_or_init(|| {
+                        let s =
+                            seed_part(i, &residue[i], &args.opts, n, &mut sr, &mut ck, &args.cfg);
+                        let mut st = pr.st.lock().unwrap();
+                        write_all(&log, &[seed_text(i, &residue[i], &s)], "the results file");
+                        st.pool.extend(s.pats.iter().copied());
+                        st.counts.add(&s.counts);
+                        pr.shared.npat.store(s.pats.len() as u64, Ordering::Relaxed);
+                        drop(st);
+                        total.lock().unwrap().add(&s.counts);
+                        s
+                    });
+                    let pool: Vec<Pat> = pr.st.lock().unwrap().pool.clone();
+                    let r = sweep_unit(
+                        i, &residue[i], seeded, &pool, &pr.shared, depth, u, &args.opts, n,
+                        &mut sr, &mut ck, &args.cfg,
+                    );
                     let capped = r.counts.pats as usize > r.pats.len()
                         || r.counts.yes as usize > r.yes.len()
                         || r.counts.und() as usize > r.und.len();
-                    write_all(&log, &[record_text(&r, capped)], "the results file");
+                    let text = record_text(&r, capped);
+                    let mut st = pr.st.lock().unwrap();
+                    write_all(&log, &[text], "the results file");
+                    if r.complete {
+                        // only now, with the record in the file, may another
+                        // unit count on these patterns
+                        st.pool.extend(r.pats.iter().copied());
+                    } else {
+                        st.incomplete = true;
+                    }
+                    st.counts.add(&r.counts);
+                    st.left -= 1;
+                    let (left, c, inc) = (st.left, st.counts, st.incomplete);
+                    let speak = left > 0
+                        && depth > 0
+                        && !args.cfg.heartbeat.is_zero()
+                        && st.said.elapsed() >= args.cfg.heartbeat;
+                    if speak {
+                        st.said = Instant::now();
+                    }
+                    drop(st);
                     let mut t = total.lock().unwrap();
                     t.add(&r.counts);
-                    let d = nparts_done.fetch_add(1, Ordering::Relaxed) + 1;
-                    let el = t0.elapsed().as_secs_f64();
-                    println!(
-                        "[{d}/{nmine}] apart {i} {}  tested {} covered {} | NO {} YES {} \
-                         UND(looked) {} CUTOFF {} rexh {} | pats {} settled {} | {:.1}s  \
-                         running: NO {} YES {} UND(looked) {} CUTOFF {}",
-                        if r.complete { "complete" } else { "INCOMPLETE" },
-                        r.counts.tested,
-                        r.counts.covered,
-                        r.counts.no,
-                        r.counts.yes,
-                        r.counts.und_looked(),
-                        r.counts.und_cutoff(),
-                        r.counts.und_rexh,
-                        r.counts.pats,
-                        r.counts.settled,
-                        r.counts.us_total as f64 / 1e6,
-                        t.no,
-                        t.yes,
-                        t.und_looked(),
-                        t.und_cutoff()
-                    );
-                    let _ = el;
-                    std::io::stdout().flush().ok();
+                    if left == 0 {
+                        let d = nparts_done.fetch_add(1, Ordering::Relaxed) + 1;
+                        println!(
+                            "[{d}/{nmine}] apart {i} {}  tested {} covered {} | NO {} YES {} \
+                             UND(looked) {} CUTOFF {} rexh {} | pats {} settled {} | {:.1}s  \
+                             running: NO {} YES {} UND(looked) {} CUTOFF {}",
+                            if inc { "INCOMPLETE" } else { "complete" },
+                            c.tested,
+                            c.covered,
+                            c.no,
+                            c.yes,
+                            c.und_looked(),
+                            c.und_cutoff(),
+                            c.und_rexh,
+                            c.pats,
+                            c.settled,
+                            c.us_total as f64 / 1e6,
+                            t.no,
+                            t.yes,
+                            t.und_looked(),
+                            t.und_cutoff()
+                        );
+                        std::io::stdout().flush().ok();
+                    } else if speak {
+                        // the line the unsplit walk printed from inside an
+                        // apart part, now about the units of it that are in the
+                        // file; the seconds are core-seconds
+                        println!(
+                            "    .. apart {} {:.2}% of 9^9 | tested {} covered {} | NO {} YES {} \
+                             UND(looked) {} CUTOFF {} | pats {} | {:.0}s | units {}/{}",
+                            i,
+                            100.0 * (c.covered + c.tested) as f64 / 9f64.powi(9),
+                            c.tested,
+                            c.covered,
+                            c.no,
+                            c.yes,
+                            c.und_looked(),
+                            c.und_cutoff(),
+                            c.pats,
+                            c.us_total as f64 / 1e6,
+                            nunits - left,
+                            nunits
+                        );
+                        std::io::stdout().flush().ok();
+                    }
                 }
             });
         }
     });
     let c = *total.lock().unwrap();
-    let (r2, _) = resume(&path, &fp, false);
+    let (r2, _) = resume(&path, &fp, depth, false, false);
     print_summary(args, &c, &r2, mine.len(), t0.elapsed());
 }
 
@@ -8856,6 +9604,8 @@ struct Args {
     p0_budget2: usize,
     p0_chunk: u64,
     parts: Vec<usize>,
+    /// sweep, audit, certs: answer for these apart parts only (empty = all)
+    only: Vec<usize>,
     nparts: usize,
     full_selftest: bool,
     /// use the repaired over-approximation for YES.  `false` reproduces
@@ -8907,19 +9657,34 @@ OPTIONS
   --witness-ceiling N           largest graph rebuilt for a lasso     [400000]
   --seed-fillings N             sample that seeds the cover and fixes the
                                 walk order, per apart part                [64]
-  --max-leaves N                stop an apart part after this many checker
-                                runs and mark it INCOMPLETE          [50000000]
+  --split D                     cut every apart part into 9^D units, by the
+                                first D slots of its walk order, and write
+                                each unit as its own record.  A killed run
+                                then resumes at a unit and loses at most
+                                9^(9-D) fillings per worker, not a whole
+                                apart part; and the workers share one apart
+                                part between them, each unit starting from
+                                the patterns of the units already written.
+                                0 is one record per apart part.  0..6    [0]
+  --only i,j,k                  sweep, audit, certs: these apart parts only.
+                                The results file is then about them alone
+                                and says so in its first lines        [all]
+  --max-leaves N                stop a unit (with --split 0, an apart part)
+                                after this many checker runs and mark it
+                                INCOMPLETE                           [50000000]
   --cert-every K                write a certificate for one pattern in K  [100]
   --cover-audit M               replay each certificate against M covered
                                 algorithms; 0 disables the control          [2]
   --yes-crosscheck K            put one YES in K through the lasso search too
                                 and require UNKNOWN; 0 disables              [256]
-  --heartbeat SEC               how often a worker reports progress from inside
-                                one apart part, which at the measured rate takes
-                                of the order of a day; 0 silences it      [300]
-  --max-out N                   cap on lines of each kind per apart part
-                                (counts stay exact; the record says CAPPED)
-                                                                    [1000000]
+  --heartbeat SEC               how often progress is reported from inside one
+                                apart part, which at the measured rate takes
+                                from a day to weeks: by the worker walking it,
+                                or with --split as its units finish; 0
+                                silences it                               [300]
+  --max-out N                   cap on lines of each kind per record, that is
+                                per unit (counts stay exact; the record says
+                                CAPPED)                             [1000000]
   --residue FILE                the 537, for phase 1 and for the phase 0
                                 cross-check   [campaign-cover/residue-3col-regular.txt]
   --certified FILE              the 7         [campaign-cover/certified-3col-regular.txt]
@@ -9020,6 +9785,7 @@ fn parse_args(argv: Vec<String>) -> Args {
             max_out: 1_000_000,
             yes_crosscheck: 256,
             heartbeat: Duration::from_secs(300),
+            split: 0,
         },
         shard: 0,
         shards: 1,
@@ -9032,6 +9798,7 @@ fn parse_args(argv: Vec<String>) -> Args {
         p0_budget2: 12_800_000,
         p0_chunk: 1 << 20,
         parts: Vec::new(),
+        only: Vec::new(),
         nparts: 2,
         full_selftest: false,
         flight_aware: true,
@@ -9103,6 +9870,32 @@ fn parse_args(argv: Vec<String>) -> Args {
             "--no-early-exit" => a.opts.early_exit = false,
             "--seed-fillings" => a.cfg.seed_fillings = need(&mut i, &argv).parse().unwrap_or(64),
             "--max-leaves" => a.cfg.max_leaves = need(&mut i, &argv).parse().unwrap_or(u64::MAX),
+            "--split" => {
+                let t = need(&mut i, &argv);
+                match t.parse::<u32>() {
+                    Ok(d) if d <= 6 => a.cfg.split = d,
+                    _ => {
+                        eprintln!("--split {t}: the depth is 0..6");
+                        std::process::exit(2);
+                    }
+                }
+            }
+            "--only" => {
+                let t = need(&mut i, &argv);
+                let mut v: Vec<usize> = Vec::new();
+                for x in t.split(',').map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                    match x.parse() {
+                        Ok(k) => v.push(k),
+                        Err(_) => {
+                            eprintln!("--only {t}: `{x}' is not an apart part number");
+                            std::process::exit(2);
+                        }
+                    }
+                }
+                v.sort();
+                v.dedup();
+                a.only = v;
+            }
             "--cert-every" => a.cfg.cert_every = need(&mut i, &argv).parse().unwrap_or(100),
             "--cover-audit" => a.cfg.cover_audit = need(&mut i, &argv).parse().unwrap_or(2),
             "--yes-crosscheck" => {
@@ -9419,45 +10212,165 @@ fn bench_covertest() {
 fn mode_audit(args: &Args) {
     let path = format!("{}/results-{}-of-{}.log", args.out, args.shard, args.shards);
     let fp = fingerprint(args);
-    let (r, _) = resume(&path, &fp, false);
+    let depth = args.cfg.split;
+    let nunits = 9u64.pow(depth);
+    let (r, _) = resume(&path, &fp, depth, false, true);
     let residue = read_list(&args.residue);
     let mut total = ApartCounts::default();
-    let mut bad = 0usize;
-    for (i, c) in r.done.iter() {
-        total.add(c);
-        // `covered + no`, not `no`: a covered filling is NO by a replayed
-        // pattern and is counted in `covered` alone.  See `ApartCounts::check`.
-        if c.covered + c.tested != 9u64.pow(9)
-            || c.covered + c.no + c.yes + c.und() != 9u64.pow(9)
-        {
-            println!("apart part {i}: the counts do not add up to 9^9");
-            bad += 1;
-        }
-        // the recorded patterns must cover at least the recorded `covered`
-        if let Some(ps) = r.pats.get(i) {
-            let c2 = naive_covered_count(ps);
-            if c2 < c.covered {
+    let mut bad = r.bad.len();
+    for m in r.bad.iter() {
+        println!("{m}");
+    }
+    let mut idxs: Vec<usize> = r.parts.keys().copied().collect();
+    idxs.sort();
+    let (mut units, mut whole) = (0u64, 0u64);
+    let mut moved = [0u64; 4];
+    let mut clash = 0u64;
+    let natural = [0u8, 1, 2, 3, 4, 5, 6, 7, 8];
+    for i in idxs.iter() {
+        let pf = &r.parts[i];
+        // Every unit, by itself: the patterns it started from and the ones it
+        // found must cover, INSIDE the unit, what its counts say they cover --
+        // no less and no more (`cover_window`).  Counted by
+        // `unit_covered_count`, which shares neither the bitsets nor the walk
+        // with the sweep.
+        for u in pf.units.iter() {
+            units += 1;
+            let mut ps: Vec<Pat> = pf.pool[..u.pool as usize].to_vec();
+            ps.extend_from_slice(&pf.pool[u.own.0 as usize..(u.own.0 + u.own.1) as usize]);
+            let c2 = unit_covered_count(&ps, &pf.order, depth as usize, u.unit);
+            if u.covered == 9u64.pow(9 - depth) {
+                whole += 1;
+            }
+            let (lo, hi) = cover_window(u, 9u64.pow(9 - depth));
+            if c2 < lo || c2 > hi {
                 println!(
-                    "apart part {i}: the recorded patterns cover {c2}, but the record claims \
-                     {} fillings were skipped",
-                    c.covered
+                    "apart part {i}, unit {}: its patterns cover {c2} of its fillings, and its \
+                     counts say between {lo} and {hi} (skipped {}, refuted {} of which {} left \
+                     no pattern, YES {}, UNDECIDED {})",
+                    u.unit, u.covered, u.no, u.nnp, u.yes, u.und
                 );
                 bad += 1;
             }
         }
+        // Across the units of the part.  A pattern refutes every filling of
+        // the part that agrees with it, whichever unit found it.  So a YES
+        // that any pattern of the part covers is a contradiction between the
+        // two checkers, and an UNDECIDED that one covers is NO -- the same two
+        // tests `settle` makes inside a unit, here against the whole pool.
+        let each = distinct(&pf.pool);
+        let cv = Cover::with(natural, &each);
+        for f in pf.yes.iter() {
+            if cv.covered(f) {
+                if clash < 5 {
+                    if let Some(ap) = apart_of(&pf.code, args.colors) {
+                        println!(
+                            "CONTRADICTION in apart part {i}: fast_check certifies {} and a \
+                             recorded refutation covers it",
+                            algo_of(&ap, f, args.colors).code()
+                        );
+                    }
+                }
+                clash += 1;
+            }
+        }
+        let mut here = [0u64; 4];
+        for (f, m) in pf.und.iter() {
+            if cv.covered(f) {
+                here[*m as usize] += 1;
+            }
+        }
+        if let Some(c) = r.done.get(i) {
+            let mut c = *c;
+            // `covered + no`, not `no`: a covered filling is NO by a replayed
+            // pattern and is counted in `covered` alone.  See `ApartCounts::check`.
+            if c.covered + c.tested != 9u64.pow(9)
+                || c.covered + c.no + c.yes + c.und() != 9u64.pow(9)
+            {
+                println!("apart part {i}: the counts do not add up to 9^9");
+                bad += 1;
+            }
+            // settle across units: these are NO
+            if here[0] > c.und_exh
+                || here[1] > c.und_rexh
+                || here[2] > c.und_trunc
+                || here[3] > c.und_cap
+            {
+                println!("apart part {i}: more UNDECIDED lines than the counts hold");
+                bad += 1;
+            } else {
+                c.und_exh -= here[0];
+                c.und_rexh -= here[1];
+                c.und_trunc -= here[2];
+                c.und_cap -= here[3];
+                let h: u64 = here.iter().sum();
+                c.no += h;
+                c.settled += h;
+                for k in 0..4 {
+                    moved[k] += here[k];
+                }
+                // The recorded patterns of the whole part, in natural slot
+                // order, against the part's counts once the units are
+                // settled against each other: the same window.
+                let whole_part = UnitRec {
+                    unit: 0,
+                    pool: 0,
+                    own: (0, 0),
+                    covered: c.covered,
+                    no: c.no,
+                    nnp: c.no_nopattern,
+                    yes: c.yes,
+                    und: c.und(),
+                    capped: pf.capped,
+                };
+                let (lo, hi) = cover_window(&whole_part, 9u64.pow(9));
+                let c2 = naive_covered_count(&each);
+                if c2 < lo || c2 > hi {
+                    println!(
+                        "apart part {i}: the recorded patterns cover {c2} fillings, and the \
+                         counts say between {lo} and {hi}"
+                    );
+                    bad += 1;
+                }
+            }
+            total.add(&c);
+        }
     }
-    // This shard's share, by the same rule `run_sweep` shards with -- not the
-    // whole residue.  Passing `residue.len()` here made `audit` of a one-part
+    if clash > 0 {
+        println!(
+            "{clash} YES filling(s) are covered by a recorded refutation of their own apart \
+             part.  One of the two checkers is unsound."
+        );
+        bad += 1;
+    }
+    // This run's share, by the same rule `run_sweep` uses -- not the whole
+    // residue.  Passing `residue.len()` here made `audit` of a one-part
     // shard announce `537 of 537 apart parts were not finished', which is a
     // frightening thing to read about a shard that holds one apart part.
-    let nmine = (0..residue.len())
-        .filter(|i| (*i as u64) % args.shards == args.shard)
-        .count();
+    let nmine = my_parts(args, residue.len()).len();
     println!("records: {} apart parts of {} in this shard", r.done.len(), nmine);
+    println!(
+        "units  : {} complete of the {} of the apart parts the file has begun (--split {}: \
+         {} per apart part); {} of them covered whole by a pattern",
+        units,
+        r.parts.len() as u64 * nunits,
+        depth,
+        nunits,
+        whole
+    );
+    let nmoved: u64 = moved.iter().sum();
+    if depth > 0 || nmoved > 0 {
+        println!(
+            "settled across units: {} UNDECIDED filling(s) of the finished apart parts are \
+             covered by a pattern another unit of the same part found (exh {}, rexh {}, \
+             trunc {}, cap {}).\n  They are NO, and are counted NO below.",
+            nmoved, moved[0], moved[1], moved[2], moved[3]
+        );
+    }
     println!("audit   : {} ok, {} failed", r.audit_ok, r.audit_fail);
     print_summary(args, &total, &r, nmine, Duration::from_secs(0));
     if bad > 0 {
-        println!("{bad} apart part(s) FAILED the re-check");
+        println!("{bad} check(s) FAILED the re-check");
         std::process::exit(1);
     }
 }
@@ -9465,7 +10378,7 @@ fn mode_audit(args: &Args) {
 fn mode_certs(args: &Args) {
     let path = format!("{}/results-{}-of-{}.log", args.out, args.shard, args.shards);
     let fp = fingerprint(args);
-    let (r, _) = resume(&path, &fp, false);
+    let (r, _) = resume(&path, &fp, args.cfg.split, false, false);
     // Certificates from apart parts that did not finish are emitted too: each
     // one is a self-contained execution, and whether it replays does not
     // depend on whether the sweep of its apart part ran to the end.
@@ -9523,6 +10436,77 @@ fn naive_covered_count(pats: &[Pat]) -> u64 {
     }
     let mut f = [0u8; 9];
     rec(pats, &mut f, 0)
+}
+/// The same patterns, each of them once.
+///
+/// Units of an apart part that are walked at the same time each find the
+/// patterns the others have not written yet, so the pool of a part swept by 32
+/// workers can hold a pattern 32 times.  That costs the sweep nothing that
+/// matters, but the counters below look at every pattern at every node.
+fn distinct(pats: &[Pat]) -> Vec<Pat> {
+    let mut v: Vec<Pat> = pats
+        .iter()
+        .map(|p| {
+            // nothing off the mask: two patterns are the same pattern when
+            // they ask for the same values on the same slots
+            let mut q = Pat { mask: p.mask, val: [0u8; 9] };
+            for s in 0..9 {
+                if p.mask & (1 << s) != 0 {
+                    q.val[s] = p.val[s];
+                }
+            }
+            q
+        })
+        .collect();
+    v.sort_by_key(|p| (p.mask, p.val));
+    v.dedup();
+    v
+}
+
+/// The same independent count, inside one unit of an apart part: of the
+/// fillings whose first `depth` slots of `order` spell `unit`, how many does a
+/// pattern cover?  Natural slot order below the prefix, plain comparisons, no
+/// bitsets -- `audit` holds every record of a split sweep against this.
+fn unit_covered_count(pats: &[Pat], order: &[u8; 9], depth: usize, unit: u64) -> u64 {
+    let mut f = [0u8; 9];
+    let mut fixed = 0u16;
+    let mut x = unit;
+    for d in (0..depth).rev() {
+        let s = order[d] as usize;
+        f[s] = (x % 9) as u8;
+        fixed |= 1 << s;
+        x /= 9;
+    }
+    // the patterns that agree with the prefix, and what they still ask for
+    let live: Vec<Pat> = pats
+        .iter()
+        .filter(|p| (0..9).all(|s| p.mask & fixed & (1 << s) == 0 || p.val[s] == f[s]))
+        .map(|p| Pat { mask: p.mask & !fixed, val: p.val })
+        .collect();
+    let live = distinct(&live);
+    let free: Vec<usize> = (0..9).filter(|s| fixed & (1 << s) == 0).collect();
+    fn rec(pats: &[Pat], free: &[usize], k: usize, f: &mut Fill) -> u64 {
+        let mut any = false;
+        for p in pats.iter() {
+            if free[..k].iter().any(|&s| p.mask & (1 << s) != 0 && p.val[s] != f[s]) {
+                continue;
+            }
+            if free[k..].iter().all(|&s| p.mask & (1 << s) == 0) {
+                return 9u64.pow((free.len() - k) as u32); // the whole subtree is covered
+            }
+            any = true;
+        }
+        if !any || k == free.len() {
+            return 0;
+        }
+        let mut t = 0;
+        for v in 0..9u8 {
+            f[free[k]] = v;
+            t += rec(pats, free, k + 1, f);
+        }
+        t
+    }
+    rec(&live, &free, 0, &mut f)
 }
 // ------------------------------------------------------------------ census
 //
@@ -11557,6 +12541,261 @@ fn selftest_cover(threads: usize, full: bool, residue: &str, certified: &str) ->
         good &= std::panic::catch_unwind(|| bad.check("selftest")).is_err();
         std::panic::set_hook(hook);
         say("a completed apart part's tally satisfies covered+no+yes+und == 9^9", good);
+    }
+
+    // ---- units.  `--split D` cuts an apart part into 9^D units by the first D
+    // slots of its walk order.  Whatever the order and the depth, the units
+    // must be the part: each filling in exactly one of them.
+    {
+        let mut rng = Rng::new(0x51CE);
+        let mut good = true;
+        for _ in 0..6 {
+            let np = 1 + (rng.next() % 8) as usize;
+            let mut pats = Vec::new();
+            for _ in 0..np {
+                let mut mask = (rng.next() as u16) & 0x1ff;
+                while mask.count_ones() > 3 {
+                    mask &= mask - 1;
+                }
+                if mask == 0 {
+                    mask = 1;
+                }
+                pats.push(Pat { mask, val: rng.fill() });
+            }
+            let mut order = [0u8; 9];
+            {
+                let mut v: Vec<u8> = (0..9u8).collect();
+                for k in (1..9).rev() {
+                    let j = (rng.next() % (k as u64 + 1)) as usize;
+                    v.swap(k, j);
+                }
+                order.copy_from_slice(&v);
+            }
+            let want = naive_covered_count(&pats);
+            // the same set with repeats, and with noise off the masks, is the
+            // same set
+            let mut twice = pats.clone();
+            for p in pats.iter() {
+                let mut q = *p;
+                for s in 0..9 {
+                    if q.mask & (1 << s) == 0 {
+                        q.val[s] = (rng.next() % 9) as u8;
+                    }
+                }
+                twice.push(q);
+            }
+            good &= distinct(&twice).len() == distinct(&pats).len();
+            good &= naive_covered_count(&distinct(&twice)) == want;
+            for depth in 1..=3usize {
+                let got: u64 = (0..9u64.pow(depth as u32))
+                    .map(|u| unit_covered_count(&pats, &order, depth, u))
+                    .sum();
+                good &= got == want;
+                if got != want {
+                    println!("      pattern set covers {want}, its {depth}-deep units {got}");
+                }
+            }
+        }
+        say("the units of an apart part cover what the part covers", good);
+    }
+
+    // ---- units, with the checkers.  One subtree of a real apart part, walked
+    // whole and walked as 81 units each starting from what the ones before it
+    // found: the same fillings must come out YES, and both walks must account
+    // for all of them.  Then the records of that walk go through a results
+    // file that is cut short, and must come back as they went in.
+    if fs::metadata(residue).is_ok() && read_list(residue).len() > 300 {
+        let list = read_list(residue);
+        let (idx, code) = (300usize, &list[300]);
+        let cfg = SweepCfg {
+            seed_fillings: 64,
+            max_leaves: u64::MAX,
+            cert_every: 1,
+            cover_audit: 2,
+            max_out: 1_000_000,
+            yes_crosscheck: 16,
+            heartbeat: Duration::from_secs(0),
+            split: 0,
+        };
+        let mut sr = mk_search(n, &o);
+        let mut ck = over::Checker::with(n, o.light, true);
+        let seeded = seed_part(idx, code, &o, n, &mut sr, &mut ck, &cfg);
+        let nseed = seeded.pats.len() as u64;
+        // the 729-filling unit around the first filling of a fixed random
+        // sequence that fast_check certifies, so that the comparison below is
+        // about a subtree with YES in it and not about an empty one
+        let mut rng = Rng::new(0x0559);
+        let mut unit = 0u64;
+        for _ in 0..20_000 {
+            let f = rng.fill();
+            if ck.check(&algo_of(&seeded.apart, &f, n)) {
+                unit = (0..6).fold(0u64, |x, d| x * 9 + f[seeded.order[d] as usize] as u64);
+                break;
+            }
+        }
+        let sh = PartShared::new(nseed, 0);
+        let a = sweep_unit(
+            idx, code, &seeded, &seeded.pats, &sh, 6, unit, &o, n, &mut sr, &mut ck, &cfg,
+        );
+        let sh = PartShared::new(nseed, 0);
+        let mut pool = seeded.pats.clone();
+        let mut outs: Vec<ApartOut> = Vec::new();
+        for v in 0..81u64 {
+            let r = sweep_unit(
+                idx, code, &seeded, &pool, &sh, 8, unit * 81 + v, &o, n, &mut sr, &mut ck, &cfg,
+            );
+            pool.extend(r.pats.iter().copied());
+            outs.push(r);
+        }
+        let mut ya: Vec<Fill> = a.yes.clone();
+        ya.sort();
+        let mut yb: Vec<Fill> = outs.iter().flat_map(|r| r.yes.iter().copied()).collect();
+        yb.sort();
+        let sum = |f: fn(&ApartCounts) -> u64| outs.iter().map(|r| f(&r.counts)).sum::<u64>();
+        let mut good = a.complete && outs.iter().all(|r| r.complete);
+        good &= a.counts.covered + a.counts.tested == 729;
+        good &= sum(|c| c.covered + c.tested) == 729;
+        good &= !ya.is_empty();
+        good &= ya == yb && a.counts.yes == ya.len() as u64;
+        // which pattern covers a filling may differ between the two walks;
+        // whether the filling is YES may not
+        good &= a.counts.covered + a.counts.no + a.counts.und()
+            == sum(|c| c.covered + c.no + c.und());
+        // every unit's patterns cover what its counts say, no less and no
+        // more; and a record with one filling moved from YES to skipped --
+        // which still adds up -- must fall outside the window
+        let mut caught = 0;
+        let mut tried = 0;
+        for r in outs.iter() {
+            let mut ps: Vec<Pat> = pool[..r.pool].to_vec();
+            ps.extend(r.pats.iter().copied());
+            let c2 = unit_covered_count(&ps, &seeded.order, 8, r.unit);
+            let mut u = UnitRec {
+                unit: r.unit,
+                pool: r.pool as u32,
+                own: (0, 0),
+                covered: r.counts.covered,
+                no: r.counts.no,
+                nnp: r.counts.no_nopattern,
+                yes: r.counts.yes,
+                und: r.counts.und(),
+                capped: false,
+            };
+            let (lo, hi) = cover_window(&u, 9);
+            good &= lo <= c2 && c2 <= hi;
+            if u.yes > 0 {
+                u.covered += 1;
+                u.yes -= 1;
+                let (lo, hi) = cover_window(&u, 9);
+                tried += 1;
+                if c2 < lo || c2 > hi {
+                    caught += 1;
+                }
+            }
+        }
+        good &= tried > 0 && caught == tried;
+        say(
+            &format!(
+                "a subtree walked whole and in 81 units: same YES ({} of 729, {} tested)",
+                ya.len(),
+                a.counts.tested
+            ),
+            good,
+        );
+
+        let dir = std::env::temp_dir()
+            .join(format!("campaign_settle-selftest-{}", std::process::id()));
+        fs::create_dir_all(&dir).ok();
+        let path = dir.join("results-0-of-1.log").to_string_lossy().to_string();
+        let fp = "campaign_settle selftest\nnot a run";
+        let mut kept = format!("{fp}\n{}", seed_text(idx, code, &seeded));
+        for r in outs[..40].iter() {
+            kept.push_str(&record_text(r, false));
+        }
+        let mut text = kept.clone();
+        // a record with everything but its END line and records after it, a
+        // second copy of a unit, a unit of an apart part the file never
+        // seeded, a unit `--max-leaves` stopped, and a record a kill cut short
+        text.push_str(&format!(
+            "UNIT {idx} {} {}\nAUDIT {idx} ok 0 fail 0 inside-broken 0/0\nCOUNTS {idx} 9{}\n",
+            unit * 81 + 55,
+            nseed,
+            " 0".repeat(19)
+        ));
+        text.push_str(&record_text(&outs[3], false));
+        text.push_str(&format!("COV {} 5 0 1 1 .\n", idx + 1));
+        text.push_str(&format!(
+            "UNIT {idx} {} {}\nAUDIT {idx} ok 0 fail 0 inside-broken 0/0\nCOUNTS {idx}{}\nEND {idx} INCOMPLETE\n",
+            unit * 81 + 50,
+            nseed,
+            " 0".repeat(20)
+        ));
+        text.push_str(&format!("UNIT {idx} {} {}\nPAT {idx} 0........\nYES {idx} 0000", unit * 81 + 60, nseed));
+        fs::write(&path, &text).ok();
+        let (r1, f1) = resume(&path, fp, 8, true, true);
+        drop(f1);
+        let mut good = fs::read_to_string(&path).map(|t| t == kept).unwrap_or(false);
+        let mut want = seeded.counts;
+        let mut want_pool = seeded.pats.clone();
+        let mut nyes = 0usize;
+        for r in outs[..40].iter() {
+            want.add(&r.counts);
+            want_pool.extend(r.pats.iter().copied());
+            nyes += r.yes.len();
+        }
+        match r1.parts.get(&idx) {
+            Some(pf) => {
+                good &= pf.units.len() == 40 && pf.nseed == seeded.pats.len();
+                good &= pf.order == seeded.order && pf.code == *code;
+                // as text: a pattern read back has no values off its mask
+                good &= pf.pool.iter().map(|p| p.show()).collect::<Vec<_>>()
+                    == want_pool.iter().map(|p| p.show()).collect::<Vec<_>>();
+                good &= pf.counts.fields() == want.fields();
+                good &= pf.yes.len() == nyes;
+                for (k, r) in outs.iter().enumerate() {
+                    let have = pf.have[(r.unit / 64) as usize] >> (r.unit % 64) & 1 == 1;
+                    good &= have == (k < 40);
+                }
+            }
+            None => good = false,
+        }
+        good &= r1.parts.len() == 1 && r1.done.is_empty() && r1.bad.is_empty();
+        good &= r1.dropped == 2 && r1.incomplete == vec![(idx, unit * 81 + 50)];
+        // reading it again changes nothing
+        let (r2, f2) = resume(&path, fp, 8, true, false);
+        drop(f2);
+        good &= fs::read_to_string(&path).map(|t| t == kept).unwrap_or(false);
+        good &= r2.dropped == 0 && r2.parts.get(&idx).map(|p| p.units.len()) == Some(40);
+        say("a results file cut short comes back as its finished records", good);
+
+        // a unit that counts on patterns the file does not hold before it is
+        // damage, and must be reported and not summed
+        let mut text = kept.clone();
+        text.push_str(&format!("COV {idx} {} {} 1 1 .\n", unit * 81 + 70, want_pool.len() + 1));
+        // and a one-line record that a kill cut inside its last number
+        text.push_str(&format!("COV {idx} {} {} 1 1", unit * 81 + 71, want_pool.len()));
+        fs::write(&path, &text).ok();
+        let (r3, _) = resume(&path, fp, 8, false, false);
+        say(
+            "a unit counting on patterns the file does not hold is refused",
+            r3.bad.len() == 1 && r3.parts.get(&idx).map(|p| p.units.len()) == Some(40),
+        );
+        // the control of that control: the same line with a pool the file
+        // does hold is accepted, so the refusal above is about the pool
+        let mut text = kept.clone();
+        text.push_str(&format!("COV {idx} {} {} 1 1 .\n", unit * 81 + 70, want_pool.len()));
+        fs::write(&path, &text).ok();
+        let (r4, _) = resume(&path, fp, 8, false, false);
+        say(
+            "... and the same unit on patterns the file holds is kept",
+            r4.bad.is_empty() && r4.parts.get(&idx).map(|p| p.units.len()) == Some(41),
+        );
+        fs::remove_dir_all(&dir).ok();
+    } else {
+        println!(
+            "  {:<62} {}",
+            "units of a real apart part, and the results file", "skipped (no residue file)"
+        );
     }
 
     // ---- FSYNC and SSYNC never consult a co-located rule, which is what lets

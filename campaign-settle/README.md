@@ -540,6 +540,86 @@ behaviour, which cannot invalidate an exhibited execution.
 UNDECIDED, with YES finally meaning something — and see §2.2 for what the
 UNDECIDED class is not.
 
+### 7.1 Units: a sweep that can be killed (`--split`, `--only`)
+
+```sh
+./run.sh cover sweep --split 5 --only 77,278,400 --threads 32 --out DIR
+./run.sh cover audit --split 5 --only 77,278,400 --out DIR      # the same two options
+```
+
+**What it repairs.** The sweep used to write one record per apart part, when
+the part was finished, and one worker walked one part. The first LIP6 run (12
+cores, 1000 hours) was killed at its walltime with twelve parts in flight. Part
+77 had then been walked for 41.7 days and stood at 87.70 %; part 278 for 27.8
+days, at 44.52 %. Both were lost, and neither fits in one 1000-hour job. Part
+400 had stopped at `--max-leaves` at 91.59 %, which leaves it `INCOMPLETE` for
+good.
+
+**The unit.** `--split D` cuts every apart part into 9^D units: the fillings
+whose first D slots, in the walk order of the part, spell the unit's number in
+base 9. A unit holds 9^(9−D) fillings (6 561 at D = 5) and is written as its own
+record. A killed run resumes at a unit and loses, per worker, at most the unit
+it was in. `--max-leaves` now bounds a unit, so at D ≥ 2 it can no longer stop
+anything. `--split 0` is the old sweep, one unit per apart part.
+
+**Seeding is done once.** The walk order of a part comes from its seed patterns,
+and a unit is a prefix *in that order*. So the seeding is written to the results
+file before any unit of the part is walked, and a resumed run reads it back and
+never computes it again.
+
+**The pool.** A pattern of an apart part refutes every filling of the part that
+agrees with it, whichever unit found it. A unit therefore starts from the
+*pool* of its part: the seed patterns, then the patterns of the units of the
+part that were finished **and written** when it started, in file order. Its
+record says how many of them it started from, so what a record claims can be
+recomputed from the records before it, however the run ended. The workers take
+the units in order and so share one apart part between them.
+
+**What does not change, measured.** With `--split 0` and one thread, this build
+reproduces the first LIP6 run's record of apart part 57 counter for counter:
+387 302 322 skipped, 118 167 tested, 69 refuted, 118 098 YES, 132 patterns,
+645 355 nodes, 462 cross-checks, 264 audits. With `--split 5` on 8 threads it
+gives the same **118 098** YES fillings, compared filling by filling, and the
+same again after two `kill -9` and two resumes. Part 265 at `--split 4`, killed
+once, gives the first run's 196 830.
+
+What does change is who refutes what: units in flight at the same time each
+rediscover a pattern the others have not written yet, so the split run of part
+57 made 307 refutations of its own and collected 370 patterns where the unsplit
+run made 69 and 132. The price is bounded by (workers × patterns) extra
+refutations per part.
+
+**What `audit` now checks.** For every unit, an independent count
+(`unit_covered_count`: plain comparisons, natural slot order) of the fillings of
+the unit that its patterns cover is held against the unit's counts from both
+sides. It must reach the fillings the walk skipped plus the ones it refuted
+with a pattern, since a pattern covers the filling it came from. It must not
+reach a YES, nor an UNDECIDED the unit kept. When every refutation left a
+pattern the two bounds are equal and the count is exact. The check used to be
+one-sided (`covered ≤ count`), and a record whose tally was off by fewer
+fillings than it had refuted passed it.
+
+Across the units of a part, a YES filling that any pattern of the part covers is
+a contradiction and fails the audit; an UNDECIDED filling that one covers is NO,
+and the audit counts it NO and says how many it moved. The whole part is then
+held to the same two-sided count, over all its patterns.
+
+Four damaged copies of a real results file were tried: one YES counted as
+skipped (the record still adds up), one pattern line removed, one unit removed,
+one YES line rewritten to a covered filling. The audit exits 1 on the first,
+second and fourth, and reports the part unfinished on the third.
+
+**The results file** is format 2 and names `split` and `only` in its first
+lines. A file written with other values, or by another build, is refused. It is
+now read a line at a time and rewritten through a temporary file that replaces
+it in one rename; it used to be rewritten in place.
+
+**`--only i,j,k`** makes a sweep, and its results file, about those apart parts
+alone. This is how the first LIP6 run is finished: its 503 complete parts stay
+in its own results file, under the build that wrote them, and the 34 others are
+swept by this build into a second file. The two files are two builds' results
+and are to be reported as such.
+
 ---
 
 ## 8. (D) `src/promela/Robots.pml` — a patch plus a plan; the SPIN run is a server job

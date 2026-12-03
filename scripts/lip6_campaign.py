@@ -193,6 +193,8 @@ def submit(args):
             oar += ["-a", dependency]
         worker = ["bash", "cluster/oar-worker.sh", mode, "--cores", str(cores),
                   "--shards", str(args.shards), "--chunk", str(args.chunk)]
+        if mode == "cover":
+            worker += cover_options(args)
         oar += [shlex.join(worker)]
         output = ssh(args.host, command + shlex.join(oar), interactive=args.interactive,
                      capture_output=True, text=True, check=False)
@@ -202,6 +204,8 @@ def submit(args):
         if match:
             job = match.group(1)
             submitted.append({"mode": mode, "job_id": job, "cores": cores, "walltime": wall})
+            if mode == "cover" and cover_options(args):
+                submitted[-1]["cover_options"] = cover_options(args)
             if mode == "validation":
                 dependency = job
             if record is None:
@@ -217,6 +221,22 @@ def submit(args):
     save([])
     print("Submission record: " + str(record))
     print("Both campaign workers check validation success; OAR -a alone does not imply success.")
+
+
+def cover_options(args):
+    """The worker arguments that say how the cover sweep is cut and what it covers.
+
+    They go into the first lines of the results file, so a resubmission has to
+    repeat them exactly: the checker refuses a file written with other ones.
+    """
+    options = []
+    split = getattr(args, "cover_split", 0)
+    only = getattr(args, "cover_only", "")
+    if split:
+        options += ["--cover-split", str(split)]
+    if only:
+        options += ["--cover-only", only]
+    return options
 
 
 def run_logged(name, argv, env, cwd=ROOT):
@@ -343,6 +363,25 @@ def worker(args):
                 out = RUNS / "cover"
                 out.mkdir(parents=True, exist_ok=True)
                 common = ["--threads", str(args.cores), "--out", str(out), "--shard", "0/1"]
+                # How the sweep is cut into units, and which apart parts it is
+                # about.  Sweep, audit and certs must be given the same ones,
+                # and so must every later job of this deployment: the first
+                # cover job writes them down and a resubmission reads them back,
+                # so that it needs no options and cannot be given other ones.
+                options = cover_options(args)
+                recorded = RUNS / "cover-options.json"
+                if recorded.is_file():
+                    first = json.loads(recorded.read_text())
+                    if options and options != first:
+                        raise RuntimeError("This deployment's cover sweep was started with '" +
+                                           shlex.join(first) + "'; resubmit with those options or none")
+                    options = first
+                else:
+                    atomic_json(recorded, options)
+                state["cover_options"] = options
+                for flag, name in (("--cover-split", "--split"), ("--cover-only", "--only")):
+                    if flag in options:
+                        common += [name, options[options.index(flag) + 1]]
                 run_logged("cover-selftest", ["sh", str(DRIVER), "cover", "--selftest",
                                                "--threads", str(args.cores)], env)
                 # Phase 0's 12.8M-state final searches use about 3.5 GB per
@@ -397,6 +436,11 @@ def main():
     submit_parser.add_argument("--after", help="wait for an existing validation job")
     submit_parser.add_argument("--with-validation", action="store_true",
                                help="queue fresh validation before a single census or cover job")
+    cover_split_help = ("cover: cut every apart part into 9^D units, each its own record, so that "
+                        "a killed job resumes at a unit (0 = one record per apart part)")
+    cover_only_help = "cover: sweep only these apart parts, e.g. 77,278,400"
+    submit_parser.add_argument("--cover-split", type=int, default=0, metavar="D", help=cover_split_help)
+    submit_parser.add_argument("--cover-only", default="", metavar="LIST", help=cover_only_help)
     status_parser = sub.add_parser("status", help="show scheduler jobs and worker status")
     status_parser.add_argument("--host", default="hpc")
     status_parser.add_argument("--run-dir", required=True)
@@ -409,6 +453,8 @@ def main():
     worker_parser.add_argument("--shards", type=int, default=96)
     worker_parser.add_argument("--chunk", type=int, default=4096)
     worker_parser.add_argument("--local", action="store_true")
+    worker_parser.add_argument("--cover-split", type=int, default=0, metavar="D", help=cover_split_help)
+    worker_parser.add_argument("--cover-only", default="", metavar="LIST", help=cover_only_help)
     args = parser.parse_args()
     if args.command == "submit" and args.mode == "remaining" and not args.after:
         parser.error("submit remaining requires --after <validation-job-id>")
@@ -417,6 +463,10 @@ def main():
     for name in ("cores", "cover_cores", "shards", "chunk"):
         if hasattr(args, name) and getattr(args, name) < 1:
             parser.error(name + " must be positive")
+    if hasattr(args, "cover_split") and not 0 <= args.cover_split <= 6:
+        parser.error("cover-split is 0..6")
+    if getattr(args, "cover_only", "") and not re.fullmatch(r"[0-9]+(,[0-9]+)*", args.cover_only):
+        parser.error("cover-only is a comma-separated list of apart part numbers")
     if hasattr(args, "walltime") and not re.fullmatch(r"[0-9]+:[0-5][0-9]:[0-5][0-9]", args.walltime):
         parser.error("walltime must be H:MM:SS")
     if hasattr(args, "host") and (args.host.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_.@-]+", args.host)):
