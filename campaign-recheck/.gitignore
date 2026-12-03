@@ -1,0 +1,10 @@
+# the binary and anything a run produces -- the campaign's output, not its source
+campaign_recheck
+out/
+results-*/
+state-*.txt
+yes-*.txt
+log-*.txt
+rc-*.txt
+YES-*.txt
+pop.*
