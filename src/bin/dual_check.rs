@@ -1540,10 +1540,10 @@ mod tests {
     }
 
     /// A three-colour class-L algorithm certified under regular lights must
-    /// never be refuted.
+    /// never be refuted. This one is `src/promela/Regular3.pml`.
     #[test]
     fn three_colour_winner_is_not_refuted() {
-        let code = "00_01_02_10_11_12_20_21_22__H1_S1_S0_S1_S2_S1_S2_S0_S0";
+        let code = "00_01_02_10_11_12_20_21_22__H1_O2_S0_S1_S2_O1_O2_S2_S0";
         assert_ne!(verdict(code, 3, true, Light::Regular), Verdict::No);
     }
 

@@ -10,10 +10,11 @@ If lasso_check ever had an edge flight_model does not have, that edge is a
 potential false NO; this compares the whole relation, not just the one lasso a
 certificate exhibits.
 """
+import os
 import sys
 from fractions import Fraction as F
 
-sys.path.insert(0, '/Users/tixeuil/src/spin/synth-light/proof')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'proof'))
 import flight_model as FM
 
 MV = {'S': FM.S, 'H': FM.H, 'O': FM.O}

@@ -9,10 +9,10 @@ affine map by hand.
 
 Reads a JSON array (or single object) of certificates on stdin.
 """
-import json, sys
+import json, os, sys
 from fractions import Fraction as F
 
-sys.path.insert(0, '/Users/tixeuil/src/spin/synth-light/proof')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'proof'))
 import flight_model as FM
 
 KIND = {'L': FM.LOOK, 'BW': FM.BW, 'EW': FM.EW, 'BM': FM.BM, 'EM': FM.EM}

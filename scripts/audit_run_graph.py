@@ -1,6 +1,7 @@
+import os
 import sys
-sys.path.insert(0, '/private/tmp/claude-501/-Users-tixeuil-src-spin-synth-light/6ce11ddb-b335-4346-9a7c-3e6bcbd7ebc4/scratchpad/fn')
-from graph_indep import rebuild_full, fair_gatherfree_scc
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from audit_graph_indep import rebuild_full, fair_gatherfree_scc
 n = int(sys.argv[1])
 for line in sys.stdin:
     code = line.split()[-1].strip()

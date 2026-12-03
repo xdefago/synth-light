@@ -13,10 +13,11 @@ checking gathered() after every single event.
 Both are legal asynchronous schedules and no Look in either overlaps a write
 window or a flight, so the verdicts hold under any light consistency.
 """
+import os
 import sys
 from fractions import Fraction as F
 
-sys.path.insert(0, '/Users/tixeuil/src/spin/synth-light/proof')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'proof'))
 import flight_model as FM
 
 MV = {'S': FM.S, 'H': FM.H, 'O': FM.O}

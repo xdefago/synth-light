@@ -1,12 +1,13 @@
 """Same independent rebuild, but with lasso_check's COORD_CAP applied, to test
 whether the coordinate cap is the whole of the difference in explored size."""
+import os
 import sys
 from fractions import Fraction as F
 from math import gcd, lcm
-sys.path.insert(0, '/Users/tixeuil/src/spin/synth-light/proof')
-sys.path.insert(0, '/private/tmp/claude-501/-Users-tixeuil-src-spin-synth-light/6ce11ddb-b335-4346-9a7c-3e6bcbd7ebc4/scratchpad/fn')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'proof'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flight_model as FM
-from graph_indep import parse_code, fair_gatherfree_scc
+from audit_graph_indep import parse_code, fair_gatherfree_scc
 
 CAP = 1 << 50
 
