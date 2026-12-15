@@ -99,8 +99,11 @@ adversary, that of Theorem 28 for fixed units, carries over unchanged (Section
 10.9, Theorem 65): an algorithm whose fractions other than 1, or whose
 displacements, lie in a countable field such as `ℚ` fails with fixed frames,
 whatever their range, so steps of fixed length fail too
-(`RegularLights.no_fixedFrame_of_field_lengths`, standard axioms only). For
-other moves, with rules that read both the side and the distance, the question
+(`RegularLights.no_fixedFrame_of_field_lengths`, standard axioms only). With
+`ToOther` added, the adversary of Theorems 29 and 30 carries over too (Section
+10.10, Theorem 66, `RegularLights.no_fixedFrame_of_field_stepoff`), provided no
+entry that keeps its colour heads for the other robot at a coordinate outside
+the field, which only fixed units exclude. For other moves, with rules that read both the side and the distance, the question
 is open. Earlier searches
 agree: a search refutes every table that reads the side and one, two or three
 distance bands, and with up to five bands every table falls under a Lean
