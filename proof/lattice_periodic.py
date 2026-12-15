@@ -19,9 +19,9 @@ for each round found by breadth-first search (as in lattice_cycles.py: Looks onl
 at distances x / 2^j inside a window of W scales, reads of the robot's own colour,
 reads in flight at those distances, rigid moves, no gathering, both robots
 completing a move) from both idle at distance x to both idle with one colour at
-x / 2^j. Every round shrinks the distance (none keeps it), so the adversary needs
-an infinite path; a node has one when it lies in the greatest set of nodes in which
-every node has an edge into the set. A pattern is refuted when some node has one
+x / 2^j. The adversary needs an infinite path in this graph; a node has one
+when it lies in the greatest set of nodes in which every node has an edge into
+the set. A pattern is refuted when some node has one
 (the adversary chooses the starting colour and distance).
 
 Window round ends are computed once for all 5^W windows (W = 5); the patterns with

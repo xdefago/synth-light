@@ -707,7 +707,7 @@ every periodic pattern of period at most 9 that a table left by the general
 theorems can show at the powers of 2 (every entry flipping, a colour halving at
 each scale, a colour that both stays and reaches) admits an infinite sequence of
 lattice rounds, so every quantized table with up to nine bands fails, by
-computation. No round keeps the distance, and the look-ahead needed grows with
+computation. The look-ahead needed grows with
 the period (5 scales up to period 4, 8 up to period 8, 11 for ten patterns of
 period 9), so a theorem for every number of bands needs rounds that grow with
 the pattern. `proof/lattice_check.py` runs the rounds of the first two lattice
