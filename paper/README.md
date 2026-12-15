@@ -94,8 +94,13 @@ note, depends on the axioms `Lean.ofReduceBool` and `Lean.trustCompiler`.
 Without that case the kernel proves that such a solution needs a trap
 (`RegularLights.no_fixedFrame_free_of_no_trap`, Corollary 64).
 Without the hypothesis on the displacements
-the statement the proof rests on is false (Remark 61, a "funnel"), and for
-such moves, with rules that read both the side and the distance, the question
+the statement the proof rests on is false (Remark 61, a "funnel"). Another
+adversary, that of Theorem 28 for fixed units, carries over unchanged (Section
+10.9, Theorem 65): an algorithm whose fractions other than 1, or whose
+displacements, lie in a countable field such as `ℚ` fails with fixed frames,
+whatever their range, so steps of fixed length fail too
+(`RegularLights.no_fixedFrame_of_field_lengths`, standard axioms only). For
+other moves, with rules that read both the side and the distance, the question
 is open. Earlier searches
 agree: a search refutes every table that reads the side and one, two or three
 distance bands, and with up to five bands every table falls under a Lean

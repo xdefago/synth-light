@@ -22,6 +22,7 @@ import RegularLights.SafeLights
 import RegularLights.Fractions
 import RegularLights.Lengths
 import RegularLights.LengthsReach
+import RegularLights.OrientedLengths
 import RegularLights.Lattice
 import RegularLights.LatticeHalve
 import RegularLights.LatticeCycles

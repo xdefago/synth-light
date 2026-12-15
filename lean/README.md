@@ -149,6 +149,18 @@ run on them as compiled code. So `no_fixedFrame_free` depends on the axioms
 `Lean.ofReduceBool` and `Lean.trustCompiler` besides the three standard ones.
 See "Every fraction at once" below.
 
+Steps of fixed length, and fractions outside `[0, 1]`, are covered when they
+come from a countable field: `no_fixedFrame_of_field_lengths`
+(`RegularLights/OrientedLengths.lean`, Theorem 65 of the note) is
+`no_rendezvous_of_field_lengths` for fixed frames. If, at each signed
+coordinate `y`, the same-colour fraction lies in a countable field `K` (such as
+`ℚ`) and is not `1`, or the displacement `y * λ(y)` lies in `K`, the algorithm
+fails, whatever the range of the fractions
+(`no_fixedFrame_of_field_lengths_near`: fractions in `[0, 1]` at small
+distances). The adversary of `Lengths.lean` carries over unchanged, with the
+three standard axioms only. See "Fractions or lengths from a countable field,
+fixed frames" below.
+
 ## Build
 
 ```
@@ -227,6 +239,7 @@ frames").
 | `OrientedSide.lean` | Fixed frames: the three moves when the rule reads the side but not the distance. A case analysis over 1296 tables, done by evaluation. |
 | `OrientedSideAny.lean` | Fixed frames: any moves when the rule reads the side but not the distance. Eight kinds of entries, a case analysis over 4096 tables, three flight runs. |
 | `OrientedOnly.lean` | Fixed orientation with free units: the model, and the theorem that no algorithm solves rendezvous there. |
+| `OrientedLengths.lean` | Fixed frames: fractions other than `1`, or displacements, from a countable field (steps of fixed length, for instance), any range; the adversary of `Lengths.lean` with signed coordinates. |
 | `FlightGame.lean` | Fixed frames, around the traps: three states of a robot and the four segments between them, doomed flights, and the outcome of one step of the flight game. |
 | `FlightGameCheck.lean` | Proof trees for the flight game and a checker for them, as computable definitions: affine forms in two parameters, certificates of comparisons, facts about the table, paths, trees, covers. |
 | `FlightGameSound.lean` | The checker is sound (`FG.cover_sound`): a cover that it accepts proves the outcome of the game at every point of its region. |
@@ -1073,6 +1086,51 @@ Look of `scaleFree A` in a frame of scale `±1` computes what `A` computes in
 the frame with the same orientation and the distance as unit
 (`after_rescale`).
 
+### Fractions or lengths from a countable field, fixed frames (`OrientedLengths.lean`)
+
+```lean
+theorem no_mirror_of_field_lengths_near (hX : 0 < X) (hK : (K : Set ℝ).Countable)
+    (hunit : ∀ κ y, y ≠ 0 → |y| ≤ X → 0 ≤ lamU A κ y ∧ lamU A κ y ≤ 1)
+    (hent : ∀ κ y, y ≠ 0 → |y| ≤ X →
+      (lamU A κ y ∈ K ∧ lamU A κ y ≠ 1) ∨ y * lamU A κ y ∈ K) :
+    ¬ SolvesRendezvousMirror δ A
+
+theorem no_mirror_of_field_lengths (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ y, y ≠ 0 → (lamU A κ y ∈ K ∧ lamU A κ y ≠ 1) ∨ y * lamU A κ y ∈ K) :
+    ¬ SolvesRendezvousMirror δ A
+```
+
+Theorem 65 of the note: `no_rendezvous_of_field_lengths` (`Lengths.lean`) for
+fixed frames. At each signed coordinate `y`, a robot that reads its own colour
+moves by a fraction of the way that lies in `K` and is not `1`, or by a
+displacement `y * λ(y)`, in its own frame, that lies in `K`; which of the two,
+its value and the next colour may depend on the colour, the distance and the
+side. Steps of fixed length are such moves, and the global version puts no
+condition on the range of the fractions. No search, no trap hypothesis, and only
+the three standard axioms.
+
+The adversary is that of `Lengths.lean`, with `co j u w` in place of `|u - w|`.
+Genericity does not see the side: `co j a b = ± (a - b)`, so it lies outside
+`K` exactly when `a - b` does, and the move of robot `j` in global coordinates
+is `sg j * (y * λ(y))` (`LengthsO.bad_countable` reads the robot in flight at
+`w + sg j * y`). The handover at a stay compares two destinations computed from
+one entry, because both robots see each other at the same signed coordinate
+(`co_other`), exactly as with fixed units. What `Lengths.lean` takes from
+the fixed-unit corollaries holds with fixed frames: no entry keeps and stays
+(`no_mirror_of_keep_stay`), and keep-runs from generic coordinates end
+(`reachO_of_closed`: they stay generic, so no entry on them keeps and reaches,
+and an endless one is an endless simple run). No move reaches, so the
+crossing, which needs a free orientation, never occurs. The hypotheses the
+adversary uses are the structure `LengthsO`; the invariant is `LiveKO`
+(`HeldKO`, and `FlyingK` of `Lengths.lean`); the keep-runs are `KeepRunO`; the
+new segments are `readO` and `keepOffO`.
+
+Corollaries: `no_mirror_of_rational_lengths_near`, `no_mirror_of_rational_lengths`,
+`no_mirror_of_quantized` (`Stay`, `ToHalf`, moves of length `2^⌊log₂ |y|⌋` or
+half of it towards the other robot), and the fixed-frame versions
+`no_fixedFrame_of_field_lengths_near` and `no_fixedFrame_of_field_lengths`.
+What this leaves out is again `ToOther` at coordinates outside `K`.
+
 ### What is open with fixed frames
 
 With the three moves nothing: `no_fixedFrame_threeMoves` (see "Around the
@@ -1080,8 +1138,9 @@ traps" below). For fractions in `[0, 1]` whose displacements take each nonzero
 value countably often, a solution needs traps at arbitrarily small distances
 (`no_fixedFrame_free_of_no_trap`), and it fails with traps too
 (`no_fixedFrame_free`, Theorem 63 of the note, with one case run as compiled
-code; see "Every fraction at once" below). For other moves, with rules that
-read
+code; see "Every fraction at once" below). For fractions other than `1` and
+displacements from a countable field, whatever their range, nothing either:
+`no_fixedFrame_of_field_lengths`. For other moves, with rules that read
 **both** the side and the distance, the question is open.
 
 The searches of this section were made before that theorem and do not depend

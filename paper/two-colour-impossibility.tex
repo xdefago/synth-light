@@ -136,9 +136,12 @@ way to the other robot, on a side where every entry flips. There the checker
 is run as compiled code, so that this theorem, alone in this note, relies on
 Lean's compiler as well. Without that case the kernel proves that such a
 solution needs a trap.
-Without the proviso the statement on which the proof rests is false, and for
-such moves, with rules that read both the side and the distance, the question
-is open.
+Without the proviso the statement on which the proof rests is false. Another
+adversary, also checked in Lean, refutes every algorithm whose fractions other
+than $1$, or whose lengths of move, lie in a countable field such as
+$\mathbb{Q}$, whatever their range: steps of fixed length fail with fixed
+frames too. For other moves, with rules that read both the side and the
+distance, the question is open.
 
 A last section goes beyond two colours, for class~$\mathcal{L}$. With
 \emph{safe} lights, where a Look inside a write window may return any colour,
@@ -237,6 +240,9 @@ fractions in $[0, 1]$ at small distances, each length of move used at
   & impossible & \checkmark & Cor.~\ref{cor:ctrap} \\
 the same with traps
   & impossible & \checkmark$^\ast$ & Thm.~\ref{thm:ccount} \\
+fractions other than $1$, or displacements, in a countable field $K$ such as
+  $\mathbb{Q}$, any range; includes steps of fixed length
+  & impossible & \checkmark & Thm.~\ref{thm:ofield} \\
 arbitrary algorithms (this contains the open case with fixed units)
   & open & -- & Sec.~\ref{sec:oopen} \\
 \midrule
@@ -372,8 +378,12 @@ each entry as a real parameter, the same game covers every fraction in $[0,
 (Theorem~\ref{thm:ccount}). Lean checks these trees too. In one case they
 are too large for its kernel, and the checker is run on them as compiled
 code; without that case the kernel proves that such a solution needs a trap
-(Corollary~\ref{cor:ctrap}). For other moves the question is open, and
-Remark~\ref{rem:funnel} shows where the argument stops.
+(Corollary~\ref{cor:ctrap}). The adversary of Theorem~\ref{thm:field} carries
+over unchanged: with fixed frames too, an algorithm fails when its fractions
+other than $1$, or its lengths of move, lie in a countable field, whatever
+their range, which covers steps of fixed length (Theorem~\ref{thm:ofield}).
+For other moves the question is open, and Remark~\ref{rem:funnel} shows where
+the game stops.
 
 \paragraph{Safe lights.} Section~\ref{sec:safe} leaves two colours. It proves
 that with safe lights no algorithm of class~$\mathcal{L}$ solves rendezvous,
@@ -898,6 +908,7 @@ file & content & lines \\
 \texttt{OrientedSide.lean} & Theorem~\ref{thm:sideonly} & $460$ \\
 \texttt{OrientedSideAny.lean} & Theorem~\ref{thm:sideany} & $569$ \\
 \texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $223$ \\
+\texttt{OrientedLengths.lean} & Theorem~\ref{thm:ofield} & $826$ \\
 \texttt{FlightGame.lean} & Section~\ref{sec:game}: a model with Looks only, Definition~\ref{def:doomed} & $134$ \\
 \texttt{FlightGameCheck.lean} & proof trees and their checker & $436$ \\
 \texttt{FlightGameSound.lean} & the checker is sound & $1117$ \\
@@ -937,7 +948,7 @@ The kernel checks the first four like the other files.
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The next
 eleven prove the results of Section~\ref{sec:fixed}, in $7535$ lines, and the
-next twenty-three those of Section~\ref{sec:oriented}: $23\,534$ lines, of
+next twenty-four those of Section~\ref{sec:oriented}: $24\,360$ lines, of
 which $12\,469$ are generated proof trees, and the two files of bytes.
 \texttt{ClassL.lean} derives Corollary~\ref{cor:framefree} from
 Theorem~\ref{thm:main}. \texttt{SafeLights.lean} proves the results of
@@ -2537,7 +2548,10 @@ Theorem~\ref{thm:ccount}, for the fractions in $[0, 1]$ whose displacements
 are countably repeated, and a table that shows where the argument stops. Lean
 checks this case analysis too; for one kind of landing it runs the checker as
 compiled code, and without that case its kernel proves that such a solution
-needs a trap (Corollary~\ref{cor:ctrap}).
+needs a trap (Corollary~\ref{cor:ctrap}). Section~\ref{sec:ofield} carries
+Theorem~\ref{thm:field} over to fixed frames (Theorem~\ref{thm:ofield}):
+fractions other than $1$ and displacements from a countable field fail,
+whatever their range, and this covers steps of fixed length.
 Section~\ref{sec:oopen} says what is left open, and reports
 searches that refute every table they were given.
 
@@ -4005,14 +4019,92 @@ must be met by other means than a flight; and, in Lean, a check of the last
 case of Proposition~\ref{prop:cgame} by the kernel, which needs smaller
 trees, a shorter argument for these landings, or a checker that costs the
 kernel less. Fractions outside $[0, 1]$ and steps of fixed length are
-untouched.
+untouched by this game. The next subsection refutes those that come from a
+countable field, with another adversary.
+
+\subsection{Lengths from a countable field}\label{sec:ofield}
+
+The games of Sections~\ref{sec:game} and~\ref{sec:cgame} read a robot in
+flight at chosen points, and a step of fixed length defeats that choice
+(Remark~\ref{rem:funnel}). The adversary of Theorem~\ref{thm:field} handles
+such steps through its choice of the start distance instead, and it carries
+over to fixed frames as it stands.
+
+\begin{theorem}[Fractions or lengths from a countable field, mirror
+frames]\label{thm:ofield}
+Let $A$ be a two-colour algorithm, let $K$ be a countable subfield of
+$\mathbb{R}$, for instance $\mathbb{Q}$, and let $g_\kappa(y) = y\,
+\lambda_\kappa(y)$ be the displacement, as in Section~\ref{sec:cgame}.
+Suppose that one of the following holds.
+\begin{enumerate}
+\item For some $X > 0$, for both colours $\kappa$ and every $y$ with $0 < |y|
+  \le X$: $0 \le \lambda_\kappa(y) \le 1$, and $\lambda_\kappa(y) \in K
+  \setminus \{1\}$ or $g_\kappa(y) \in K$.
+\item For both colours $\kappa$ and every $y \neq 0$: $\lambda_\kappa(y) \in K
+  \setminus \{1\}$ or $g_\kappa(y) \in K$.
+\end{enumerate}
+Then, for every $\delta$, $A$ does not solve rendezvous with mirror frames, and
+so not with fixed frames either.
+\end{theorem}
+
+This is Theorem~\ref{thm:field} with the side read as well: which of the two
+kinds of move, its value and the next colour may depend on the colour, the
+distance and the side in any way. With $K = \mathbb{Q}$ this covers steps of
+fixed length, steps of length $2^{\lfloor \log_2 |y| \rfloor}$ and half of it,
+and every mixture of these with \Stay, \ToHalf{} and the other rational
+fractions, different on the two sides. Case~2 puts no condition on the range
+of the fractions. So steps of fixed length and fractions outside $[0, 1]$, for
+rules that read the distance, are no longer untouched with fixed frames. No
+search is needed, and there is no condition on traps. As with fixed units,
+\ToOther{} is allowed only at coordinates in $K$. A funnel as in
+Remark~\ref{rem:funnel} whose displacement lies in $K$ never occurs: it needs
+a flight that lands at twice that displacement from the idle robot, a point at
+an offset in $K$, while this adversary keeps every landing point at an offset
+outside $K$ from the idle robot.
+
+\begin{proof}
+As for Theorem~\ref{thm:field}, with signed coordinates in place of distances,
+as in the proof of Theorem~\ref{thm:noreach}: where that proof consults the
+entry at the distance $|u - w|$ at which a robot at $w$ sees the point $u$,
+this one consults the entry at the coordinate $\sigma_j (u - w)$ at which
+robot $j$ sees it. Three points need checking.
+\begin{itemize}
+\item \emph{Genericity does not see the side.} Since $\sigma_j = \pm 1$, the
+  coordinate $y = \sigma_j (u - w)$ is generic exactly when $u - w$ is, and the
+  move of robot $j$, in global coordinates, is $\sigma_j\, g_\kappa(y)$, in $K$
+  exactly when $g_\kappa(y)$ is. So facts (a) and~(b) of the proof of
+  Theorem~\ref{thm:field} hold with $\lambda = \lambda_\kappa(y)$. In~(c), the
+  coordinates $y$ with $g_\kappa(y) = \ell$ are countably many, and the point
+  at which robot $j$, at $w$, reads a robot in flight is $w + \sigma_j y$; so
+  the choice of a point goes through.
+\item \emph{The handover at a stay}, and the held form at the start, compare
+  the destinations of the two robots. The new active robot, on $u$, reads the
+  new frozen one at the coordinate at which that robot read it: with mirror
+  frames both robots see each other at the same coordinate. So it reads the
+  same entry, which flips, and the two destinations differ by $(w - u)(1 -
+  2\lambda)$, generic by~(b), as with fixed units.
+\item \emph{What the proof takes from Corollary~\ref{thm:fixed}.} That no entry
+  keeps and stays is Corollary~\ref{cor:osimple}(2). That every keep-run ends
+  is needed only for the keep-runs that the adversary runs, which start at
+  generic coordinates, below $X$ in case~1. By~(a) every coordinate on such a
+  keep-run is generic, and in case~1 it does not grow, since the fractions lie
+  in $[0, 1]$. So no entry on it keeps and reaches, which would bring the
+  coordinate to~$0$, and an endless one would be an infinite simple run of solo
+  steps, which Lemma~\ref{lem:osimple} excludes. Corollary~\ref{thm:fixed}(2)
+  and~(3), which need a free orientation, are not used. Neither is the
+  crossing, since no move reaches the other robot.
+\end{itemize}
+\end{proof}
 
 \subsection{What is open}\label{sec:oopen}
 
 With the three moves, Theorem~\ref{thm:three} answers the question, and
 Theorem~\ref{thm:ccount} extends the answer, by a computation that Lean has
 checked, one case of it as compiled code, to the fractions in $[0, 1]$ whose
-displacements take each nonzero value countably often. For other moves, with rules that read both the side
+displacements take each nonzero value countably often.
+Theorem~\ref{thm:ofield} answers it, with no computation, for the fractions
+other than $1$ and the displacements that lie in a countable field, whatever
+their range. For other moves, with rules that read both the side
 and the distance, the question is open. And no argument of this section gives
 the robots different units.
 
@@ -4142,12 +4234,14 @@ No three-move
 table resists the own-colour adversary, as Theorem~\ref{thm:three} says.
 
 Two questions are open. Theorems~\ref{thm:trap} and~\ref{thm:three} are for
-the fractions $0$, $\frac12$ and $1$, and Theorem~\ref{thm:ccount} for
-fractions in $[0, 1]$ with countably repeated displacements.
-Definition~\ref{def:macro} and Theorem~\ref{thm:closed} apply to every
+the fractions $0$, $\frac12$ and $1$, Theorem~\ref{thm:ccount} for
+fractions in $[0, 1]$ with countably repeated displacements, and
+Theorem~\ref{thm:ofield} for fractions and displacements from a countable
+field. Definition~\ref{def:macro} and Theorem~\ref{thm:closed} apply to every
 fraction as they stand, and Theorem~\ref{thm:sideany} uses them so. But for
 rules that read the distance with other moves, such as a displacement taken on
-a whole interval (Remark~\ref{rem:funnel}) or a fraction outside $[0, 1]$,
+a whole interval (Remark~\ref{rem:funnel}) together with fractions that take
+uncountably many values, or with \ToOther{} at coordinates outside the field,
 only the results that are not about the three moves apply, such as
 Theorem~\ref{thm:noreach} and Lemmas~\ref{lem:ochain}
 and~\ref{lem:oneside}. And every execution of this
@@ -4231,6 +4325,19 @@ theorem no_mirror_free {ε : ℝ} (hε : 0 < ε)
       0 ≤ lamU A κ y ∧ lamU A κ y ≤ 1)
     (hC : CountDisp A ε) :
     ¬ SolvesRendezvousMirror δ A
+
+theorem no_mirror_of_field_lengths_near (hX : 0 < X)
+    (hK : (K : Set ℝ).Countable)
+    (hunit : ∀ κ y, y ≠ 0 → |y| ≤ X →
+      0 ≤ lamU A κ y ∧ lamU A κ y ≤ 1)
+    (hent : ∀ κ y, y ≠ 0 → |y| ≤ X →
+      (lamU A κ y ∈ K ∧ lamU A κ y ≠ 1) ∨ y * lamU A κ y ∈ K) :
+    ¬ SolvesRendezvousMirror δ A
+
+theorem no_mirror_of_field_lengths (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ y, y ≠ 0 →
+      (lamU A κ y ∈ K ∧ lamU A κ y ≠ 1) ∨ y * lamU A κ y ∈ K) :
+    ¬ SolvesRendezvousMirror δ A
 \end{lstlisting}
 In \texttt{flight\_game}, robot $i$ is in flight from $a$ to $\ell$ and the
 other robot is idle at $x$; \texttt{ThreeZone} says that up to
@@ -4280,6 +4387,12 @@ Proposition~\ref{prop:cgame} & \texttt{flight\_free\_all} \\
 Theorem~\ref{thm:ccount} & \texttt{no\_mirror\_free}, \texttt{no\_fixedFrame\_free} \\
 Corollary~\ref{cor:ctrap} & \texttt{no\_mirror\_free\_of\_no\_trap} \\
 \quad for fixed frames & \texttt{no\_fixedFrame\_free\_of\_no\_trap} \\
+Theorem~\ref{thm:ofield} & \texttt{no\_mirror\_of\_field\_lengths\_near}, \\
+ & \texttt{no\_mirror\_of\_field\_lengths} \\
+\quad for fixed frames & \texttt{no\_fixedFrame\_of\_field\_lengths\_near}, \\
+ & \texttt{no\_fixedFrame\_of\_field\_lengths} \\
+\quad with $K = \mathbb{Q}$ & \texttt{no\_mirror\_of\_rational\_lengths\_near}, \\
+ & \texttt{no\_mirror\_of\_rational\_lengths} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -4349,6 +4462,21 @@ way in \texttt{OrientedSideAny.lean}: eight constructors, the graph
 \texttt{zcover}, which evaluates $4096$ cases. Theorem~\ref{thm:orient} goes through
 \texttt{scaleFree A}, the algorithm $A^\circ$ of its proof, and the lemma
 \texttt{after\_rescale}.
+
+\begin{sloppypar}
+Theorem~\ref{thm:ofield} is proved in \texttt{OrientedLengths.lean}, as
+Theorem~\ref{thm:field} is in \texttt{Lengths.lean}, with \texttt{co j u w}
+in place of $|u - w|$. The hypotheses that its adversary uses are the
+structure \texttt{LengthsO}, its invariant is \texttt{LiveKO}, the union of
+\texttt{HeldKO} and of \texttt{FlyingK} from \texttt{Lengths.lean}, and its
+keep-runs are \texttt{KeepRunO}. The segments are \texttt{cycleO},
+\texttt{finalO} and \texttt{formO} of \texttt{OrientedZones.lean},
+\texttt{flightO} of \texttt{OrientedRelay.lean}, and two new ones,
+\texttt{readO} and \texttt{keepOffO}. The lemma
+\texttt{reachO\_of\_closed} gives the keep-runs that end: from a set of
+coordinates that keep-runs do not leave, and on which no entry keeps and
+reaches, an endless keep-run would be an endless simple run.
+\end{sloppypar}
 
 \section{Safe lights, any number of colours}\label{sec:safe}
 
@@ -4715,6 +4843,8 @@ echo 'import RegularLights
 #print axioms RegularLights.flight_free
 #print axioms RegularLights.no_fixedFrame_free_of_no_trap
 #print axioms RegularLights.no_fixedFrame_free
+#print axioms RegularLights.no_mirror_of_field_lengths_near
+#print axioms RegularLights.no_mirror_of_field_lengths
 #print axioms RegularLights.Safe.no_classL_safe
 #print axioms RegularLights.Safe.no_classL_regular_of_two_cycle' > Axioms.lean
 lake env lean Axioms.lean
