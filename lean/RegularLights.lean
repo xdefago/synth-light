@@ -28,6 +28,7 @@ import RegularLights.OrientedLengthsReach
 import RegularLights.Lattice
 import RegularLights.LatticeHalve
 import RegularLights.LatticeCycles
+import RegularLights.LatticeCycles4
 import RegularLights.FlightGame
 import RegularLights.FlightGameCheck
 import RegularLights.FlightGameSound

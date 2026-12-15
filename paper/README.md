@@ -65,8 +65,9 @@ countable field, a colour that, on flipping, stays at uncountably many
 distances and heads exactly for the other robot at uncountably many others,
 where the other colour does not always step off by a fraction. A search on
 quantized versions of such moves (`../proof/quantized_search.py`) refutes every
-table with up to three distance bands, and the theorems alone now refute them
-all.
+table with up to four distance bands, and the theorems alone now refute them
+all; the lattice adversary of Theorem 31 refutes every such table with up to nine
+bands by computation (`../proof/lattice_periodic.py`).
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
 which side it sees its partner. That bit alone does not help: every algorithm
