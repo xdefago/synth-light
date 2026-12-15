@@ -16,6 +16,7 @@
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{corollary}[theorem]{Corollary}
 \newtheorem{proposition}[theorem]{Proposition}
+\newtheorem*{mainnoflight}{Theorem~\ref{thm:main}$'$}
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{remark}[theorem]{Remark}
@@ -76,7 +77,10 @@ only the two entries of that table where a robot reads its own colour. All
 four move the robots rigidly, so the result holds for every value of the
 non-rigid parameter $\delta$. The whole argument is formalised in Lean~4 with
 Mathlib, in under $1000$ lines. It uses no certificate, no search and no axiom
-beyond Lean's standard three.
+beyond Lean's standard three. Only one adversary reads a robot in flight.
+Without that convention every algorithm still fails, as Lean also checks, at
+the price of one move that stops short; an exhaustive search shows that this
+move is needed.
 
 The result is sharp: with \emph{atomic} lights two colours suffice. Only one
 of the four adversaries reads a light while it is being written, and the two
@@ -180,9 +184,8 @@ the same, with safe lights & impossible & text & Sec.~\ref{sec:sharp} \\
 the same, with atomic lights; every solution flips both colours, one halving
   and the other not reaching
   & possible & text & Cor.~\ref{cor:atomic} \\
-the same, without Looks at a robot in flight (settled for
-  class~$\mathcal{L}$, and for the rule-table algorithms with a partial move)
-  & open & -- & Sec.~\ref{sec:sharp} \\
+the same, without Looks at a robot in flight; one move stops short
+  & impossible & \checkmark & Thm.~\ref{thm:main}$'$ \\
 the same, without Looks at a robot in flight, every move rigid
   & possible & search & Sec.~\ref{sec:sharp} \\
 \midrule
@@ -462,7 +465,9 @@ The set of positions a Look may find $o$ at is
 The first case is the flight: $o$ has performed \BM{} and not yet \EM, so it is
 somewhere along its path. Choosing a point of that segment is the choice of
 \emph{when}, during the flight, the Look happens. Section~\ref{sec:sharp}
-records that only one of the four adversaries uses this convention.
+records that only one of the four adversaries uses this convention, and that
+it can be dropped at the price of one move that stops short
+(Theorem~\ref{thm:main}$'$).
 
 \subsection{Algorithms}
 
@@ -826,8 +831,8 @@ therefore holds whatever the algorithm does on co-location or on reading the
 other colour.
 
 \paragraph{Non-rigid motion.} Never used: every move is rigid, so the theorem
-holds for every $\delta$. Without reading a robot in flight it would be needed
-(see below).
+holds for every $\delta$. Without reading a robot in flight, one move must
+stop short (Theorem~\ref{thm:main}$'$ below).
 
 \paragraph{Initial configuration.} Both robots start idle at $0$ and $1$, with a
 common colour that the adversary chooses: the kept colour in cases 1--2, either
@@ -856,28 +861,74 @@ these algorithms defeat every atomic adversary.
 
 \paragraph{Reading a robot in flight.} Only the in-flight adversary (case 4)
 reads a moving robot at an interior point of its path,
-Definition~\ref{def:places}. It does so once per round. For the $72$
-rule-table apart-rule-sets of case 4, the certificates of the first version
-avoid this convention for all but two, namely $802$ and $1112$. These two are
-one algorithm: renaming the colours turns either into the other, and initial
-colours are arbitrary. The companion note refutes $802$, hence $1112$, with one
-partial move and no reading in flight. Its execution never Looks at
-co-location, so it refutes every rule-table algorithm on these two
-apart-rule-sets. A second execution, in \texttt{proof/\allowbreak
-noflight\_\allowbreak lasso.txt}, is periodic. Both robots start \Black{} at
-$0$ and $1$, under $1112$. Event $11$ stops a move after a distance of
-$\frac13$, short of its destination. From event $83$ on, a loop of $40$ events,
-all of its moves rigid, returns to its first configuration up to the map $x
-\mapsto x/4 + \frac{161}{256}$, and each robot completes a move in it. The
-execution reads no robot in flight and never Looks at co-location. Nine of its
-Looks read the new colour inside a write window. It is valid for every $\delta
-\le \frac13$, and so, scaled, for every $\delta$. So for the rule-table algorithms the convention can be dropped
-in case 4, at the price of point~1 of Theorem~\ref{thm:main}.
+Definition~\ref{def:places}. It does so once per round. The convention can be
+dropped, at the price of one move that stops short.
 
-That price cannot be avoided. Suppose that no robot is read in flight, i.e.\
+\begin{mainnoflight}
+Let $A$ be any two-colour algorithm, and let $\delta$ be any real number.
+Suppose that a Look finds a robot in flight only at its position, i.e.\ that
 $\mathrm{Pos}(o) = \{o.\mathit{pos}\}$ in Definition~\ref{def:places} even
-when $o.\mathit{phase} = \EM$, and that every move is rigid. Then the
-rule-table algorithm with apart-rule-set $1112$,
+when $o.\mathit{phase} = \EM$. There is still an infinite execution of $A$
+under \Async{} with regular lights, from an initial configuration, that is
+fair and never reaches rendezvous. It has points~2 and~3 of
+Theorem~\ref{thm:main}, and point~1 except in case~4, where exactly one move
+stops short.
+\end{mainnoflight}
+
+\begin{proof}
+In cases 1--3 and~5, every Look reads an idle robot, or a robot that has
+Looked and has not yet begun to move. So these adversaries read no robot in
+flight. Let $A$ be in case~4, with $o = \ov h$: both colours flip,
+$\lambda_h = \frac12$ and $\lambda_o = 1$. The adversary is the write window of
+Lemma~\ref{lem:window} with $k = 0$ in every turn. The idle robot Looks at the
+frozen one and reads its own colour, which is legal inside a window that flips
+the light, and freezes in turn; then the frozen robot completes its move.
+Lemma~\ref{lem:window} needs $\lambda_o \neq 1$ only for its turns with $k \geq
+1$.
+
+Write $w$ for the position of the idle robot, $u$ for that of the frozen one
+and $v$ for its destination, and let $(a, b) = (u - w, v - w)$. In a turn, the
+Looking robot, with fraction $\lambda$, freezes at $w$ owing $w + \lambda(u -
+w)$, and the other robot lands at $v$, where it is idle. So a turn maps $(a,
+b)$ to $(-b, \lambda a - b)$. Let $I$ be the set of configurations in which
+robot~$0$ is idle with colour $o$, robot~$1$ is frozen in a window that writes
+$o$ over $h$, $b \neq 0$, and $a + k b \neq b$ for every $k \in \mathbb{N}$,
+that is, $a/b \notin \{1, 0, -1, -2, \ldots\}$. From $I$, the four turns of a
+round read $o$, $o$, $h$ and $h$, and the round maps $(a, b)$ to $-\frac12(a +
+b, b)$. So $a/b$ grows by $1$ and the round ends in $I$. Throughout the round,
+the two robots stand at points that differ by $a$, $b$, $a - b$ or $(a + b)/2$,
+up to sign, and none of these is $0$, by the cases $k = 1$, $0$ and $2$. So no
+configuration is gathered and no Look is co-located. Each robot completes two
+moves.
+
+For the prefix, let $m = \max(\delta, 1)$, and start both robots idle with
+colour $h$ at $0$ and $4m$. Robot~$0$ Looks, reading $h$, and performs \BW.
+Robot~$1$ Looks, reading $h$ inside that window, and performs \BW. Both now owe
+the midpoint $2m$. Robot~$0$ performs \EW{} and moves, but stops at $m$, which
+is allowed because $m \geq \delta$. This enters $I$ with $(a, b) = (3m, m)$,
+and Lemma~\ref{lem:rounds} concludes.
+\end{proof}
+
+This execution is Theorem~2 of the companion note (\texttt{proof/\allowbreak
+HAND\_PROOF.md}), found there for apart-rule-set $802$. It reads only the
+robot's own colour, so it consults only the two same-colour entries and
+applies to every algorithm of case~4. Theorem~\ref{thm:main}$'$ is proved in
+Lean (\texttt{no\_two\_colour\_algorithm\_noFlight}). The round is $-\frac12$
+times a shear, so the execution never returns to a configuration up to an
+affine map, and the loop searches of the first version could not find it.
+Among the $72$ rule-table apart-rule-sets of case~4, those certificates
+avoided the convention for all but $802$ and $1112$. These two are one
+algorithm, since renaming the colours turns either into the other and initial
+colours are arbitrary. For $1112$ there is also a periodic execution, in
+\texttt{proof/\allowbreak noflight\_\allowbreak lasso.txt}. Both robots start
+\Black{} at $0$ and $1$. Event $11$ stops a move after a distance of
+$\frac13$, short of its destination, and from event $83$ on, a loop of $40$
+events, all of its moves rigid, returns to its first configuration up to the
+map $x \mapsto x/4 + \frac{161}{256}$.
+
+The partial move cannot be avoided. Suppose that no robot is read in flight
+and that every move is rigid. Then the rule-table algorithm with
+apart-rule-set $1112$,
 \begin{lstlisting}
 (W,W) -> ToOther, become B     (W,B) -> Stay,    keep W
 (B,W) -> ToOther, keep B       (B,B) -> ToHalf,  become W
@@ -893,19 +944,26 @@ exploration also closes, after $843$ configurations, when a Look may find a
 moving robot at its landing point as well. When no Look is taken at
 co-location, it closes after $471$, whatever the co-location rule. The other
 $15$ co-location colour rules all have such a component, and so does this one
-when a Look may find a moving robot at the midpoint of its path. Class
-$\mathcal{L}$ cannot tell co-location, so its co-location rule is the apart
-rule, which is one of these $15$. Every destination of this algorithm lies
-between the two robots, so their distance never exceeds the initial one, and every move is
-rigid when $\delta$ is at least the initial distance. So without reading in
-flight there is no execution as in Theorem~\ref{thm:main} with point~1 for
-this algorithm, and none with points~1 and~2 for any rule-table algorithm on
-$1112$.
+when a Look may find a moving robot at the midpoint of its path. Every
+destination of this algorithm lies between the two robots, so their distance
+never exceeds the initial one, and every move is rigid when $\delta$ is at
+least the initial distance. So without reading in flight there is no execution
+as in Theorem~\ref{thm:main} with point~1 for this algorithm, and none with
+points~1 and~2 for any rule-table algorithm on $1112$.
 
-Whether the convention can be dropped in case 4 for arbitrary algorithms is
-open, and a proof would need a partial move. For the algorithms of
-class~$\mathcal{L}$ it can: Corollary~\ref{cor:diag}(1) reads no robot in
-flight, and lets robots Look at co-location instead.
+Within case~4, $1112$ is isolated in this respect. Under standard Looks an
+algorithm of case~4 is a rule table whose two mixed entries are free: a colour
+and a real fraction each. Take $h = \Black$ and fractions in $\{-1, -\frac12,
+0, \frac14, \frac13, \frac12, \frac23, \frac34, 1, \frac32, 2\}$, which gives
+$484$ tables. For all but one of them, an adversary with rigid moves, no
+reading in flight and no co-located Look finds a loop up to similarity. The
+exception is $1112$, which needs the partial move
+(\texttt{proof/\allowbreak noflight\_\allowbreak grid.py}). For
+class~$\mathcal{L}$ no partial move is needed at all:
+Corollary~\ref{cor:diag}(1) keeps every move rigid and reads no robot in
+flight, but lets robots Look at co-location, where such an algorithm applies
+its ordinary rule. Class~$\mathcal{L}$ cannot tell co-location, so its
+co-location rule on $1112$ is the apart rule, one of the $15$ that fail.
 
 \paragraph{Safe lights.} A safe light may return any colour to a Look that
 overlaps a write. Every read allowed by regular lights is also allowed by safe
@@ -929,7 +987,10 @@ theorem no_two_colour_algorithm (δ : ℝ) (A : Algorithm) :
 Here \texttt{Colour} is \texttt{Bool}, and a Look event carries the colour and
 position read and the frame $z \mapsto s z + t$. \texttt{SolvesRendezvous}
 quantifies over infinite executions given as sequences of steps, as in
-Section~\ref{sec:model}.
+Section~\ref{sec:model}. Theorem~\ref{thm:main}$'$ is
+\texttt{no\_two\_colour\_algorithm\_noFlight}, which refutes the weaker
+\texttt{SolvesRendezvousNF}: it quantifies only over the executions in which
+every Look reads the other robot at its position.
 
 \begin{center}
 \small
@@ -942,6 +1003,7 @@ file & content & lines \\
 \texttt{Basic.lean} & standard Looks, $\nu$ and $\lambda$, bookkeeping & $157$ \\
 \texttt{Strategies.lean} & Lemmas~\ref{lem:sync}--\ref{lem:window} & $323$ \\
 \texttt{Main.lean} & Section~\ref{sec:proof} & $57$ \\
+\texttt{NoFlight.lean} & Theorem~\ref{thm:main}$'$ & $513$ \\
 \texttt{FixedUnit.lean} & Section~\ref{sec:fixed}: fixed units, unit Looks, Corollary~\ref{thm:fixed}(1) & $316$ \\
 \texttt{Zones.lean} & Theorem~\ref{thm:zones}, Corollary~\ref{cor:zones}, Theorem~\ref{thm:window}(1) & $656$ \\
 \texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
@@ -1001,7 +1063,8 @@ six of the files: \texttt{LatticeHalve.lean}, \texttt{LatticeCycles.lean},
 \texttt{FlightGameCert.lean}, \texttt{FlightFreeCert.lean} and these two.
 The kernel checks the first four like the other files.
 
-The first five files prove Theorem~\ref{thm:main}, in $965$ lines. The next
+The first five files prove Theorem~\ref{thm:main}, in $965$ lines, and
+\texttt{NoFlight.lean} proves Theorem~\ref{thm:main}$'$. The next
 eleven prove the results of Section~\ref{sec:fixed}, in $7535$ lines, and the
 next twenty-five those of Section~\ref{sec:oriented}: $25\,501$ lines, of
 which $12\,469$ are generated proof trees, and the two files of bytes.
@@ -4768,7 +4831,8 @@ co-location, and in its case~4 it reads a robot in flight. The proof below
 reads no robot in flight, and in exchange lets robots Look at co-location,
 where an algorithm of class~$\mathcal{L}$ applies its ordinary rule. So for
 class~$\mathcal{L}$ the convention of Definition~\ref{def:places} is not
-needed. Statement~(2) is the first clause of the \emph{cyclic phase rule} of
+needed. Theorem~\ref{thm:main}$'$ drops it for every algorithm, at the price
+of a partial move. Statement~(2) is the first clause of the \emph{cyclic phase rule} of
 the companion note. There it is a design rule, which the exhaustive search of
 the three-colour algorithms with the moves \Stay, \ToHalf{} and \ToOther{}
 confirms. Here it is a necessary condition, whatever the fractions.
@@ -5011,6 +5075,7 @@ lake build                  # checks the whole development
 # print the axioms of the main theorem:
 echo 'import RegularLights
 #print axioms RegularLights.no_two_colour_algorithm
+#print axioms RegularLights.no_two_colour_algorithm_noFlight
 #print axioms RegularLights.no_classL_mirror
 #print axioms RegularLights.no_rendezvous_threeMoves_near
 #print axioms RegularLights.no_rendezvous_of_countable_lengths_near
@@ -5053,6 +5118,7 @@ python3 check_certificate.py
 python3 noflight_check.py     # rigid moves: 1112 solves (three minutes)
 python3 noflight_partial.py   # one partial move: the periodic execution (20 seconds)
 python3 noflight_verify.py    # its independent replay
+python3 noflight_grid.py      # 484 tables of case 4: only 1112 needs the partial move (5 minutes)
 
 # Section 9.13, whole tables (each run 12-17 minutes on 8 cores)
 python3 fixed_unit_search.py

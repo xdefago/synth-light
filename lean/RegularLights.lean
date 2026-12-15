@@ -3,6 +3,7 @@ import RegularLights.Run
 import RegularLights.Basic
 import RegularLights.Strategies
 import RegularLights.Main
+import RegularLights.NoFlight
 import RegularLights.FixedUnit
 import RegularLights.Zones
 import RegularLights.Uniform

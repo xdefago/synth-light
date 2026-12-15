@@ -457,6 +457,11 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   rigid moves that shrinks the configuration by 4, never Looking at
   co-location. The search writes it as a list of adversary choices, and a
   separate verifier, which imports nothing from the search, replays it.
+* **`noflight_grid.py`** — the 484 tables of case 4 with the two mixed entries
+  drawn from a grid of fractions (paper, Section 6): all but `1112` fall to a
+  rigid adversary that reads no robot in flight. Theorem 2 of `HAND_PROOF.md`
+  reads only the robots' own colours, so it refutes every algorithm of case 4,
+  `1112` included; `lean/RegularLights/NoFlight.lean` proves this.
 * `atomic_search.py` — the still-open question: atomic lights, atomic moves,
   non-rigid motion. Mixed starts close with no cycle; same-colour starts run
   past the cap.
@@ -481,6 +486,7 @@ python3 blind_counterexample.py   # the second refutation (no in-flight look)
 python3 noflight_check.py         # rigid moves, no in-flight look: it solves (~3 min)
 python3 noflight_partial.py       # a periodic refutation with one partial move
 python3 noflight_verify.py        # its independent replay
+python3 noflight_grid.py          # case 4: only 1112 needs the partial move (~5 min)
 python3 hand_proof_check.py       # everything in HAND_PROOF.md, ~9 s
 ```
 

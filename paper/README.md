@@ -9,10 +9,11 @@ Two independent documents.
 to a next colour and a destination. The proof is four explicit adversaries and
 is formalised in Lean 4 (`../lean`, `RegularLights.no_two_colour_algorithm`).
 Section 6 records which powers of the adversary the proof uses. Only one
-adversary reads a robot in flight. Without that convention the rule-table
-algorithms still fail, but only through a partial move: with rigid moves, one of
-them solves rendezvous (`../proof/noflight_check.py`). For arbitrary algorithms
-the question is open.
+adversary reads a robot in flight. Without that convention every algorithm
+still fails, at the price of one move that stops short (Theorem 1′,
+`RegularLights.no_two_colour_algorithm_noFlight`). That move is needed: with
+rigid moves, one rule table solves rendezvous without reading in flight
+(`../proof/noflight_check.py`, an exhaustive search).
 
 Viglietta's class `L` (a robot uses its lights only) is a special case, and
 such an algorithm does not read its frame. So for class `L` the result holds

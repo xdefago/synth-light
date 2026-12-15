@@ -17,6 +17,15 @@ The proof is complete. It depends on the three standard axioms only
 (`propext`, `Classical.choice`, `Quot.sound`), with no `sorry` and no
 `native_decide`. It uses no certificate file and no search.
 
+**Without reading a robot in flight.** `RegularLights.no_two_colour_algorithm_noFlight`
+(in `RegularLights/NoFlight.lean`) refutes the weaker `SolvesRendezvousNF`,
+which quantifies only over executions whose Looks see the other robot at its
+position: the theorem holds without the convention that a Look may catch a
+moving robot anywhere on its path. The price is one move that stops short, in
+the Viglietta-shape case; with rigid moves alone some algorithm solves
+rendezvous without reading in flight (`proof/noflight_check.py`, a search; see
+the paper, Section 6). Standard axioms only.
+
 **Viglietta's class `ℒ`** is the special case in which a robot uses its lights
 only: its next colour, and the fraction of the way it moves towards the other
 robot, are functions of the two colours. Such an algorithm does not read its
@@ -228,6 +237,7 @@ frames").
 | `Basic.lean` | The *standard* Look: the adversary picks the frame with the looker at `0` and the other robot at `1`. The algorithm then acts like a table `(own, read) ↦ (colour, λ)`, heading for `own + λ·(seen − own)`. Only the same-colour entries `nc A κ` and `lam A κ` are ever used. |
 | `Strategies.lean` | Four adversaries, each a parametric round checked symbolically, event by event. |
 | `Main.lean` | Case analysis on `nc` and `lam`. |
+| `NoFlight.lean` | The main theorem without reading a robot in flight: the run lemma keeping track of the Looks, the three adversaries above that read no robot in flight, and for the Viglietta shape write-window turns after one partial move (`no_two_colour_algorithm_noFlight`). |
 | `FixedUnit.lean` | Fixed units: the model, unit Looks, and the adaptive adversary for algorithms without a halve-and-flip entry. |
 | `Zones.lean` | Fixed units, arbitrary moves: keep-runs, one robot frozen in a flipping write window, and the "flip zone" theorems. |
 | `Uniform.lean` | Fixed units: the in-flight livelock with unit Looks, and distance-independent same-colour entries. |
@@ -295,6 +305,15 @@ Every adversary has the following properties:
 The two non-atomic powers are each used in exactly one case. The in-flight read
 of a moving robot is used only by the Viglietta-shape case. The ambiguous
 regular-light read is used only by the write-window case.
+
+`NoFlight.lean` removes the in-flight read. In the Viglietta-shape case it uses
+the execution of `proof/HAND_PROOF.md` §8 instead: write-window turns in which
+the active robot completes no whole cycle, after a first move that stops short.
+With `w` the idle robot, `u` the frozen one and `v` its destination, a round
+of four turns maps `(u - w, v - w) = (a, b)` to `-(1/2)(a + b, b)`, so `a/b`
+grows by one per round; the invariant `BlindCond` asks `b ≠ 0` and
+`a + k b ≠ b` for every natural `k`. The first move stops at `m = max δ 1`
+on its way from `0` to `2m`, which gives `a/b = 3`.
 
 ## Class `ℒ`, whatever the frames (`ClassL.lean`)
 
