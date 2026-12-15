@@ -4,7 +4,12 @@ The sweep with regular lights and no in-flight reading (`sweep_control.py
 regular off`) settles 1294 of the 1296 apart-rule-sets and exhausts the state
 space on two: 802 and 1112.  Rule-set 802 is separately refuted in the companion
 note by an execution that uses regular lights and a single partial move and no
-in-flight reading, so 1112 is the only one left.
+in-flight reading (`blind_counterexample.py`).  This script treated 1112 as the
+only one left, but 1112 is 802 with the colours renamed, and initial colours are
+arbitrary, so that execution refutes 1112 too.  `noflight_partial.py` finds a
+second, periodic one for 1112, and `noflight_check.py` shows that with rigid
+moves 1112 solves rendezvous without in-flight reading if co-located robots stay
+and keep their colours.
 
 That sweep forbids the adversary two things: non-rigid motion and co-located
 Looks.  Here both are restored, one at a time.  With a finite delta the dynamics

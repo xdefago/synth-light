@@ -441,6 +441,22 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   unsettled initial configuration is now `(W,W)` with span `<= delta`.
 * `band_search.py` — the clean idle `(W,W)` state space at and above `delta`
   (2993 states at span `= delta`, no fair cycle).
+* **`noflight_check.py`** — the colour swap of the last rule-set (`1112` in the
+  paper's numbering, the same algorithm since initial colours are arbitrary),
+  with rigid moves and no in-flight observation, in a model checker written
+  from the paper's definitions (regular lights, co-located Looks allowed, all
+  four colour pairs, configurations up to translation and scaling). If
+  co-located robots stay and keep their colours, it **solves** rendezvous: the
+  exploration closes after 735 configurations with no fair gather-free cycle
+  (843 if a Look may also see a moving robot at its landing point). The other
+  15 co-location colour rules fail. So the partial move of
+  `blind_counterexample.py` cannot be avoided. Paper, Section 6.
+* **`noflight_partial.py`**, **`noflight_verify.py`**, `noflight_lasso.txt` — a
+  second refutation without in-flight observation, periodic this time: one
+  partial move, of a third of the initial distance, then a 40-event loop of
+  rigid moves that shrinks the configuration by 4, never Looking at
+  co-location. The search writes it as a list of adversary choices, and a
+  separate verifier, which imports nothing from the search, replays it.
 * `atomic_search.py` — the still-open question: atomic lights, atomic moves,
   non-rigid motion. Mixed starts close with no cycle; same-colour starts run
   past the cap.
@@ -462,6 +478,9 @@ python3 flight_livelock.py        # the counter-example for the last 34
 python3 flight_livelock_check.py  # replayed in flight_model.py, and generalised
 python3 symbolic_livelock_hunt.py # the independent derivation, and the family
 python3 blind_counterexample.py   # the second refutation (no in-flight look)
+python3 noflight_check.py         # rigid moves, no in-flight look: it solves (~3 min)
+python3 noflight_partial.py       # a periodic refutation with one partial move
+python3 noflight_verify.py        # its independent replay
 python3 hand_proof_check.py       # everything in HAND_PROOF.md, ~9 s
 ```
 

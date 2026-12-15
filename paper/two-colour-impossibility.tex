@@ -166,6 +166,7 @@ colours and regular lights unless a row says otherwise. Column \emph{Lean}:
 dimension, and safe lights with three colours or more outside
 class~$\mathcal{L}$.}
 \label{tab:status}
+\scriptsize
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{9.6cm}
                 >{\raggedright\arraybackslash}p{1.5cm}
                 >{\centering\arraybackslash}p{0.9cm}
@@ -180,8 +181,10 @@ the same, with atomic lights; every solution flips both colours, one halving
   and the other not reaching
   & possible & text & Cor.~\ref{cor:atomic} \\
 the same, without Looks at a robot in flight (settled for
-  class~$\mathcal{L}$)
+  class~$\mathcal{L}$, and for the rule-table algorithms with a partial move)
   & open & -- & Sec.~\ref{sec:sharp} \\
+the same, without Looks at a robot in flight, every move rigid
+  & possible & search & Sec.~\ref{sec:sharp} \\
 \midrule
 \multicolumn{4}{@{}l}{\itshape Class~$\mathcal{L}$, with fixed units, fixed orientation or fixed frames} \\
 every frame-free algorithm, in particular of class~$\mathcal{L}$
@@ -823,7 +826,8 @@ therefore holds whatever the algorithm does on co-location or on reading the
 other colour.
 
 \paragraph{Non-rigid motion.} Never used: every move is rigid, so the theorem
-holds for every $\delta$.
+holds for every $\delta$. Without reading a robot in flight it would be needed
+(see below).
 
 \paragraph{Initial configuration.} Both robots start idle at $0$ and $1$, with a
 common colour that the adversary chooses: the kept colour in cases 1--2, either
@@ -854,11 +858,54 @@ these algorithms defeat every atomic adversary.
 reads a moving robot at an interior point of its path,
 Definition~\ref{def:places}. It does so once per round. For the $72$
 rule-table apart-rule-sets of case 4, the certificates of the first version
-avoid this convention for all but two, namely $802$ and $1112$. The companion
-note refutes $802$ with one partial move and no reading in flight. Whether the
-convention can be dropped in case 4 for arbitrary algorithms is open. For the
-algorithms of class~$\mathcal{L}$ it can: Corollary~\ref{cor:diag}(1) reads no
-robot in flight, and lets robots Look at co-location instead.
+avoid this convention for all but two, namely $802$ and $1112$. These two are
+one algorithm: renaming the colours turns either into the other, and initial
+colours are arbitrary. The companion note refutes $802$, hence $1112$, with one
+partial move and no reading in flight. Its execution never Looks at
+co-location, so it refutes every rule-table algorithm on these two
+apart-rule-sets. A second execution, in \texttt{proof/\allowbreak
+noflight\_\allowbreak lasso.txt}, is periodic. Both robots start \Black{} at
+$0$ and $1$, under $1112$. Event $11$ stops a move after a distance of
+$\frac13$, short of its destination. From event $83$ on, a loop of $40$ events,
+all of its moves rigid, returns to its first configuration up to the map $x
+\mapsto x/4 + \frac{161}{256}$, and each robot completes a move in it. The
+execution reads no robot in flight and never Looks at co-location. Nine of its
+Looks read the new colour inside a write window. It is valid for every $\delta
+\le \frac13$, and so, scaled, for every $\delta$. So for the rule-table algorithms the convention can be dropped
+in case 4, at the price of point~1 of Theorem~\ref{thm:main}.
+
+That price cannot be avoided. Suppose that no robot is read in flight, i.e.\
+$\mathrm{Pos}(o) = \{o.\mathit{pos}\}$ in Definition~\ref{def:places} even
+when $o.\mathit{phase} = \EM$, and that every move is rigid. Then the
+rule-table algorithm with apart-rule-set $1112$,
+\begin{lstlisting}
+(W,W) -> ToOther, become B     (W,B) -> Stay,    keep W
+(B,W) -> ToOther, keep B       (B,B) -> ToHalf,  become W
+\end{lstlisting}
+in which co-located robots stay and keep their colours, solves rendezvous with
+regular lights. It does not depend on the frame and every move is rigid, so
+configurations can be identified up to translation and positive scaling. Up to
+these maps, every initial configuration has both robots idle at $0$ and $1$.
+From these, the exploration of \texttt{proof/\allowbreak noflight\_\allowbreak
+check.py} closes after $735$ configurations. No strongly connected component
+of it holds events of both robots without a gathered configuration. The
+exploration also closes, after $843$ configurations, when a Look may find a
+moving robot at its landing point as well. When no Look is taken at
+co-location, it closes after $471$, whatever the co-location rule. The other
+$15$ co-location colour rules all have such a component, and so does this one
+when a Look may find a moving robot at the midpoint of its path. Class
+$\mathcal{L}$ cannot tell co-location, so its co-location rule is the apart
+rule, which is one of these $15$. Every destination of this algorithm lies
+between the two robots, so their distance never exceeds the initial one, and every move is
+rigid when $\delta$ is at least the initial distance. So without reading in
+flight there is no execution as in Theorem~\ref{thm:main} with point~1 for
+this algorithm, and none with points~1 and~2 for any rule-table algorithm on
+$1112$.
+
+Whether the convention can be dropped in case 4 for arbitrary algorithms is
+open, and a proof would need a partial move. For the algorithms of
+class~$\mathcal{L}$ it can: Corollary~\ref{cor:diag}(1) reads no robot in
+flight, and lets robots Look at co-location instead.
 
 \paragraph{Safe lights.} A safe light may return any colour to a Look that
 overlaps a write. Every read allowed by regular lights is also allowed by safe
@@ -5001,6 +5048,11 @@ lake env lean Axioms.lean
 # the certificate of the first version (rule-table algorithms only)
 cd ../proof
 python3 check_certificate.py
+
+# Section 6, case 4 without reading a robot in flight
+python3 noflight_check.py     # rigid moves: 1112 solves (three minutes)
+python3 noflight_partial.py   # one partial move: the periodic execution (20 seconds)
+python3 noflight_verify.py    # its independent replay
 
 # Section 9.13, whole tables (each run 12-17 minutes on 8 cores)
 python3 fixed_unit_search.py
