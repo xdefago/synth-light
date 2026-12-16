@@ -66,20 +66,17 @@ one by one outside null sets. On quantized tables walks that never end occur,
 but only on null sets, whereas the first of these exits fills a set of
 positive measure; an adversary that chooses its reads in flight with a
 look-ahead avoids it on every table tried (`../proof/walk_steer.py`). Theorem 31
-(`RegularLights.no_rendezvous_of_lattice`) uses the opposite adversary, which
-measures only the distances `d / 2^n`: an algorithm fails if, at those
-distances, one colour always flips and halves and the other always flips and
-stays or reaches, or also halves but never at two consecutive such distances
-(the second case is checked in a Lean file generated from the search that
-found its fifteen rounds), for four patterns of period 3 in which both
-colours mix the three moves, taken one by one, and, with rounds of any length
-(double relays, in which a robot walks down to the other one, frozen in its
-write window), for the patterns `P k` of every period `2 k + 1`, which no window
-of bounded length refutes (`RegularLights.no_rendezvous_of_lattice_Pk`; any set
-of scales closed under double relays suffices,
-`RegularLights.no_rendezvous_of_lattice_relay`); with quantized steps of fixed
-length, which reach or halve exactly at the powers of 2, this covers the
-step-off by a fixed length in those cases. For other
+(`RegularLights.no_rendezvous_of_lattice_three`) uses the opposite adversary,
+which measures only the distances `d / 2^n`: an algorithm fails if, at those
+distances, a robot that reads its own colour stays, heads for the midpoint or
+heads for the other robot, with any next colour and whatever it does elsewhere,
+unless from some `n` on both colours flip, one halves and the other heads for
+the other robot, in turn. The rounds have no bounded length: a robot walks down
+to the other one, frozen in its write window, and the proof splits on whether
+such walks end (`../proof/lattice_all.py` replays them). Since quantized steps
+of fixed length (`2^⌊log₂ x⌋` or half of it) reach or halve exactly at the
+powers of 2, every table of such steps fails, with any number of distance bands
+(`RegularLights.no_rendezvous_of_quantized_octaves`). For other
 moves with fixed units there are partial results, and the general case is open:
 a solution would need a length of move used at uncountably many distances, as a
 step of fixed length has, or, at some distance, a move away from the other
@@ -87,13 +84,11 @@ robot or past it by at least the distance; and, if its moves come from a
 countable field, a colour that, on flipping, stays at uncountably many
 distances and heads exactly for the other robot at uncountably many others,
 where the walk of the other colour does not always end well, and, if it does
-not escape, fails on a set of distances of positive measure. A search on
-quantized versions of such moves (`../proof/quantized_search.py`) refutes every
-table with up to four distance bands, and the theorems alone now refute them
-all; the lattice adversary of Theorem 31 refutes every such table with up to ten
-bands by computation (`../proof/lattice_periodic.py`), and every table that
-shows a pattern `P k`, by a theorem; rounds of any length are needed for every
-number of bands, and `../proof/lattice_relay.py` explores them.
+not escape, fails on a set of distances of positive measure. The simplest
+such moves, quantized ones, do not help, by Theorem 31; a search that came before
+it (`../proof/quantized_search.py`) refutes every table with up to four bands
+without it, and `../proof/lattice_periodic.py` refutes, by computation, every
+pattern of period at most ten in which a colour both stays and reaches.
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
 which side it sees its partner. That bit alone does not help: every algorithm
