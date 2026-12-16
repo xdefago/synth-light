@@ -27,8 +27,13 @@ that reads its own colour heads for a point between itself and the other robot,
 both included, however the fraction of the way and the next colour depend on the
 distance (Theorem 32(1), `RegularLights.no_rendezvous_of_convex_near`;
 `../proof/convex_check.py` replays its adversary). So a solution would have to move,
-at arbitrarily small distances, away from the other robot or past it; whether one
-exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
+at arbitrarily small distances, away from the other robot or past it. And with no
+assumption at all on the moves, every algorithm fails in which a robot that reads its
+own colour always changes colour (Theorem 32(3),
+`RegularLights.no_rendezvous_of_always_flips`). More generally a solution would need a
+colour that flips in place on an interval of distances, a precise combination of three
+moves around it (a *snare*) at uncountably many distances, and entries that keep their
+colour (`RegularLights.no_rendezvous_of_no_snare`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
 (`RegularLights.no_rendezvous_threeMoves`) came first. The other theorems say more about moves outside `[0, 1]`, or about
 algorithms restricted at few distances only. Every algorithm
 whose same-colour moves are fractions of the way towards the other robot fails,
@@ -83,8 +88,8 @@ such walks end (`../proof/lattice_all.py` replays them). Since quantized steps
 of fixed length (`2^⌊log₂ x⌋` or half of it) reach or halve exactly at the
 powers of 2, every table of such steps fails, with any number of distance bands
 (`RegularLights.no_rendezvous_of_quantized_octaves`). The
-general case with fixed units is open. Besides moves outside `[0, 1]` at arbitrarily
-small distances, a solution would need a length of move used at uncountably many
+general case with fixed units is open. Besides snares, keeps, and moves outside `[0, 1]`
+at arbitrarily small distances, a solution would need a length of move used at uncountably many
 distances or a fraction outside `[0, 2)`; and, if its moves come from a
 countable field, a colour that, on flipping, stays at uncountably many
 distances and heads exactly for the other robot at uncountably many others,

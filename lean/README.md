@@ -66,8 +66,24 @@ theorem no_rendezvous_of_convex_near (hX : 0 < X)
 
 The fraction of the way and the next colour depend on the measured distance in any
 way. So a solution with fixed units would have to move, at arbitrarily small
-distances, away from the other robot or past it; whether one exists is open. The
-other theorems for fixed units came first, and most of them say something about such
+distances, away from the other robot or past it.
+
+With **no assumption on the moves**, `RegularLights.no_rendezvous_of_always_flips` (in
+`RegularLights/AnyMoves.lean`, Theorem 32(3) of the note) proves the impossibility for
+every algorithm in which a robot that reads its own colour always changes colour,
+countably many distances aside:
+
+```lean
+theorem no_rendezvous_of_always_flips (h : ∀ c, {x | 0 < x ∧ ncU A c x = c}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+It is a case of `RegularLights.no_rendezvous_of_no_snare`, which says what a solution
+would need: a colour `c` that flips in place on a whole interval of distances; at
+uncountably many distances, its *snare* (in the simplest case, `c` flips in place at
+`x`, the other colour flips and halves at `x`, and `c` flips and reaches at `x / 2`); and
+keeps, of `c`, or of the other colour where `c` flips in place. Whether an algorithm
+with all this exists is open. The other theorems for fixed units came first, and most of them say something about such
 moves, or about algorithms restricted at few distances only.
 `RegularLights.no_rendezvous_threeMoves` (in `RegularLights/Relay.lean`) is about the
 algorithms whose same-colour moves are `Stay`/`ToHalf`/`ToOther`.
@@ -110,8 +126,8 @@ table by octaves, with any number of bands, periodic or not
 (`no_rendezvous_of_quantized_octaves`). `Lattice.lean`, `LatticeHalve.lean`,
 `LatticeCycles.lean`, `LatticeCycles4.lean` and `LatticeRelay.lean` prove special
 cases that came first, the first four with rounds of bounded length.
-The general case is open: besides moves outside `[0, 1]` at arbitrarily small
-distances, a solution would need a length of move used at uncountably many
+The general case is open: besides snares, keeps, and moves outside `[0, 1]` at
+arbitrarily small distances, a solution would need a length of move used at uncountably many
 distances or a fraction outside `[0, 2)`; and if its moves come from a countable
 field, a colour that, on flipping, stays at uncountably many distances and
 heads exactly for the other robot at uncountably many others, where the other
@@ -242,7 +258,7 @@ disorientation"). With a unit fixed per robot, an algorithm can react to
 distances measured in its own unit. `no_two_colour_algorithm` does **not**
 cover that stronger class. The files `FixedUnit.lean`, `Zones.lean`,
 `Uniform.lean`, `Chains.lean`, `Relay.lean`, `Fractions.lean`, `Lengths.lean`,
-`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean`, `LatticeCycles4.lean`, `LatticeRelay.lean`, `LatticeAll.lean` and `Convex.lean` do, for every algorithm whose same-colour moves are fractions
+`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean`, `LatticeCycles4.lean`, `LatticeRelay.lean`, `LatticeAll.lean`, `Convex.lean`, `AnyMovesBase.lean` and `AnyMoves.lean` do, for every algorithm that always changes colour on reading its own, for every algorithm whose same-colour moves are fractions
 in `[0, 1]` near zero (among them `Stay`/`ToHalf`/`ToOther`), or in `[0, 2)` everywhere, each length of move being used at
 countably many distances, for every
 algorithm whose moves are fractions or lengths from a countable field (steps of
@@ -276,6 +292,8 @@ frames").
 | `LatticeRelay.lean` | Rounds of any length on the lattice: the walk towards a robot frozen in its write window (`Walk`, built by induction: `walk_pre`, `walk_full`), the double relay (`roundDR_ok`), any set of pairs `(c, n)` closed under double relays (`no_rendezvous_of_lattice_relay`), and the patterns `P k` of every period `2 k + 1` (`no_rendezvous_of_lattice_Pk`). |
 | `LatticeAll.lean` | Every sequence of `Stay`/`ToHalf`/`ToOther` at the distances `d / 2 ^ n` but the eventual alternation of `ToHalf` and `ToOther`: seven passages (`go_freeze` ... `go_cross`), six loops made of them (`loop_one` ... `loop_halve`), and the case analysis on endless walks; quantized tables with any number of bands. |
 | `Convex.lean` | Fixed units: same-colour fractions in `[0, 1]` at small distances, depending on the distance in any way, with any next colours. One form (`Fr`), five passages (`fr_freeze` ... `fr_escape`), the states to avoid (`Fatal`), and the step from a good state to a good state (`prog_good`). |
+| `AnyMovesBase.lean` | Fixed units, tools for the next file: a countable field closed under the moves (`exists_closed`), the choice of a read point near a distance outside it (`exists_near`, `pick`), states and steps (`Cf`, `st_look` ... `st_cyc`), the snare (`Snare`). |
+| `AnyMoves.lean` | Fixed units, moves and next colours that depend on the distance in any way, without restriction: three forms (`Lv`), the step from a form to a form (`lv_step`), the dead case (`Dead`) and its ways out when a colour always flips (`walk_K`, `snare_start`); `no_rendezvous_of_no_snare`, `no_rendezvous_of_always_flips`. |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
@@ -906,11 +924,47 @@ changed. Two applications give a fair loop.
 the proof and not from the Lean file, against tables drawn during the run by a hostile
 designer.
 
+### No assumption on the moves (`AnyMoves.lean`)
+
+`no_rendezvous_of_no_snare` (Theorem 32(3) of the note): the algorithm fails if each
+colour `c` satisfies one of three conditions.
+
+1. `¬ Plateau A c`: there is no interval in which `c` flips in place at all distances but
+   countably many.
+2. `{x | 0 < x ∧ Snare A c x}` is countable.
+3. Countably many distances aside, `c` flips, and the other colour flips too where `c`
+   flips in place.
+
+The proof fixes one countable subfield `K` of `ℝ`. It contains every length of move at
+each of its distances, and the distances and lengths that are exceptional for the
+algorithm (`exc`): those close to which, on one side, the entries of the same kind are
+countably many, or take countably many lengths. Then near any distance `e ∉ K`, on either
+side, some distance has an entry of the same kind as at `e` and a length that avoids given
+classes modulo `K`. So the adversary keeps the differences that matter outside `K`
+without knowing anything about the moves.
+
+| Form (`Lv`) | Robot `i` | The other robot |
+|---|---|---|
+| `fly` | in flight from `s` to `l` with colour `c` | idle at `x` with colour `c`, `x - l ∉ K` |
+| `opn` | in its write window at `s`, from `!c` to `c`, owing a move to `l` | the same |
+| `nul` | frozen at `u` while it flips `c` in place, the snare not set at this distance | idle at `w` with colour `!c`, `u - w ∉ K` |
+
+`lv_step` leads from each form to a form. The one case where reading the flight gives
+nothing is `Dead`: the snare of `c` is set at the distance of the landing point, and `c`
+flips in place at almost all distances that the idle robot can read. Under condition 1
+or 2 it does not occur. Under condition 3 the adversary moves the idle robot before the
+other one takes off (`walk_K`, `snare_start`).
+
+`no_rendezvous_of_field_reach'` derives `no_rendezvous_of_field_reach` from this theorem,
+as a check: with fractions and lengths in a countable field, the snare is set at
+distances of the field only.
+
 ### Arbitrary moves (`Zones.lean`, `Uniform.lean`)
 
 For algorithms with other moves the question is open in general: a solution
 would need fractions outside `[0, 1]` at arbitrarily small distances
-(`Convex.lean`); a length of move used at uncountably many distances, or a fraction
+(`Convex.lean`); a colour that flips in place on an interval, whose snare is set at
+uncountably many distances, and keeps (`AnyMoves.lean`); a length of move used at uncountably many distances, or a fraction
 outside `[0, 2)` (`Fractions.lean`); and, if its fractions and lengths come from a
 countable field, a colour that, on flipping, both stays and heads for the other
 robot at uncountably many distances, where the other colour does not always step
@@ -928,6 +982,8 @@ distance in `(0, x]`.
 | `no_rendezvous_of_no_halve_flip` (`FixedUnit.lean`) | no entry both flips and heads for the midpoint |
 | `no_rendezvous_of_endless_keep_run` | from some distance, a robot alone keeps its colour for ever |
 | `no_rendezvous_of_convex_near` (`Convex.lean`) | up to some `X`, every same-colour move has `0 ≤ λ ≤ 1` |
+| `no_rendezvous_of_no_snare` (`AnyMoves.lean`) | for each colour: no interval where it flips in place at almost every distance; or its snare is set at countably many distances; or it almost always flips, and so does the other colour where it flips in place |
+| `no_rendezvous_of_always_flips` (`AnyMoves.lean`) | every same-colour entry flips, countably many distances aside |
 | `no_rendezvous_of_flip_zones` | whenever `κ` flips up to `x`: `κ` does not head for the other robot at `x`, and the other colour does not flip in place at `x` |
 | `no_rendezvous_of_convex` | every same-colour move has `0 ≤ λ ≤ 1`, and whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x` (a special case of `no_rendezvous_of_convex_near`) |
 | `no_rendezvous_of_keeps_nearby` | each colour is kept at arbitrarily small distances |
@@ -955,7 +1011,8 @@ keep-run).
 - Algorithms with other moves that satisfy none of the hypotheses above. By
   the theorems, such an algorithm moves, at arbitrarily small distances, away from
   the other robot or past it, it has a halve-and-flip entry, its same-colour
-  entries depend on the distance, and some colour `κ` flips up to some `x`
+  entries depend on the distance, some colour flips in place on an interval and has its
+  snare set at uncountably many distances, some entries keep, and some colour `κ` flips up to some `x`
   where `κ` heads for the other robot or the other colour flips in place.
 - Robots that also keep their **orientation**: the adversaries above choose the
   orientation at every Look. The next section treats that model.

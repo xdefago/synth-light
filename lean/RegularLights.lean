@@ -33,6 +33,8 @@ import RegularLights.LatticeCycles4
 import RegularLights.LatticeRelay
 import RegularLights.LatticeAll
 import RegularLights.Convex
+import RegularLights.AnyMovesBase
+import RegularLights.AnyMoves
 import RegularLights.FlightGame
 import RegularLights.FlightGameCheck
 import RegularLights.FlightGameSound
