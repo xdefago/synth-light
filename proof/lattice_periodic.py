@@ -34,7 +34,9 @@ at most 9 with an S-and-O row is refuted: 5 scales suffice up to period 4, 8
 scales up to period 8, and 11 scales for ten patterns of period 9 made of
 alternating SH / HO letters. So every quantized table with at most 9 bands fails
 (computation; Lean for at most 4 bands, LatticeCycles4.lean). The depth needed
-grows with the period, so no finite set of rounds covers every period.
+grows with the period, and no fixed window covers every period: the patterns
+P_k of lattice_relay.py, of period 2k + 1, need exactly 2k + 2 scales (k = 2..5). Relays,
+rounds of unbounded length, refute them up to period 19 (lattice_relay.py).
 
 Run:  python3 proof/lattice_periodic.py               # periods up to 7, a few minutes
       python3 proof/lattice_periodic.py --pmax 9      # about 11 minutes
