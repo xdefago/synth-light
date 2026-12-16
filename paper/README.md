@@ -52,8 +52,13 @@ not come back to it modulo the field. More generally
 (`RegularLights.no_rendezvous_of_field_walk`, case 3), that robot may first flip
 in place or move by lengths of the field while the first one is kept frozen, as
 long as this walk ends with a fraction of the field at one of three kinds of
-entries; what is left is a walk in which it flips with the frozen robot's new
-colour and heads for it, or one that never ends. Theorem 31
+entries, or with an escape: the frozen robot takes off, and the walker reads it
+in flight at a distance outside the field where it keeps by a fraction of the
+field, and takes off before it lands
+(`RegularLights.no_rendezvous_of_field_escape` when this is open at once, at a
+smaller distance than the step-off); what is left is a walk in which it flips
+with the frozen robot's new colour and heads for it with no escape open, or one
+that never ends. Theorem 31
 (`RegularLights.no_rendezvous_of_lattice`) uses the opposite adversary, which
 measures only the distances `d / 2^n`: an algorithm fails if, at those
 distances, one colour always flips and halves and the other always flips and

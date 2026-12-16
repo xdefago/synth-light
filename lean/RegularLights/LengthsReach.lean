@@ -27,11 +27,14 @@ outside `K` and stays where it is at another.
   (`stepoff_ne_of_solves`, from `no_rendezvous_of_stay_or_reach_at`).
 * In general, the robot of the other colour, left on the point that `κ` reached,
   may also flip in place or move by lengths of `K` while the robot that reached
-  it is frozen: it **walks** (`WalkR`). It suffices that every such walk ends at
-  one of three exits (`no_rendezvous_of_field_walk`). A step-off by a fraction is
-  a walk of one step (`walkR_of_stepOff`), so this contains the second case. The
-  one exit left out is the other colour flipping and heading for the frozen
-  robot; walks that never end are left out too.
+  it is frozen: it **walks** (`WalkR`). It suffices that every such walk ends in
+  one of four ways (`no_rendezvous_of_field_walk`). A step-off by a fraction is
+  a walk of one step (`walkR_of_stepOff`), so this contains the second case.
+  The fourth way, the **escape**, needs nothing of the entry at `x`: it suffices
+  that the other colour keeps its colour, with a fraction of `K`, at some
+  distance below `x` outside `K` (`no_rendezvous_of_field_escape`). Left out:
+  the other colour flipping and heading for the frozen robot where it cannot
+  escape, and walks that never end.
 
 ## Why `ToOther` is a difficulty
 
@@ -61,7 +64,11 @@ That of `Lengths.lean`, with three changes.
   fraction of `K`, which takes it outside `u + K`. If it then has the colour the
   frozen robot writes, either the frozen robot takes off (`launch`) or the walker
   takes off before the frozen robot lands, so the two never stand together
-  (`fly`). If it has the colour the frozen robot leaves (`hold`), its keep-run
+  (`fly`). The walker may also leave `u + K` by reading the frozen robot in
+  flight (`escape`, `escape_stepR`): when it has the colour the frozen robot
+  writes, the frozen robot completes its write and takes off, and the walker,
+  which now reads its own colour off it at a point of the adversary's choice,
+  takes off by a fraction of `K` before it lands. If it has the colour the frozen robot leaves (`hold`), its keep-run
   towards the frozen robot multiplies its offset from the frozen robot by
   factors of `K` of absolute value at most `1`, up to elements of `K`
   (`LengthsR.keepRun_factor`), the exit move strictly less, so it does not come
@@ -91,11 +98,17 @@ def StepOff (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (κ : Colour) 
   lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
     0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧ lamU A (!κ) x ≠ 1 ∧ RangeK A B K κ)
 
-/-- **The walk.** A robot frozen at `w` leaves colour `f` (it writes `!f`); the
-other robot stands at `p` with colour `c`, idle, and reads it at `|w - p|`. While
-its entry flips in place, or moves it by a length of `K`, it goes on reading the
-frozen robot, which the adversary keeps frozen. `WalkR A B K f w p c` says that
-this walk ends, at one of three exits:
+lemma mul_mem_nmem {x s : ℝ} (hx : x ∉ K) (hs : s ∈ K) (hs0 : s ≠ 0) : x * s ∉ K := by
+  intro h
+  apply hx
+  have := K.mul_mem h (K.inv_mem hs)
+  rwa [mul_assoc, mul_inv_cancel₀ hs0, mul_one] at this
+
+/-- **The walk.** A robot frozen at `w` leaves colour `f` (it writes `!f`) and owes
+a move to `u`; the other robot stands at `p` with colour `c`, idle, and reads it
+at `|w - p|`. While its entry flips in place, or moves it by a length of `K`, it
+goes on reading the frozen robot, which the adversary keeps frozen.
+`WalkR A B K f u w p c` says that this walk ends, in one of four ways:
 
 * `fly`: colour `f` flips by a fraction of `K` other than `0` (possibly `1`): the
   walker takes off, and the frozen robot lands;
@@ -103,27 +116,33 @@ this walk ends, at one of three exits:
   frozen robot takes off;
 * `hold`: the walker ends with colour `f` after a fraction of `K` in `(0, 2)`
   other than `1`, and the fractions of `K` that `f` uses lie in `[0, 2]`: a held
-  form again, by the argument of `od_leave`.
+  form again, by the argument of `od_leave`;
+* `escape`: the walker has colour `!f`, and some `q` strictly between `w` and `u`
+  is at a distance outside `K` from it where `!f` keeps by a fraction of `K`,
+  whatever its entry at `|w - p|`: the frozen robot takes off, and the walker
+  reads it in flight at `q` and takes off before it lands.
 
 The exit it does not allow is colour `!f` flipping and heading for the frozen
-robot: both would cross with different colours. -/
-inductive WalkR (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (f : Colour) (w : ℝ) :
+robot, with no escape: both would cross with different colours. -/
+inductive WalkR (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (f : Colour) (u w : ℝ) :
     ℝ → Colour → Prop
   | fly (p : ℝ) : lamU A f |w - p| ∈ K → ncU A f |w - p| = !f → lamU A f |w - p| ≠ 0 →
-      WalkR A B K f w p f
+      WalkR A B K f u w p f
   | launch (p : ℝ) : lamU A (!f) |w - p| ∈ K → ncU A (!f) |w - p| = !f →
-      WalkR A B K f w p (!f)
+      WalkR A B K f u w p (!f)
   | hold (p : ℝ) (c : Colour) : lamU A c |w - p| ∈ K → ncU A c |w - p| = f →
       0 < lamU A c |w - p| → lamU A c |w - p| < 2 → lamU A c |w - p| ≠ 1 → RangeK A B K f →
-      WalkR A B K f w p c
+      WalkR A B K f u w p c
+  | escape (p q : ℝ) : (q - w) * (q - u) < 0 → q - p ∉ K → ncU A (!f) |q - p| = !f →
+      lamU A (!f) |q - p| ∈ K → WalkR A B K f u w p (!f)
   | step (p : ℝ) (c : Colour) :
       (lamU A c |w - p| ∉ K ∨ (ncU A c |w - p| = !c ∧ lamU A c |w - p| = 0)) →
-      WalkR A B K f w (p + (w - p) * lamU A c |w - p|) (ncU A c |w - p|) →
-      WalkR A B K f w p c
+      WalkR A B K f u w (p + (w - p) * lamU A c |w - p|) (ncU A c |w - p|) →
+      WalkR A B K f u w p c
 
 /-- A step-off by a fraction is a walk of one step. -/
 lemma walkR_of_stepOff {κ : Colour} {a b : ℝ} (hst : StepOff A B K κ |a - b|) :
-    WalkR A B K κ b a (!κ) := by
+    WalkR A B K κ a b a (!κ) := by
   obtain ⟨hK, hfl⟩ := hst
   rw [abs_sub_comm] at hK hfl
   by_cases hk : ncU A (!κ) |b - a| = !κ
@@ -133,28 +152,51 @@ lemma walkR_of_stepOff {κ : Colour} {a b : ℝ} (hst : StepOff A B K κ |a - b|
     obtain ⟨h0, h2, h1, hr⟩ := hfl hf
     exact WalkR.hold a (!κ) hK hf h0 h2 h1 hr
 
+/-- `q` strictly between `w` and `u`. -/
+lemma between_of_mul_neg {q w u : ℝ} (h : (q - w) * (q - u) < 0) :
+    min w u < q ∧ q < max w u := by
+  rcases mul_neg_iff.1 h with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact ⟨lt_of_le_of_lt (min_le_left _ _) (by linarith),
+      lt_of_lt_of_le (by linarith) (le_max_right _ _)⟩
+  · exact ⟨lt_of_le_of_lt (min_le_right _ _) (by linarith),
+      lt_of_lt_of_le (by linarith) (le_max_left _ _)⟩
+
 /-- The walk depends only on the distances: it is unchanged by a translation or a
 reflection. -/
-lemma WalkR.map {f c : Colour} {w p : ℝ} (h : WalkR A B K f w p c) (σ t : ℝ) (hσ : |σ| = 1) :
-    WalkR A B K f (σ * w + t) (σ * p + t) c := by
-  have e : ∀ q : ℝ, |σ * w + t - (σ * q + t)| = |w - q| := fun q => by
-    rw [show σ * w + t - (σ * q + t) = σ * (w - q) by ring, abs_mul, hσ, one_mul]
+lemma WalkR.map {f c : Colour} {u w p : ℝ} (h : WalkR A B K f u w p c) (σ t : ℝ)
+    (hσ : |σ| = 1) : WalkR A B K f (σ * u + t) (σ * w + t) (σ * p + t) c := by
+  have e : ∀ a b : ℝ, |σ * a + t - (σ * b + t)| = |a - b| := fun a b => by
+    rw [show σ * a + t - (σ * b + t) = σ * (a - b) by ring, abs_mul, hσ, one_mul]
+  have hσ2 : σ * σ = 1 := by rw [← abs_mul_abs_self σ, hσ, one_mul]
+  have hσK : σ ∈ K := by
+    rcases (abs_eq zero_le_one).1 hσ with h | h <;> rw [h]
+    · exact K.one_mem
+    · exact K.neg_mem K.one_mem
+  have hσ0 : σ ≠ 0 := fun h0 => by rw [h0, abs_zero] at hσ; exact zero_ne_one hσ
   induction h with
-  | fly p hK hn h0 => exact WalkR.fly _ (by rw [e]; exact hK) (by rw [e]; exact hn) (by rw [e]; exact h0)
+  | fly p hK hn h0 =>
+    exact WalkR.fly _ (by rw [e]; exact hK) (by rw [e]; exact hn) (by rw [e]; exact h0)
   | launch p hK hk => exact WalkR.launch _ (by rw [e]; exact hK) (by rw [e]; exact hk)
   | hold p c hK hn h0 h2 h1 hr =>
     exact WalkR.hold _ _ (by rw [e]; exact hK) (by rw [e]; exact hn) (by rw [e]; exact h0)
       (by rw [e]; exact h2) (by rw [e]; exact h1) hr
+  | escape p q hq hqp hk hK =>
+    refine WalkR.escape _ (σ * q + t) ?_ ?_ (by rw [e]; exact hk) (by rw [e]; exact hK)
+    · rw [show (σ * q + t - (σ * w + t)) * (σ * q + t - (σ * u + t)) =
+        (σ * σ) * ((q - w) * (q - u)) by ring, hσ2, one_mul]
+      exact hq
+    · rw [show σ * q + t - (σ * p + t) = (q - p) * σ by ring]
+      exact mul_mem_nmem hqp hσK hσ0
   | step p c hc _ ih =>
     refine WalkR.step _ _ (by rw [e]; exact hc) ?_
     rw [e, show σ * p + t + (σ * w + t - (σ * p + t)) * lamU A c |w - p| =
       σ * (p + (w - p) * lamU A c |w - p|) + t by ring]
     exact ih
 
-/-- The walk from distance `x`, with the frozen robot at `x` and the walker at `0`,
-is the walk of any two robots at distance `x`. -/
-lemma WalkR.of_dist {f c : Colour} {x a b : ℝ} (h : WalkR A B K f x 0 c) (hx : |a - b| = x) :
-    WalkR A B K f b a c := by
+/-- The walk from distance `x`, with the walker at `0`, on the point the frozen
+robot at `x` owes a move to, is the walk of any two robots at distance `x`. -/
+lemma WalkR.of_dist {f c : Colour} {x a b : ℝ} (h : WalkR A B K f 0 x 0 c) (hx : |a - b| = x) :
+    WalkR A B K f a b a c := by
   rcases abs_choice (a - b) with e | e
   · have := h.map (-1) a (by simp)
     rwa [show -1 * x + a = b by linarith, show -1 * 0 + a = a by ring] at this
@@ -180,7 +222,7 @@ structure LengthsR (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) : Prop 
     lamU A κ |a - b| ∈ K ∨ |a - b| * lamU A κ |a - b| ∈ K
   walk : ∀ (κ : Colour) {a b c d : ℝ}, B a → B b → B c → B d → a - b ∉ K → c - d ∉ K →
     ncU A κ |a - b| = !κ → lamU A κ |a - b| = 1 → ncU A κ |c - d| = !κ →
-    lamU A κ |c - d| = 0 → WalkR A B K κ b a (!κ)
+    lamU A κ |c - d| = 0 → WalkR A B K κ a b a (!κ)
   reach : ∀ (κ : Colour) {a b : ℝ}, a ≠ b → B a → B b → Reach A κ |a - b|
 
 lemma LengthsR.keep_ne_one (hL : LengthsR A B K) {κ : Colour} {a b : ℝ} (hab : a ≠ b)
@@ -224,12 +266,6 @@ lemma KeepRun.flips {κ : Colour} {u w w' : ℝ} (h : KeepRun A κ u w w') :
   | step _ _ _ _ ih => exact ih
 
 /-! ## Offsets modulo `K` -/
-
-lemma mul_mem_nmem {x s : ℝ} (hx : x ∉ K) (hs : s ∈ K) (hs0 : s ≠ 0) : x * s ∉ K := by
-  intro h
-  apply hx
-  have := K.mul_mem h (K.inv_mem hs)
-  rwa [mul_assoc, mul_inv_cancel₀ hs0, mul_one] at this
 
 /-- `e * k + m` with `k`, `m` in `K`, `k ≠ 0` and `e` outside `K` is outside `K`. -/
 lemma affine_nmem {e k m : ℝ} (he : e ∉ K) (hk : k ∈ K) (hk0 : k ≠ 0) (hm : m ∈ K) :
@@ -634,6 +670,56 @@ lemma frames_flyOffSeg (o : Fin 2) (κ : Colour) (w v p : ℝ) (hwp : w ≠ p) :
     unitFrame_bw, unitFrame_ew, unitFrame_bm, unitFrame_em, and_true]
   exact unitFrame_unitLook _ _ _ _ hwp
 
+/-- The escape: the frozen robot `o` takes off for `u`; the other robot, at `p`,
+sees it in flight at `q`, takes off for its destination, and then robot `o`
+lands. -/
+def escapeOffSeg (A : Algorithm) (o : Fin 2) (κ : Colour) (u p q : ℝ) : Seg :=
+  [(o, .ew), (o, .bm u), (other o, unitLook κ q p), (other o, .bw), (other o, .ew),
+   (other o, .bm (p + (q - p) * lamU A κ |q - p|)), (o, .em)]
+
+lemma escapeOff_ok (o : Fin 2) (w u p q : ℝ) (f nQ : Colour) (lP dQ lQ : ℝ) (hwp : w ≠ p)
+    (hqp : q ≠ p) (hmin : min w u ≤ q) (hmax : q ≤ max w u)
+    (hDu : p + (q - p) * lamU A (!f) |q - p| ≠ u) :
+    SegOK δ A (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨p, !f, .look, nQ, dQ, lQ⟩)
+        (escapeOffSeg A o (!f) u p q) ∧
+      segEnd A (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨p, !f, .look, nQ, dQ, lQ⟩)
+          (escapeOffSeg A o (!f) u p q) =
+        cfg2 o ⟨u, !f, .look, !f, u, u⟩
+          ⟨p, ncU A (!f) |q - p|, .em, ncU A (!f) |q - p|, p + (q - p) * lamU A (!f) |q - p|,
+            p + (q - p) * lamU A (!f) |q - p|⟩ := by
+  simp only [segsimp, escapeOffSeg, hwp, hqp, hmin, hmax, hDu]
+
+lemma frames_escapeOffSeg (o : Fin 2) (κ : Colour) (u p q : ℝ) (hqp : q ≠ p) :
+    ∀ e ∈ escapeOffSeg A o κ u p q, UnitFrame (fun _ => 1) e := by
+  simp only [escapeOffSeg, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
+    implies_true, unitFrame_bw, unitFrame_ew, unitFrame_bm, unitFrame_em, and_true, true_and]
+  exact unitFrame_unitLook _ _ _ _ hqp
+
+/-- The escape, from any point of the walk where the walker has the colour the
+frozen robot writes. -/
+lemma escape_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP : ℝ)
+    (hu : B u) (hw : B w) (hwu : w - u ∉ K) {p q : ℝ} (nQ : Colour) (dQ lQ : ℝ)
+    (hp : B p) (hpu : p - u ∈ K) (hq1 : min w u < q) (hq2 : q < max w u) (hqp : q - p ∉ K)
+    (hk : ncU A (!f) |q - p| = !f) (hK : lamU A (!f) |q - p| ∈ K) :
+    ProgressR δ A B K o (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨p, !f, .look, nQ, dQ, lQ⟩) := by
+  have hwp : w - p ∉ K := by
+    rw [show w - p = (w - u) + -(p - u) by ring]
+    exact add_nmem hwu (K.neg_mem hpu)
+  have hqp' : q ≠ p := ne_of_sub_nmem hqp
+  have hq : B q := hL.between hw hu hq1.le hq2.le
+  have h0 := hL.keep_ne_zero hqp' hq hp hk
+  have hDu : p + (q - p) * lamU A (!f) |q - p| - u ∉ K := by
+    rw [show p + (q - p) * lamU A (!f) |q - p| - u = (q - p) * lamU A (!f) |q - p| + (p - u) by
+      ring]
+    exact affine_nmem hqp hK h0 hpu
+  obtain ⟨ok, hend⟩ := escapeOff_ok (δ := δ) (A := A) o w u p q f nQ lP dQ lQ
+    (ne_of_sub_nmem hwp) hqp' hq1.le hq2.le (ne_of_sub_nmem hDu)
+  refine ⟨escapeOffSeg A o (!f) u p q, ok, by simp [escapeOffSeg],
+    frames_escapeOffSeg o (!f) u p q hqp', other o, ?_, Or.inl rfl⟩
+  rw [hend, hk, cfg2_swap o]
+  exact Or.inr ⟨p, _, u, !f, !f, !f, _, u, u, rfl, hp, hL.dest (!f) hqp' hq hp, hu,
+    ne_add_mul hqp'.symm h0, sub_nmem_comm hDu⟩
+
 /-- A length of `K` read at an offset outside `K`, as a signed move. -/
 lemma signed_len {g lam : ℝ} (h : |g| * lam ∈ K) : g * lam ∈ K := by
   rcases abs_choice g with e | e
@@ -643,10 +729,10 @@ lemma signed_len {g lam : ℝ} (h : |g| * lam ∈ K) : g * lam ∈ K := by
 /-- **The walk.** Robot `o` is frozen at `w`, leaving colour `f` and owing a move
 to `u`; the other robot stands at `p`, at an offset of `K` from `u`, and walks. A
 flip in place or a move by a length of `K` keeps it at an offset of `K` from `u`;
-the three exits of `WalkR` lead to a flight or a held form. -/
+the four exits of `WalkR` lead to a flight or a held form. -/
 lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP : ℝ)
     (hu : B u) (hw : B w) (hwu : w - u ∉ K) {p : ℝ} {c : Colour}
-    (hwalk : WalkR A B K f w p c) :
+    (hwalk : WalkR A B K f u w p c) :
     ∀ (nQ : Colour) (dQ lQ : ℝ), B p → p - u ∈ K →
       ProgressR δ A B K o (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨p, c, .look, nQ, dQ, lQ⟩) := by
   have hwp_of : ∀ {p : ℝ}, p - u ∈ K → w - p ∉ K := fun {p} hp => by
@@ -728,6 +814,11 @@ lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP 
         (w - u) * ((1 - s) * T * R - 1) + ((m - (p - u) * (1 - s) * T) * R + m₂) by
         linear_combination he₂ + R * he]
       exact key _ (K.mul_mem (K.mul_mem h1s hT) hR) hk2 _ (K.add_mem (K.mul_mem hm' hR) hm₂)
+  | escape p q hq hqp hk hK =>
+    -- the frozen robot takes off; the walker reads it in flight and takes off first
+    intro nQ dQ lQ hp hpu
+    obtain ⟨hq1, hq2⟩ := between_of_mul_neg hq
+    exact escape_stepR hL o u w f lP hu hw hwu nQ dQ lQ hp hpu hq1 hq2 hqp hk hK
   | step p c hcont _ ih =>
     intro nQ dQ lQ hp hpu
     have hwp := hwp_of hpu
@@ -1148,15 +1239,15 @@ colour moves by a fraction `λ(x)` of `K` or by a length `x * λ(x)` of `K`.
 Suppose finally that, if a colour `κ`, on flipping, stays where it is at some
 distance outside `K`, then at every distance `x` outside `K` where `κ` flips and
 heads exactly for the other robot, the walk of a robot of colour `!κ` that reads,
-from distance `x`, a robot frozen while it leaves `κ` ends at one of the three
-exits of `WalkR`. Then the algorithm does not solve rendezvous with a common
+from distance `x`, a robot frozen while it leaves `κ` ends in one of the four
+ways of `WalkR`. Then the algorithm does not solve rendezvous with a common
 known unit. A step-off by a fraction is a walk of one step, so this contains
 `no_rendezvous_of_field_stepoff`. -/
 theorem no_rendezvous_of_field_walk (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hwalk : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      WalkR A (fun _ => True) K κ x 0 (!κ)) :
+      WalkR A (fun _ => True) K κ 0 x 0 (!κ)) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
   have he : ∀ κ {a b : ℝ}, a - b ∉ K →
@@ -1178,9 +1269,55 @@ theorem no_rendezvous_fixedUnit_of_field_walk (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hwalk : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      WalkR A (fun _ => True) K κ x 0 (!κ)) :
+      WalkR A (fun _ => True) K κ 0 x 0 (!κ)) :
     ¬ SolvesRendezvousFixedUnit δ A :=
   fun h => no_rendezvous_of_field_walk hK hent hwalk h.unitOne
+
+/-- **Fixed lengths, `ToOther`, stepping off or escaping, at every distance.**
+Let `K` be a countable subfield of `ℝ`. Suppose that, at every distance `x`
+outside `K`, a robot that reads its own colour moves by a fraction `λ(x)` of `K`
+or by a length `x * λ(x)` of `K`. Suppose finally that, if a colour `κ`, on
+flipping, stays where it is at some distance outside `K`, then at every distance
+`x` outside `K` where `κ` flips and heads exactly for the other robot, either the
+other colour moves by a fraction `s` of `K` (and, if it flips, `0 < s < 2` and
+the fractions of `K` that `κ` uses at distances outside `K` lie in `[0, 2]`), or
+it keeps its colour, with a fraction of `K`, at some distance `z < x` outside `K`.
+Then the algorithm does not solve rendezvous with a common known unit. In the
+second case the walk escapes at once: the frozen robot takes off, and the robot
+of the other colour reads it in flight at distance `z`. -/
+theorem no_rendezvous_of_field_escape (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
+      (lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
+        ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) ∨
+      ∃ z, 0 < z ∧ z < x ∧ z ∉ K ∧ ncU A (!κ) z = !κ ∧ lamU A (!κ) z ∈ K) :
+    ¬ SolvesRendezvousUnitOne δ A := by
+  intro hsolve
+  refine no_rendezvous_of_field_walk hK hent (fun κ x y hx hxK hy hyK hn hr hn' hs => ?_) hsolve
+  rcases hstep κ x y hx hxK hy hyK hn hr hn' hs with ⟨hK', hfl⟩ | ⟨z, hz0, hzx, hzK, hk, hl⟩
+  · refine walkR_of_stepOff (a := 0) (b := x) ?_
+    rw [zero_sub, abs_neg, abs_of_pos hx]
+    refine ⟨hK', fun hf => ?_⟩
+    obtain ⟨h0, h2, hr2⟩ := hfl hf
+    exact ⟨h0, h2, (stepoff_ne_of_solves hsolve hx hr).2,
+      fun {a b} _ _ hab => hr2 _ (pos_dist (ne_of_sub_nmem hab)) (abs_sub_nmem hab)⟩
+  · have hz : |z - 0| = z := by rw [sub_zero, abs_of_pos hz0]
+    refine WalkR.escape 0 z ?_ (by rwa [sub_zero]) (by rw [hz]; exact hk) (by rw [hz]; exact hl)
+    rw [sub_zero]
+    exact mul_neg_of_neg_of_pos (by linarith) hz0
+
+theorem no_rendezvous_fixedUnit_of_field_escape (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
+      (lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
+        ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) ∨
+      ∃ z, 0 < z ∧ z < x ∧ z ∉ K ∧ ncU A (!κ) z = !κ ∧ lamU A (!κ) z ∈ K) :
+    ¬ SolvesRendezvousFixedUnit δ A :=
+  fun h => no_rendezvous_of_field_escape hK hent hstep h.unitOne
 
 /-- **Fixed lengths, `ToOther` and stepping off, at every distance.** Let `K` be
 a countable subfield of `ℝ`. Suppose that, at every distance `x` outside `K`, a
@@ -1191,7 +1328,7 @@ it is at some distance outside `K`, then at every distance `x` outside `K` where
 fraction `s` of `K`; and, if it flips, `0 < s < 2` and the fractions of `K` that
 `κ` uses at distances outside `K` lie in `[0, 2]`. Then the algorithm does not
 solve rendezvous with a common known unit. (`s ≠ 1` comes from
-`stepoff_ne_of_solves`.) The walk of one step of `no_rendezvous_of_field_walk`. -/
+`stepoff_ne_of_solves`.) The first case of `no_rendezvous_of_field_escape`. -/
 theorem no_rendezvous_of_field_stepoff (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
@@ -1199,16 +1336,9 @@ theorem no_rendezvous_of_field_stepoff (hK : (K : Set ℝ).Countable)
       lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
         0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
         ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
-    ¬ SolvesRendezvousUnitOne δ A := by
-  intro hsolve
-  refine no_rendezvous_of_field_walk hK hent (fun κ x y hx hxK hy hyK hn hr hn' hs => ?_) hsolve
-  obtain ⟨hK', hfl⟩ := hstep κ x y hx hxK hy hyK hn hr hn' hs
-  refine walkR_of_stepOff (a := 0) (b := x) ?_
-  rw [zero_sub, abs_neg, abs_of_pos hx]
-  refine ⟨hK', fun hf => ?_⟩
-  obtain ⟨h0, h2, hr2⟩ := hfl hf
-  exact ⟨h0, h2, (stepoff_ne_of_solves hsolve hx hr).2,
-    fun {a b} _ _ hab => hr2 _ (pos_dist (ne_of_sub_nmem hab)) (abs_sub_nmem hab)⟩
+    ¬ SolvesRendezvousUnitOne δ A :=
+  no_rendezvous_of_field_escape hK hent
+    fun κ x y hx hxK hy hyK hn hr hn' hs => Or.inl (hstep κ x y hx hxK hy hyK hn hr hn' hs)
 
 /-- **Fixed lengths and `ToOther`, near zero.** As
 `no_rendezvous_of_field_stepoff_near`, when no colour, on flipping, heads exactly
