@@ -6,8 +6,10 @@ Theorem 30 of the note) proves that, with a common known unit, an algorithm fail
 if, at every distance outside a countable field K, each same-colour entry is a
 fraction of K (ToOther included) or a length of K, and, wherever a colour that
 also flips in place flips and heads for the other robot (at distances outside
-K), the other colour steps off by a fraction of K (in (0, 2), not 1, if it
-flips; the fractions of the first colour then in [0, 2]). Theorem 29
+K), the other colour steps off by a fraction of K (in (0, 2) if it flips; the
+fractions of the first colour then in [0, 2]). The fraction is never 0 or 1: the
+first colour reaches at that distance, so each colour would stay or reach there
+(`no_rendezvous_of_stay_or_reach_at`). Theorem 29
 (`no_rendezvous_of_field_reach`) is the case where no colour flips both in place
 and with ToOther.
 
@@ -162,7 +164,9 @@ def held_step(T, st, i, rng, rec):
             assert rec[i]          # robot i (frozen, staying) was recorded
             rec[o] = rec[i] = False
             keep2, s2 = T(1 - f, abs(w1 - u))
-            if s2 in (0, 1) or inM(s2 * abs(w1 - u)):
+            if s2 in (0, 1):
+                raise lc.Refuted('both colours stay or reach at one distance')
+            if inM(s2 * abs(w1 - u)):
                 raise Stop('step-off not by a fraction (excluded by the hypothesis)')
             if not keep2 and not (0 < s2 < 2):
                 raise Stop('flipping step-off outside (0, 2) (excluded by the hypothesis)')

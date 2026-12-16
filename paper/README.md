@@ -44,8 +44,9 @@ other robot at another; the adversary lets a robot land and cross the other
 instead of reading it in flight when that read could close the gap. Theorem 30
 (`RegularLights.no_rendezvous_of_field_stepoff`) allows such a colour too,
 provided that, wherever it heads for the other robot, the other colour steps
-off by a fraction of the field (in `(0, 2)` and not `1` if it flips, the first
-colour's fractions then lying in `[0, 2]`): the robot standing on the point
+off by a fraction of the field (in `(0, 2)` if it flips, the first colour's
+fractions then lying in `[0, 2]`; it is never `0` or `1`, since otherwise each
+colour would stay or reach at that distance): the robot standing on the point
 where the first one will land leaves it at an offset outside the field and does
 not come back to it modulo the field. Theorem 31
 (`RegularLights.no_rendezvous_of_lattice`) uses the opposite adversary, which
@@ -109,9 +110,10 @@ whatever their range, so steps of fixed length fail too
 (`RegularLights.no_fixedFrame_of_field_lengths`, standard axioms only). With
 `ToOther` added, the adversary of Theorems 29 and 30 carries over too (Section
 10.10, Theorem 66, `RegularLights.no_fixedFrame_of_field_stepoff`), with new
-steps for the entries that keep and head for the other robot, and one more
-hypothesis where the robot that steps off flips: the colour that flips both
-ways has no such entry at a coordinate outside the field
+steps for the entries that keep and head for the other robot, and two more
+hypotheses where the robot that steps off flips: it does not head for the
+frozen robot, and, if it moves, the colour that flips both ways has no such
+entry at a coordinate outside the field
 (`proof/oreach_check.py` runs this adversary). For other moves, with rules that read both the side and the distance, the question
 is open. Earlier searches
 agree: a search refutes every table that reads the side and one, two or three

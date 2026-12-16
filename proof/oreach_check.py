@@ -16,19 +16,22 @@ The steps that keep-and-reach entries need:
     -> the halving route (both Look and halve, one lands on the midpoint, runs
     its keep-run onto the other, which is still writing, and that one takes off);
   * a step-off that keeps and reaches -> the two swap;
+  * a step-off that flips in place -> it reads the frozen robot again, and the two
+    cross;
   * start: keep-and-reach -> the two cross.
 A run ends 'ok' after the given number of steps, 'refuted' when a keep-run is
 endless (the algorithm then fails by Lemma osimple), or 'STOP ...' when the
 adversary has no step: the one such case is a step-off that flips followed by a
 keep-run ending with keep-and-reach, which Theorem 66 excludes by hypothesis.
+(The step-off to H here is a step-off that flips and moves.)
 
 Usage: python3 proof/oreach_check.py MODE [N] [STEPS]
   oct29   side-aware octave tables (moves S H O Q q, 1 to 3 bands), with
           keep-and-reach, where no colour flips both in place and with ToOther
   oct30   the same where some colour does, and the other colour steps off with H,
-          or keeps with O
+          keeps with O, or flips with S
   oct30r  oct30 under the hypothesis of Theorem 66 (no keep-and-reach for that
-          colour when the step-off flips)
+          colour when the step-off flips and moves)
   hash29  one entry per exact coordinate (more moves), case of oct29
   wide    hash tables with fractions outside [0, 1] (3/2, -1/2, 2, 3)
   N tables per band count (default 200), STEPS adversary steps per run (150).
@@ -221,6 +224,14 @@ def held_step(T, st, i, rng, rec, ev, both_ways):
                 # the step-off keeps and heads for the frozen robot: the two swap
                 ev['step-off kr swap'] += 1
                 return cross_pre(T, st, o), 'step-off swap'
+            if not keep2 and s2 == 0:
+                # the step-off flips in place: it reads the frozen robot again, with
+                # the colour f that robot is leaving, at the same coordinate, the
+                # entry that sent the frozen robot here, so the two cross
+                st = solo(T, st, i)
+                assert st[i][1] == f and st[i][0] == u
+                ev['step-off stay-flip cross'] += 1
+                return cross_pre(T, st, o), 'step-off stay cross'
             if s2 in (0, 1) or inM(s2 * y):
                 raise Stop('step-off not by a fraction (excluded by the hypothesis)')
             if not keep2 and not (0 < s2 < 2):
@@ -354,8 +365,8 @@ def classify(T, jobs):
 def oct_tables(n, m, rng, mode, refined=False):
     """random side-aware octave tables with at least one keep-and-reach entry;
     mode 29: no colour flips both with S and O; mode 30: some colour does, and
-    where it flips with O the other colour heads for the midpoint (keeps or flips)
-    or keeps with O"""
+    where it flips with O the other colour heads for the midpoint (keeps or flips),
+    keeps with O, or flips with S"""
     out = []
     tries = 0
     while len(out) < n and tries < 200000:
@@ -378,13 +389,15 @@ def oct_tables(n, m, rng, mode, refined=False):
                 for s in (0, 1):
                     for b in range(m):
                         if rep[f][s][b] == (1 - f, 2) and rep[1 - f][s][b][1] != 1 \
-                                and rep[1 - f][s][b] != (1 - f, 2):
+                                and rep[1 - f][s][b] != (1 - f, 2) \
+                                and rep[1 - f][s][b] != (f, 0):
                             ok = False
             if not ok: continue
             if refined:
                 # no keep-and-reach for a both-ways colour whose partner flips at a step-off
                 for f in both:
                     flips_off = any(rep[f][s][b] == (1 - f, 2) and rep[1 - f][s][b][0] == f
+                                    and rep[1 - f][s][b][1] != 0
                                     for s in (0, 1) for b in range(m))
                     if flips_off and any(rep[f][s][b] == (f, 2) for s in (0, 1) for b in range(m)):
                         ok = False

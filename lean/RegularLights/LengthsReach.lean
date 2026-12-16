@@ -17,11 +17,14 @@ outside `K` and stays where it is at another.
   `no_rendezvous_of_quantized_reach`). This contains `Lengths.lean`'s theorem.
 * Otherwise, at each distance outside `K` where such a colour `κ` flips and heads
   for the other robot, the other colour must **step off** by a fraction `s` of
-  `K`; if it flips to `κ` meanwhile, `0 < s < 2`, `s ≠ 1`, and the fractions of
-  `K` that `κ` uses lie in `[0, 2]` (`StepOff`;
+  `K`; if it flips to `κ` meanwhile, `0 < s < 2` and the fractions of `K` that
+  `κ` uses lie in `[0, 2]` (`StepOff`;
   `no_rendezvous_of_field_stepoff`, `no_rendezvous_of_field_stepoff_near`,
   `no_rendezvous_of_rational_stepoff`, `no_rendezvous_of_quantized_stepoff`).
-  This contains the first case.
+  This contains the first case. That `s` is neither `0` nor `1` needs no
+  hypothesis: the first colour heads for the other robot at that distance, so if
+  the other one stayed or did too, each colour would stay or reach there
+  (`stepoff_ne_of_solves`, from `no_rendezvous_of_stay_or_reach_at`).
 
 ## Why `ToOther` is a difficulty
 
@@ -901,6 +904,18 @@ lemma level_of_entryR (hK : (K : Set ℝ).Countable) {P : ℝ → Prop} {κ : Co
       rw [← h, mul_div_assoc, div_self h0, mul_one]⟩
   · exact absurd (h ▸ h2) hℓ
 
+/-- Where colour `κ` heads for the other robot, the other colour neither stays
+nor heads for it: otherwise each colour stays or reaches at that distance, and
+synchronous steps keep it for ever (`no_rendezvous_of_stay_or_reach_at`). So a
+step-off by `0` or `1` never needs a hypothesis. -/
+lemma stepoff_ne_of_solves (hsolve : SolvesRendezvousUnitOne δ A) {x : ℝ} (hx : 0 < x)
+    {κ : Colour} (hr : lamU A κ x = 1) : lamU A (!κ) x ≠ 0 ∧ lamU A (!κ) x ≠ 1 := by
+  obtain ⟨κ', h0, h1⟩ := (reach_noSR_of_solves hsolve hx).2
+  by_cases h : κ' = κ
+  · subst h; exact absurd hr h1
+  · have : κ' = !κ := by cases κ <;> cases κ' <;> simp_all
+    subst this; exact ⟨h0, h1⟩
+
 /-- **Fixed lengths, `ToOther` and stepping off, near zero.** Let `K` be a
 countable subfield of `ℝ`, such as `ℚ`. Suppose that, at every distance `x` up
 to some `X`, a robot that reads its own colour heads for a point between itself
@@ -908,15 +923,15 @@ and the other robot, and that, at every such distance outside `K`, its fraction
 `λ(x)` or its length of move `x * λ(x)` lies in `K`. Suppose finally that, if a
 colour `κ`, on flipping, stays where it is at some distance outside `K` (up to
 `X`), then at every distance `x` outside `K` (up to `X`) where `κ` flips and
-heads exactly for the other robot, the other colour moves by a fraction of `K`,
-other than `0` and `1` if it flips. Then the algorithm does not solve rendezvous
-with a common known unit. -/
+heads exactly for the other robot, the other colour moves by a fraction of `K`.
+Then the algorithm does not solve rendezvous with a common known unit. (That
+fraction is neither `0` nor `1`, by `stepoff_ne_of_solves`.) -/
 theorem no_rendezvous_of_field_stepoff_near (hX : 0 < X) (hK : (K : Set ℝ).Countable)
     (hunit : ∀ κ x, 0 < x → x ≤ X → 0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1)
     (hent : ∀ κ x, 0 < x → x ≤ X → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hstep : ∀ κ x y, 0 < x → x ≤ X → x ∉ K → 0 < y → y ≤ X → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ → lamU A (!κ) x ≠ 0 ∧ lamU A (!κ) x ≠ 1)) :
+      lamU A (!κ) x ∈ K) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
   have hu : ∀ κ {a b : ℝ}, a ≠ b → Box X a → Box X b →
@@ -944,11 +959,11 @@ theorem no_rendezvous_of_field_stepoff_near (hX : 0 < X) (hK : (K : Set ℝ).Cou
     rintro x ⟨a, b, hab, ha, hb, rfl, h⟩
     exact ⟨⟨pos_dist hab, ha.dist hb⟩, h⟩
   · have hab' := ne_of_sub_nmem hab
-    obtain ⟨hK', hfl⟩ := hstep κ _ _ (pos_dist hab') (ha.dist hb) (habs hab)
+    have hK' := hstep κ _ _ (pos_dist hab') (ha.dist hb) (habs hab)
       (pos_dist (ne_of_sub_nmem hcd)) (hc.dist hd) (habs hcd) hn hr hn' hs
     have hu1 := hu (!κ) hab' ha hb
-    refine ⟨hK', fun hf => ?_⟩
-    obtain ⟨h0, h1⟩ := hfl hf
+    obtain ⟨h0, h1⟩ := stepoff_ne_of_solves hsolve (pos_dist hab') hr
+    refine ⟨hK', fun _ => ?_⟩
     exact ⟨lt_of_le_of_ne hu1.1 (Ne.symm h0), by linarith [hu1.2], h1,
       fun {a b} ha hb hab _ => ⟨(hu κ (ne_of_sub_nmem hab) ha hb).1,
         by linarith [(hu κ (ne_of_sub_nmem hab) ha hb).2]⟩⟩
@@ -959,15 +974,16 @@ robot that reads its own colour moves by a fraction `λ(x)` of `K` or by a lengt
 `x * λ(x)` of `K`. Suppose finally that, if a colour `κ`, on flipping, stays where
 it is at some distance outside `K`, then at every distance `x` outside `K` where
 `κ` flips and heads exactly for the other robot, the other colour moves by a
-fraction `s` of `K`; and, if it flips, `0 < s < 2`, `s ≠ 1`, and the fractions of
-`K` that `κ` uses at distances outside `K` lie in `[0, 2]`. Then the algorithm
-does not solve rendezvous with a common known unit. -/
+fraction `s` of `K`; and, if it flips, `0 < s < 2` and the fractions of `K` that
+`κ` uses at distances outside `K` lie in `[0, 2]`. Then the algorithm does not
+solve rendezvous with a common known unit. (`s ≠ 1` comes from
+`stepoff_ne_of_solves`.) -/
 theorem no_rendezvous_of_field_stepoff (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
       lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
-        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧ lamU A (!κ) x ≠ 1 ∧
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
         ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
@@ -992,8 +1008,9 @@ theorem no_rendezvous_of_field_stepoff (hK : (K : Set ℝ).Countable)
   · obtain ⟨hK', hfl⟩ := hstep κ _ _ (pos_dist (ne_of_sub_nmem hab)) (habs hab)
       (pos_dist (ne_of_sub_nmem hcd)) (habs hcd) hn hr hn' hs
     refine ⟨hK', fun hf => ?_⟩
-    obtain ⟨h0, h2, h1, hr2⟩ := hfl hf
-    exact ⟨h0, h2, h1, fun {a b} _ _ hab => hr2 _ (pos_dist (ne_of_sub_nmem hab)) (habs hab)⟩
+    obtain ⟨h0, h2, hr2⟩ := hfl hf
+    exact ⟨h0, h2, (stepoff_ne_of_solves hsolve (pos_dist (ne_of_sub_nmem hab)) hr).2,
+      fun {a b} _ _ hab => hr2 _ (pos_dist (ne_of_sub_nmem hab)) (habs hab)⟩
 
 /-- **Fixed lengths and `ToOther`, near zero.** As
 `no_rendezvous_of_field_stepoff_near`, when no colour, on flipping, heads exactly
@@ -1082,7 +1099,7 @@ theorem no_rendezvous_of_rational_stepoff
     (hstep : ∀ κ x y, 0 < x → Irrational x → 0 < y → Irrational y →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
       (∃ q : ℚ, lamU A (!κ) x = q) ∧ (ncU A (!κ) x = κ →
-        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧ lamU A (!κ) x ≠ 1 ∧
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
         ∀ z, 0 < z → Irrational z → (∃ q : ℚ, lamU A κ z = q) →
           0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
     ¬ SolvesRendezvousUnitOne δ A := by
@@ -1094,8 +1111,8 @@ theorem no_rendezvous_of_rational_stepoff
   · obtain ⟨⟨q, hq⟩, hfl⟩ := hstep κ x y hx (not_mem_ratField.1 hxK) hy
       (not_mem_ratField.1 hyK) hn hr hn' h0
     refine ⟨RingHom.mem_fieldRange.2 ⟨q, hq.symm⟩, fun hf => ?_⟩
-    obtain ⟨h0', h2, h1, hr2⟩ := hfl hf
-    refine ⟨h0', h2, h1, fun z hz hzK hzm => hr2 z hz (not_mem_ratField.1 hzK) ?_⟩
+    obtain ⟨h0', h2, hr2⟩ := hfl hf
+    refine ⟨h0', h2, fun z hz hzK hzm => hr2 z hz (not_mem_ratField.1 hzK) ?_⟩
     obtain ⟨q', hq'⟩ := RingHom.mem_fieldRange.1 hzm
     exact ⟨q', hq'.symm⟩
 
@@ -1103,27 +1120,36 @@ theorem no_rendezvous_of_rational_stepoff
 own colour stays, heads for the midpoint, heads for the other robot, or moves
 towards it by `2^⌊log₂ x⌋` or half of it, in any combination depending on the
 colour and the distance, except that, if a colour flips in place at some
-irrational distance, the other colour heads for the midpoint at every irrational
-distance where the first one flips and heads for the other robot. Then the
-algorithm fails. It contains `no_rendezvous_of_quantized_reach`. -/
+irrational distance, the other colour takes no quantized step (it stays, heads
+for the midpoint or heads for the other robot) at every irrational distance where
+the first one flips and heads for the other robot. Then the algorithm fails. It
+contains `no_rendezvous_of_quantized_reach`. Staying or heading for the other
+robot there is refuted by `stepoff_ne_of_solves`, so the other colour in fact
+heads for the midpoint. -/
 theorem no_rendezvous_of_quantized_stepoff
     (hent : ∀ κ x, 0 < x → lamU A κ x = 0 ∨ lamU A κ x = 1 / 2 ∨ lamU A κ x = 1 ∨
       x * lamU A κ x = 2 ^ Int.log 2 x ∨ x * lamU A κ x = 2 ^ (Int.log 2 x - 1))
     (hstep : ∀ κ x y, 0 < x → Irrational x → 0 < y → Irrational y →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      lamU A (!κ) x = 1 / 2) :
+      lamU A (!κ) x = 0 ∨ lamU A (!κ) x = 1 / 2 ∨ lamU A (!κ) x = 1) :
     ¬ SolvesRendezvousUnitOne δ A := by
+  intro hsolve
   refine no_rendezvous_of_rational_stepoff (fun κ x hx _ => ?_)
-    (fun κ x y hx hxi hy hyi hn hr hn' h0 => ?_)
+    (fun κ x y hx hxi hy hyi hn hr hn' h0 => ?_) hsolve
   · rcases hent κ x hx with h | h | h | h | h
     · exact Or.inl ⟨0, by rw [h]; norm_num⟩
     · exact Or.inl ⟨1 / 2, by rw [h]; norm_num⟩
     · exact Or.inl ⟨1, by rw [h]; norm_num⟩
     · exact Or.inr ⟨2 ^ Int.log 2 x, by rw [h]; push_cast; rfl⟩
     · exact Or.inr ⟨2 ^ (Int.log 2 x - 1), by rw [h]; push_cast; rfl⟩
-  have hh := hstep κ x y hx hxi hy hyi hn hr hn' h0
+  have hh : lamU A (!κ) x = 1 / 2 := by
+    obtain ⟨hs0, hs1⟩ := stepoff_ne_of_solves hsolve hx hr
+    rcases hstep κ x y hx hxi hy hyi hn hr hn' h0 with h | h | h
+    · exact absurd h hs0
+    · exact h
+    · exact absurd h hs1
   refine ⟨⟨1 / 2, by rw [hh]; norm_num⟩, fun _ => ⟨by rw [hh]; norm_num, by rw [hh]; norm_num,
-    by rw [hh]; norm_num, fun z hz hzi ⟨q, hq⟩ => ?_⟩⟩
+    fun z hz hzi ⟨q, hq⟩ => ?_⟩⟩
   -- a rational fraction at an irrational distance is not a quantized length
   have hlen : ∀ k : ℤ, z * lamU A κ z ≠ 2 ^ k := by
     intro k hk
@@ -1147,7 +1173,7 @@ theorem no_rendezvous_fixedUnit_of_field_stepoff (hK : (K : Set ℝ).Countable)
     (hstep : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
       lamU A (!κ) x ∈ K ∧ (ncU A (!κ) x = κ →
-        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧ lamU A (!κ) x ≠ 1 ∧
+        0 < lamU A (!κ) x ∧ lamU A (!κ) x < 2 ∧
         ∀ z, 0 < z → z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
     ¬ SolvesRendezvousFixedUnit δ A :=
   fun h => no_rendezvous_of_field_stepoff hK hent hstep h.unitOne
