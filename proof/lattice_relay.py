@@ -57,9 +57,23 @@ pattern, SH HO HO OH HO OH HO OH HO, and at period 10 thirty (`--all 10 --pmin
 refute every pattern of period at most 10. A theorem for every number of
 bands would combine bounded rounds with relays of unbounded length.
 
+(4) The double relay, in closed form (`--double`), as LatticeRelay.lean proves
+it for any walk: from both robots idle with colour c at scale n, where c
+halves, both head for the midpoint; robot 0 lands and walks down to robot 1,
+frozen in its write window, reaching with colour c at scale e; it reads robot 1
+in flight at scale e + 1 (where 1 - c reaches) or e (where 1 - c halves);
+robot 1 lands and walks down the same chain but its last step; robot 0
+completes its move. The round ends at (c, e + 1). It refutes every P_k (the
+script checks k <= 30; Lean every k), and, on its own, 26 to 38 % of the
+patterns of each period from 3 to 10; with window-5 rounds it leaves 0, 2, 0,
+55, 288 and 1608 patterns of periods 5 to 10 (`--double 10`, six minutes on 8
+cores). Every double relay used is replayed event by event with
+fractions_check.py.
+
 Run:  python3 proof/lattice_relay.py --family 5   # depth 2k+2 for P_2..P_5 (a minute)
       python3 proof/lattice_relay.py --relay 9    # P_2..P_9 with relays, replayed (2 minutes)
       python3 proof/lattice_relay.py --all 8      # every pattern up to period 8 (4 minutes)
+      python3 proof/lattice_relay.py --double 10  # double relays in closed form (6 minutes)
 """
 import argparse
 import collections
@@ -382,11 +396,140 @@ def mode_all(PMAX, procs, lim=6000, PMIN=1):
     print('every pattern refuted' if total == 0 else f'{total} patterns not refuted')
 
 
+
+# ------------------------------------------------- (4) double relays, in closed form
+
+def walk(p, b, t):
+    """the walk from colour b at scale t next to a frozen robot: its states
+    (colour, scale), the last one reaching; None if it never reaches"""
+    m = len(p)
+    out = []
+    for _ in range(4 * m + 4):
+        out.append((b, t))
+        mv = p[t % m][b]
+        if mv == O:
+            return out
+        if mv == H:
+            t += 1
+        b = 1 - b
+    return None
+
+
+def dr_edges(p, c, n):
+    """the double relays from node (c, n), as in LatticeRelay.lean (DRel): c
+    halves at n, the walk from (1 - c, n + 1) reaches with colour c at e, and
+    1 - c reaches at e + 1 (the read in flight at e + 1) or halves at e (read at
+    e); the round ends at (c, e + 1)"""
+    m = len(p)
+    if p[n % m][c] != H:
+        return []
+    w = walk(p, 1 - c, n + 1)
+    if w is None or w[-1][0] != c:
+        return []
+    e = w[-1][1]
+    out = []
+    if p[(e + 1) % m][1 - c] == O:
+        out.append(((c, (e + 1) % m), (w, e + 1)))
+    if p[e % m][1 - c] == H:
+        out.append(((c, (e + 1) % m), (w, e)))
+    return out
+
+
+def dr_replay(p, c, n, w, f):
+    """the double relay event by event with fractions_check: both Look, robot 0
+    lands on the midpoint, walks down and lands on robot 1, reads it in flight
+    at distance 2^-(f-n), robot 1 lands and walks down the same chain but its
+    last step, robot 0 completes its move; returns the end node"""
+    m = len(p)
+
+    def T(col, x):
+        j = log2exact(x)
+        assert j is not None and j <= 0, ('off the lattice', x)
+        return False, LAM[p[(n - j) % m][col]]       # every entry flips
+
+    st = [(idle(F(0), c), idle(F(1), c))]
+
+    def ev(fn, *a):
+        st[0] = fn(*a)
+        assert not gathered(st[0]), 'gathered'
+    ev(look, T, st[0], 0, F(1))
+    ev(look, T, st[0], 1, F(0))
+    ev(finish, st[0], 0)
+    ev(step, st[0], 1)                                 # robot 1 frozen in its write window
+    for _ in w:
+        assert st[0][1][2] == EW
+        ev(look, T, st[0], 0, st[0][1][0])
+        ev(finish, st[0], 0)
+    assert st[0][0][0] == st[0][1][0] == F(1), 'no landing'
+    ev(step, st[0], 1)
+    ev(step, st[0], 1)                                 # robot 1 in flight
+    ev(look, T, st[0], 0, F(1) - F(1, 2 ** (f - n)))
+    ev(step, st[0], 0)                                 # robot 0 frozen
+    ev(finish, st[0], 1)
+    for _ in w[:-1]:
+        assert st[0][0][2] == EW
+        ev(look, T, st[0], 1, st[0][0][0])
+        ev(finish, st[0], 1)
+    ev(finish, st[0], 0)
+    a, b = st[0]
+    assert a[2] == LOOK and b[2] == LOOK and a[1] == b[1] == c
+    j = log2exact(abs(a[0] - b[0]))
+    assert j is not None and j < 0
+    return a[1], (n - j) % m
+
+
+def dr_graph(p, check=True):
+    m = len(p)
+    adj, nedges = {}, 0
+    for c in (0, 1):
+        for n in range(m):
+            adj[(c, n)] = set()
+            for e, (w, f) in dr_edges(p, c, n):
+                if check:
+                    assert dr_replay(p, c, n, w, f) == e
+                nedges += 1
+                adj[(c, n)].add(e)
+    return adj, nedges
+
+
+def job_double(p):
+    adj, ne = dr_graph(p)
+    adj5 = {(c, n): adj[(c, n)] | {(c ^ cc, (n + j) % len(p)) for j, cc in E5G[w]}
+            for c, n, w in lp.windows(p, 5)}
+    return bool(alive_set(adj)), bool(alive_set(adj5)), ne
+
+
+def mode_double(PMAX, KMAX, procs):
+    print('double relays on P_k:')
+    for k in range(2, KMAX + 1):
+        adj, _ = dr_graph(P(k))
+        al = alive_set(adj)
+        assert al
+        if k <= 5 or k == KMAX:
+            print(f'  P_{k} (period {2 * k + 1}): refuted, alive nodes {sorted(al)}', flush=True)
+    print(f'  every P_k with k <= {KMAX} refuted, every edge replayed')
+    t0 = time.time()
+    with mp.Pool(procs) as pool:
+        E5 = dict(pool.map(lp.ends, [(w, lp.LIMITS[5]) for w in itertools.product(lp.SIG, repeat=5)],
+                           chunksize=16))
+    print(f'window round ends, 5 scales: {len(E5)} windows ({time.time() - t0:.0f}s)', flush=True)
+    with mp.Pool(procs, initializer=init_all, initargs=(E5,)) as pool:
+        for m in range(1, PMAX + 1):
+            pats = lp.patterns(m)
+            n5 = sum(1 for p in pats if lp.alive(p, E5, 5))
+            R = pool.map(job_double, pats, chunksize=64)
+            print(f'period {m}: {len(pats)} patterns; double relays alone refute {sum(r[0] for r in R)}, '
+                  f'window-5 rounds {n5}, both {sum(r[1] for r in R)} ({sum(r[2] for r in R)} double '
+                  f'relays replayed, {time.time() - t0:.0f}s)', flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--family', type=int)
     ap.add_argument('--relay', type=int)
     ap.add_argument('--all', type=int)
+    ap.add_argument('--double', type=int)
+    ap.add_argument('--kmax', type=int, default=30)
     ap.add_argument('--pmin', type=int, default=1)
     ap.add_argument('--procs', type=int, default=8)
     a = ap.parse_args()
@@ -400,6 +543,8 @@ def main():
                 mode_relay(a.relay, pool)
     if a.all:
         mode_all(a.all, a.procs, PMIN=a.pmin)
+    if a.double:
+        mode_double(a.double, a.kmax, a.procs)
 
 
 if __name__ == '__main__':

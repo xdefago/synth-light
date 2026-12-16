@@ -94,6 +94,10 @@ such distances. With quantized steps this covers a step-off of fixed length.
 `RegularLights/LatticeCycles.lean` and `RegularLights/LatticeCycles4.lean` take
 four patterns of period 3 and 36 of period 4 one by one, so that every quantized
 octave table with up to four bands is refuted by a theorem.
+`RegularLights/LatticeRelay.lean` adds rounds of any length, the double relays
+(`no_rendezvous_of_lattice_relay`), and with them refutes the patterns `P k` of
+every period `2 k + 1` (`no_rendezvous_of_lattice_Pk`), which windows of
+`2 k + 1` scales do not refute.
 For other moves with
 fixed units there are partial results, and the general case is open: a solution
 would need a length of move used at uncountably many distances, as a step of
@@ -228,7 +232,7 @@ disorientation"). With a unit fixed per robot, an algorithm can react to
 distances measured in its own unit. `no_two_colour_algorithm` does **not**
 cover that stronger class. The files `FixedUnit.lean`, `Zones.lean`,
 `Uniform.lean`, `Chains.lean`, `Relay.lean`, `Fractions.lean`, `Lengths.lean`,
-`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean` and `LatticeCycles4.lean` do, for every algorithm whose same-colour moves are fractions
+`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean`, `LatticeCycles4.lean` and `LatticeRelay.lean` do, for every algorithm whose same-colour moves are fractions
 in `[0, 1]` near zero or in `[0, 2)` everywhere, each length of move being used at
 countably many distances (among them `Stay`/`ToHalf`/`ToOther`), for every
 algorithm whose moves are fractions or lengths from a countable field (steps of
@@ -259,6 +263,7 @@ frames").
 | `LatticeHalve.lean` | The same when the second colour may also halve, never at two consecutive distances `d / 2 ^ n`; fifteen rounds and their decision tree, **generated** by `proof/lattice_gen.py` (do not edit by hand). |
 | `LatticeCycles.lean` | Four patterns of period 3 at the distances `d / 2 ^ n`, both colours mixing `Stay`, `ToHalf` and `ToOther`; one round each, **generated** by `proof/lattice_cycles.py` (do not edit by hand). |
 | `LatticeCycles4.lean` | The same for 36 patterns of period 4 (6 169 lines, about a minute to build); **generated** by `proof/lattice_cycles.py --period 4` (do not edit by hand). |
+| `LatticeRelay.lean` | Rounds of any length on the lattice: the walk towards a robot frozen in its write window (`Walk`, built by induction: `walk_pre`, `walk_full`), the double relay (`roundDR_ok`), any set of pairs `(c, n)` closed under double relays (`no_rendezvous_of_lattice_relay`), and the patterns `P k` of every period `2 k + 1` (`no_rendezvous_of_lattice_Pk`). |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
@@ -799,8 +804,26 @@ each scale, a colour that both stays and reaches) admits an infinite sequence of
 lattice rounds, so every quantized table with up to ten bands fails, by
 computation. The look-ahead needed grows with
 the period (5 scales up to period 4, 8 up to period 8, 11 for ten patterns of
-period 9 and 21 of period 10), so a theorem for every number of bands needs rounds that grow with
-the pattern. `proof/lattice_check.py` runs the rounds of the first two lattice
+period 9 and 21 of period 10), and no fixed window covers every period: the
+pattern `P k` of period `2 k + 1`
+(`SH (OH)^(k-2) OOH / HO (HO)^(k-2) HHO`, moves of `κ` then `!κ`) needs `2 k + 2`
+scales, for `k = 2, …, 5` (`proof/lattice_relay.py --family`). `LatticeRelay.lean`
+refutes every `P k` with a round that grows with the pattern, the *double
+relay*: both robots head for the midpoint, one lands and *walks* down to the
+other, frozen in its write window (it reads its own colour at every scale, halves,
+flips in place, and lands when its entry reaches), reads it in flight one scale
+below its last step, and the other walks down the same chain. The Lean theorem
+`no_rendezvous_of_lattice_relay` takes any moves `Stay`/`ToHalf`/`ToOther` at the
+distances `d / 2 ^ n` (`OnLattice`) and any nonempty set of pairs `(c, n)` closed
+under double relays (`DRel`); the walk is the inductive predicate `Walk`, and its
+segment is built by induction on it. On its own the double relay refutes 26 to
+38 % of the patterns of each period from 3 to 10, and with windows of 5 scales all
+but 2, 55, 288 and 1 608 of periods 6, 8, 9 and 10 (`proof/lattice_relay.py
+--double 10`, every double relay replayed event by event). `proof/lattice_relay.py`
+also adds every walk to the round search as one step of any length: with windows
+of 8 scales it refutes every pattern up to period 10. A theorem for every number
+of bands would need finitely many schemes of rounds of unbounded length and an
+argument that every pattern has a cycle of them. `proof/lattice_check.py` runs the rounds of the first two lattice
 files on random tables (`--halve` for the second) and redoes the round search.
 
 ### Arbitrary moves (`Zones.lean`, `Uniform.lean`)

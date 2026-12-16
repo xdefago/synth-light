@@ -71,8 +71,13 @@ measures only the distances `d / 2^n`: an algorithm fails if, at those
 distances, one colour always flips and halves and the other always flips and
 stays or reaches, or also halves but never at two consecutive such distances
 (the second case is checked in a Lean file generated from the search that
-found its fifteen rounds), and for four patterns of period 3 in which both
-colours mix the three moves, taken one by one; with quantized steps of fixed
+found its fifteen rounds), for four patterns of period 3 in which both
+colours mix the three moves, taken one by one, and, with rounds of any length
+(double relays, in which a robot walks down to the other one, frozen in its
+write window), for the patterns `P k` of every period `2 k + 1`, which no window
+of bounded length refutes (`RegularLights.no_rendezvous_of_lattice_Pk`; any set
+of scales closed under double relays suffices,
+`RegularLights.no_rendezvous_of_lattice_relay`); with quantized steps of fixed
 length, which reach or halve exactly at the powers of 2, this covers the
 step-off by a fixed length in those cases. For other
 moves with fixed units there are partial results, and the general case is open:
@@ -86,7 +91,9 @@ not escape, fails on a set of distances of positive measure. A search on
 quantized versions of such moves (`../proof/quantized_search.py`) refutes every
 table with up to four distance bands, and the theorems alone now refute them
 all; the lattice adversary of Theorem 31 refutes every such table with up to ten
-bands by computation (`../proof/lattice_periodic.py`).
+bands by computation (`../proof/lattice_periodic.py`), and every table that
+shows a pattern `P k`, by a theorem; rounds of any length are needed for every
+number of bands, and `../proof/lattice_relay.py` explores them.
 
 Section 10 also fixes each robot's orientation, which lets a robot read on
 which side it sees its partner. That bit alone does not help: every algorithm
