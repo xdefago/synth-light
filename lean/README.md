@@ -175,11 +175,12 @@ fixed frames" below.
 
 `ToOther` can be added as with fixed units (`no_fixedFrame_of_field_reach`,
 `no_fixedFrame_of_field_stepoff`, `RegularLights/OrientedLengthsReach.lean`,
-Theorem 66 of the note), with one more hypothesis: at coordinates outside `K`,
-an entry that keeps its colour does not head exactly for the other robot. With
-a free orientation such entries are refuted separately (a synchronous swap that
-repeats); with mirror frames the swap leads to the coordinate `-y`, and this
-adversary cannot handle them. See "Fixed lengths and `ToOther`, fixed frames"
+Theorem 66 of the note). Entries that keep the colour and head exactly for the
+other robot, which a free orientation refutes separately (a synchronous swap
+that repeats), are allowed: the adversary makes the robots cross or land on one
+another at them. One more hypothesis is needed only where the robot that steps
+off flips: then the colour that flips both ways has no such entry at
+coordinates outside `K`. See "Fixed lengths and `ToOther`, fixed frames"
 below.
 
 ## Build
@@ -263,7 +264,7 @@ frames").
 | `OrientedSideAny.lean` | Fixed frames: any moves when the rule reads the side but not the distance. Eight kinds of entries, a case analysis over 4096 tables, three flight runs. |
 | `OrientedOnly.lean` | Fixed orientation with free units: the model, and the theorem that no algorithm solves rendezvous there. |
 | `OrientedLengths.lean` | Fixed frames: fractions other than `1`, or displacements, from a countable field (steps of fixed length, for instance), any range; the adversary of `Lengths.lean` with signed coordinates. |
-| `OrientedLengthsReach.lean` | Fixed frames: the same with `ToOther`, under the step-off condition of `LengthsReach.lean`, if no entry that keeps its colour heads for the other robot at a coordinate outside `K`; the adversary of `LengthsReach.lean` with signed coordinates. |
+| `OrientedLengthsReach.lean` | Fixed frames: the same with `ToOther`, under the step-off condition of `LengthsReach.lean`, plus, where the robot that steps off flips, no entry of the colour that flips both ways keeps and heads for the other robot at a coordinate outside `K`; the adversary of `LengthsReach.lean` with signed coordinates, and new steps at entries that keep and reach. |
 | `FlightGame.lean` | Fixed frames, around the traps: three states of a robot and the four segments between them, doomed flights, and the outcome of one step of the flight game. |
 | `FlightGameCheck.lean` | Proof trees for the flight game and a checker for them, as computable definitions: affine forms in two parameters, certificates of comparisons, facts about the table, paths, trees, covers. |
 | `FlightGameSound.lean` | The checker is sound (`FG.cover_sound`): a cover that it accepts proves the outcome of the game at every point of its region. |
@@ -1187,24 +1188,42 @@ file allows it.
 ```lean
 theorem no_mirror_of_field_stepoff (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ y, y ∉ K → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hstep : ∀ κ y y', y ∉ K → y' ∉ K →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' = 0 →
       lamU A (!κ) y ∈ K ∧ (ncU A (!κ) y = κ →
         0 < lamU A (!κ) y ∧ lamU A (!κ) y < 2 ∧ lamU A (!κ) y ≠ 1 ∧
-        ∀ z, z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
+        (∀ z, z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2) ∧
+        ∀ z, z ∉ K → ncU A κ z = κ → lamU A κ z ≠ 1)) :
     ¬ SolvesRendezvousMirror δ A
 ```
 
 Theorem 66 of the note: `no_rendezvous_of_field_stepoff` (`LengthsReach.lean`)
-for fixed frames, plus the hypothesis `hkr`: at a coordinate outside `K`, an
-entry that keeps its colour does not head exactly for the other robot. With
-fixed units such entries are refuted by `reach_noSR_of_solves` (a synchronous
-step there swaps the robots, and the swap repeats); with mirror frames the
-robots then see each other at `-y`, and nothing excludes them. They defeat this
-adversary: the robot that reads one lands where the other stood, on a frozen
-robot that stays, or on the point a frozen robot has just left (both idle,
-different colours), or, at the start, the two robots swap.
+for fixed frames, plus one hypothesis (the last conjunct): where the robot that
+steps off flips, the colour `κ` that flips both ways has no entry that keeps
+the colour and heads exactly for the other robot ("keep-and-reach") at a
+coordinate outside `K` (`NoKRO`). With fixed units keep-and-reach entries are
+refuted by `reach_noSR_of_solves` (a synchronous step there swaps the robots,
+and the swap repeats); with mirror frames the robots then see each other at
+`-y`, and nothing excludes them. The adversary handles them with new steps:
+
+* the restart in `flying_stepRO` also applies when the landing robot's keep-run
+  ends at a keep-and-reach entry: it lands, runs it, and the two cross
+  (`crossKRO`);
+* in `held_s_stepRO` (the frozen robot owes no move, the active robot has the
+  colour it writes): at a keep-and-reach entry the frozen robot completes
+  (`stayO`) and the two cross; when the active robot halves and the keep-run
+  from the midpoint would end at a keep-and-reach entry, the halving route: both
+  Look and halve, one lands on the midpoint, runs its keep-run onto the other,
+  which is still writing (`cycleKRO_ok`), and that one takes off
+  (`launch_on_ok`);
+* a step-off that keeps and reaches swaps the robots (`crossPreKO`, in
+  `held_sminus_stepRO`);
+* at the start, keep-and-reach leads to a crossing.
+
+`HeldRO` records that a keep-run of the frozen robot's leaving colour, towards
+it, ends at an entry that flips. The only case left is a step-off that flips,
+followed by a keep-run ending at a keep-and-reach entry; `NoKRO` excludes it
+(`LengthsRO.keepRun_flip`, used in `od_leaveRO`).
 
 The rest carries over. The crossing (`crossing_stepRO`, segment `crossPreO`)
 needs the robot that stands still to read the entry that sent the other robot
@@ -1214,17 +1233,21 @@ the handover then crossing in `held_s_stepRO`, and `start_liveRO`) rewrite the
 coordinate by `co_other`. The step-off (`od_leaveRO`) is read at the coordinate
 at which the frozen robot read its `ToOther` entry, again by `co_other`, so the
 condition `StepOffO` and the record `StayRec` name signed coordinates. Keep-runs
-from generic coordinates end by `reachO_of_closed`, now using `hkr`. The
+from generic coordinates end, at an entry that flips or at a keep-and-reach
+entry (`ReachKO`), by `reachKO_of_closed`. The
 hypotheses are the structure `LengthsRO`; the invariant is `LiveRO` (`HeldRO`,
 and `FlyingK` of `Lengths.lean`).
 
 Variants: `no_mirror_of_field_stepoff_near` (fractions in `[0, 1]` at small
 distances), `no_mirror_of_field_reach(_near)` (no colour flips both in place and
-with `ToOther`, so no step-off is needed), `no_mirror_of_rational_reach`,
+with `ToOther`, so no step-off is needed, and nothing is assumed about
+keep-and-reach entries), `no_mirror_of_rational_reach`,
 `no_mirror_of_rational_stepoff`, `no_mirror_of_quantized_reach`,
 `no_mirror_of_quantized_stepoff`, and the fixed-frame versions
 `no_fixedFrame_of_field_reach`, `no_fixedFrame_of_field_stepoff`. All use the
-three standard axioms only.
+three standard axioms only. `proof/oreach_check.py` runs this adversary, event
+by event, on octave tables with keep-and-reach entries and checks `HeldRO` and
+`FlyingK` exactly; without `NoKRO` it stops only after a step-off that flips.
 
 ### What is open with fixed frames
 
@@ -1236,9 +1259,8 @@ value countably often, a solution needs traps at arbitrarily small distances
 code; see "Every fraction at once" below). For fractions other than `1` and
 displacements from a countable field, whatever their range, nothing either:
 `no_fixedFrame_of_field_lengths`; with `ToOther` too, under the step-off
-condition of the fixed-unit case, if no entry that keeps its colour heads for
-the other robot at a coordinate outside the field:
-`no_fixedFrame_of_field_stepoff`. For other moves, with rules that read
+condition of the fixed-unit case, plus `NoKRO` where the robot that steps off
+flips: `no_fixedFrame_of_field_stepoff`. For other moves, with rules that read
 **both** the side and the distance, the question is open.
 
 The searches of this section were made before that theorem and do not depend

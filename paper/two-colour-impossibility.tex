@@ -145,8 +145,8 @@ adversary, also checked in Lean, refutes every algorithm whose fractions other
 than $1$, or whose lengths of move, lie in a countable field such as
 $\mathbb{Q}$, whatever their range: steps of fixed length fail with fixed
 frames too. With \ToOther{} added, the same holds under the condition of the
-fixed-unit case, provided no entry that keeps its colour heads for the other
-robot. For other moves, with rules that read both the side and the
+fixed-unit case, plus, where the robot that steps off flips, a condition on the
+entries that keep the colour and head for the other robot. For other moves, with rules that read both the side and the
 distance, the question is open.
 
 A last section goes beyond two colours, for class~$\mathcal{L}$. With
@@ -253,8 +253,9 @@ the same with traps
 fractions other than $1$, or displacements, in a countable field $K$ such as
   $\mathbb{Q}$, any range; includes steps of fixed length
   & impossible & \checkmark & Thm.~\ref{thm:ofield} \\
-the same with \ToOther, under the condition of Thm.~\ref{thm:stepoff}, if no
-  entry that keeps its colour heads for the other robot
+the same with \ToOther, under the condition of Thm.~\ref{thm:stepoff}; if
+  the robot that steps off flips, no entry that keeps its colour heads for the
+  other robot
   & impossible & \checkmark & Thm.~\ref{thm:oreach} \\
 arbitrary algorithms (this contains the open case with fixed units)
   & open & -- & Sec.~\ref{sec:oopen} \\
@@ -398,7 +399,7 @@ over unchanged: with fixed frames too, an algorithm fails when its fractions
 other than $1$, or its lengths of move, lie in a countable field, whatever
 their range, which covers steps of fixed length (Theorem~\ref{thm:ofield}),
 and, with \ToOther{} added, under the conditions of the fixed-unit case,
-provided no entry that keeps its colour heads for the other robot
+with one more where the robot that steps off flips
 (Theorem~\ref{thm:oreach}). For other moves the question is open, and Remark~\ref{rem:funnel} shows where
 the game stops.
 
@@ -1030,7 +1031,7 @@ file & content & lines \\
 \texttt{OrientedSideAny.lean} & Theorem~\ref{thm:sideany} & $569$ \\
 \texttt{OrientedOnly.lean} & Definition~\ref{def:orient}, Theorem~\ref{thm:orient} & $223$ \\
 \texttt{OrientedLengths.lean} & Theorem~\ref{thm:ofield} & $826$ \\
-\texttt{OrientedLengthsReach.lean} & Theorem~\ref{thm:oreach} & $1141$ \\
+\texttt{OrientedLengthsReach.lean} & Theorem~\ref{thm:oreach} & $1457$ \\
 \texttt{FlightGame.lean} & Section~\ref{sec:game}: a model with Looks only, Definition~\ref{def:doomed} & $134$ \\
 \texttt{FlightGameCheck.lean} & proof trees and their checker & $436$ \\
 \texttt{FlightGameSound.lean} & the checker is sound & $1117$ \\
@@ -2741,8 +2742,9 @@ Theorem~\ref{thm:field} over to fixed frames (Theorem~\ref{thm:ofield}):
 fractions other than $1$ and displacements from a countable field fail,
 whatever their range, and this covers steps of fixed length.
 Section~\ref{sec:oreach} adds \ToOther{} (Theorem~\ref{thm:oreach}), as
-Theorems~\ref{thm:reach} and~\ref{thm:stepoff} do with fixed units, provided
-no entry that keeps its colour heads for the other robot.
+Theorems~\ref{thm:reach} and~\ref{thm:stepoff} do with fixed units; the
+entries that keep the colour and head for the other robot need new steps, and
+one more hypothesis where the robot that steps off flips.
 Section~\ref{sec:oopen} says what is left open, and reports
 searches that refute every table they were given.
 
@@ -4291,8 +4293,9 @@ robot $j$ sees it. Three points need checking.
 \subsection{Fixed lengths and \ToOther}\label{sec:oreach}
 
 The adversary of Theorems~\ref{thm:reach} and~\ref{thm:stepoff} carries over
-too, with one more hypothesis: an entry that keeps its colour at a generic
-coordinate does not head exactly for the other robot.
+too. The entries that keep the colour and head exactly for the other robot,
+which Corollary~\ref{thm:fixed}(2) excluded with fixed units, need new steps,
+and in one case one more hypothesis.
 
 \begin{theorem}[Fixed lengths and \ToOther, mirror frames]\label{thm:oreach}
 Let $A$, $K$ and $g_\kappa$ be as in Theorem~\ref{thm:ofield}, and call a
@@ -4301,77 +4304,131 @@ following holds.
 \begin{enumerate}
 \item For some $X > 0$: $0 \le \lambda_\kappa(y) \le 1$ for both colours and
   every $y$ with $0 < |y| \le X$; at every generic $y$ with $|y| \le X$,
-  $\lambda_\kappa(y) \in K$ or $g_\kappa(y) \in K$, and $\lambda_\kappa(y)
-  \neq 1$ if $(\kappa, y)$ keeps; and, for each colour $\kappa$ with an entry
-  $(\kappa, y')$ that flips and stays at a generic $y'$ with $|y'| \le X$, at
-  every generic $y$ with $|y| \le X$ where $(\kappa, y)$ flips and heads for
-  the other robot, the fraction $s = \lambda_{\ov\kappa}(y)$ lies in $K$, and
-  $s \neq 0, 1$ if $(\ov\kappa, y)$ flips.
-\item At every generic $y$: $\lambda_\kappa(y) \in K$ or $g_\kappa(y) \in K$,
-  and $\lambda_\kappa(y) \neq 1$ if $(\kappa, y)$ keeps; and, for each colour
-  $\kappa$ with an entry that flips and stays at a generic coordinate, at every
-  generic $y$ where $(\kappa, y)$ flips and heads for the other robot, the
-  fraction $s = \lambda_{\ov\kappa}(y)$ lies in $K$; if moreover $(\ov\kappa,
-  y)$ flips, then $0 < s < 2$, $s \neq 1$, and every fraction
-  $\lambda_\kappa(z)$ that lies in $K$ at a generic $z$ lies in $[0, 2]$.
+  $\lambda_\kappa(y) \in K$ or $g_\kappa(y) \in K$; and, for each colour
+  $\kappa$ with an entry $(\kappa, y')$ that flips and stays at a generic $y'$
+  with $|y'| \le X$, at every generic $y$ with $|y| \le X$ where $(\kappa, y)$
+  flips and heads for the other robot, the fraction $s =
+  \lambda_{\ov\kappa}(y)$ lies in $K$; if moreover $(\ov\kappa, y)$ flips, then
+  $s \neq 0, 1$ and no entry $(\kappa, z)$ at a generic $z$ with $|z| \le X$
+  keeps and heads for the other robot.
+\item At every generic $y$: $\lambda_\kappa(y) \in K$ or $g_\kappa(y) \in K$;
+  and, for each colour $\kappa$ with an entry that flips and stays at a generic
+  coordinate, at every generic $y$ where $(\kappa, y)$ flips and heads for the
+  other robot, the fraction $s = \lambda_{\ov\kappa}(y)$ lies in $K$; if
+  moreover $(\ov\kappa, y)$ flips, then $0 < s < 2$, $s \neq 1$, every fraction
+  $\lambda_\kappa(z)$ that lies in $K$ at a generic $z$ lies in $[0, 2]$, and
+  no entry $(\kappa, z)$ at a generic $z$ keeps and heads for the other
+  robot.
 \end{enumerate}
 Then, for every $\delta$, $A$ does not solve rendezvous with mirror frames, and
 so not with fixed frames either.
 \end{theorem}
 
-This is Theorem~\ref{thm:stepoff} with the side read as well, plus the
-hypothesis on the entries that keep. When no colour, on flipping, both stays at
-one generic coordinate and heads for the other robot at another, the condition
-on stepping off is empty, as in Theorem~\ref{thm:reach}. The theorem contains
+This is Theorem~\ref{thm:stepoff} with the side read as well, plus a
+hypothesis on the entries of $\kappa$ that keep, needed only where the robot
+that steps off flips. When no colour, on flipping, both stays at one generic
+coordinate and heads for the other robot at another, the condition on stepping
+off is empty, as in Theorem~\ref{thm:reach}, and nothing is assumed about the
+entries that keep: they may head exactly for the other robot. The theorem contains
 Theorem~\ref{thm:ofield}: there no entry heads for the other robot at a
 generic coordinate, since a fraction of $K$ is not $1$ and a move of length in
 $K$ from a generic coordinate does not end at~$0$. For the quantized moves,
-read on both sides, with \ToOther{} added, the hypotheses read: at irrational
-coordinates no entry keeps and heads for the other robot, and wherever a colour
-that flips with \Stay{} somewhere flips with \ToOther, the other colour heads
-for the midpoint.
+read on both sides, with \ToOther{} added, the hypotheses read: wherever a
+colour $\kappa$ that flips with \Stay{} somewhere flips with \ToOther, the other
+colour heads for the midpoint, and if it also flips there, $\kappa$ does not
+keep with \ToOther{} at irrational coordinates.
 
 With fixed units, an entry that keeps and reaches is excluded by
 Corollary~\ref{thm:fixed}(2): a synchronous step there swaps the robots, and
 the swap repeats. With mirror frames the robots then see each other at $-y$
-(Section~\ref{sec:olost}), and nothing excludes such entries. They defeat this
-adversary. A robot that reads one, outside a crossing, lands exactly where the
-other robot stood and keeps its colour: on a frozen robot that stays, which
-gathers them, or on the point a frozen robot has just left, which leaves both
-idle with different colours, a configuration that neither form describes; and
-at the start the two robots swap. Handling them would need another form of the
-invariant, with both robots idle at an arbitrary generic coordinate.
+(Section~\ref{sec:olost}), and nothing excludes such entries. A robot that
+reads one lands exactly where the other robot stood, and keeps its colour. The
+adversary makes sure that, when it does, the other robot either reads the same
+entry and heads back, so that the two cross, or has just written the reader's
+colour without moving yet, so that the reader lands on it and the other takes
+off. The one place where it cannot is a step-off that flips to $\kappa$,
+followed by a keep-run of $\kappa$ that ends at such an entry: the robot would
+land on the point the frozen robot has just left, and both would be idle with
+different colours. The new hypothesis excludes this case.
 
 \begin{proof}
 As for Theorems~\ref{thm:reach} and~\ref{thm:stepoff}, with signed
 coordinates as in the proof of Theorem~\ref{thm:ofield}. Genericity does not
-see the side, and the handover at a stay reads one entry, as there. Three
-points remain.
+see the side, and the handover at a stay reads one entry, as there. Four points
+remain.
 \begin{itemize}
-\item \emph{The keep-runs.} By the new hypothesis, no entry at a generic
-  coordinate keeps and reaches. So every coordinate on a keep-run from a
-  generic coordinate is generic, by fact~(a) of the proof of
-  Theorem~\ref{thm:field}, and in case~1 it does not grow; an endless one would
-  be an infinite simple run of solo steps, which Lemma~\ref{lem:osimple}
-  excludes. With fixed units this came from Corollary~\ref{thm:fixed}(2). That
-  no entry keeps and stays is Corollary~\ref{cor:osimple}(2).
+\item \emph{The keep-runs.} Every coordinate on a keep-run from a generic
+  coordinate is generic, by fact~(a) of the proof of Theorem~\ref{thm:field},
+  until an entry keeps and reaches, and in case~1 it does not grow. So the
+  keep-run ends, at an entry that flips or at one that keeps and reaches: an
+  endless one would be an infinite simple run of solo steps, which
+  Lemma~\ref{lem:osimple} excludes. With fixed units the second end was
+  excluded by Corollary~\ref{thm:fixed}(2). That no entry keeps and stays is
+  Corollary~\ref{cor:osimple}(2).
 \item \emph{The crossing.} A robot that heads exactly for the other one, from
   the coordinate $y$, lands where it saw it. The adversary lets the other robot
   read it first, and that robot must read the same entry, so that it heads
   back and the two cross. With mirror frames it sees the first robot at the
-  coordinate $y$ too, so it does. This covers the three places where the
-  proof crosses: a restart, a handover at a stay where the active robot heads
-  for the frozen one, and the start.
+  coordinate $y$ too, so it does. This covers the places where the proof
+  crosses: a restart, a handover at a stay where the active robot heads for
+  the frozen one, the start, and the new steps below, where both robots idle
+  with one colour read an entry that keeps and reaches.
 \item \emph{The step-off.} The robot standing on the point $u$ reads the
   frozen robot, at $w'$, at the coordinate at which the frozen robot read it.
   So the entry it uses is the entry $(\ov f, y)$ of the hypothesis, at the
   coordinate $y$ where $(f, y)$ flips and heads for the other robot. The record
   of the held form names a coordinate instead of a distance.
+\item \emph{The entries that keep and reach.} The held form records one more
+  thing: when the active robot has the colour $f$ that the frozen robot is
+  leaving, its keep-run towards the frozen robot ends at an entry that flips,
+  whether or not the frozen robot owes a move. Five steps change.
+  \begin{enumerate}
+  \item[(i)] \emph{The restart} also applies when the keep-run of the robot in
+    flight, after landing, would end at an entry that keeps and reaches the
+    idle robot: the robot lands, runs its keep-run, and the two cross. So the
+    restart applies whenever that keep-run would end by reaching the idle
+    robot; otherwise it ends at an entry that flips, and if the idle robot then
+    reads the flight and flips, that run is the one the record asks for.
+  \item[(ii)] \emph{A stay, read with an entry that keeps and reaches.} The
+    frozen robot owes no move, and the active robot, of the colour $\ov f$ that
+    it is writing, keeps $\ov f$ and heads for it. The frozen robot completes
+    its cycle, and the two, idle with colour $\ov f$, cross.
+  \item[(iii)] \emph{The halving route.} The same, but the active robot's entry
+    $(\ov f, y)$ flips and heads for the midpoint $m$, and the keep-run of
+    colour $f$ from $m$ towards $u$ would end at an entry that keeps and
+    reaches. The record would fail if the active robot halved alone. Instead,
+    the frozen robot completes its cycle, and both robots, idle with colour
+    $\ov f$, read each other at the coordinate $y$ and head for $m$, writing
+    $f$. The active robot lands on $m$ first, runs its keep-run while the other
+    robot is still writing, and lands on $u$. The robot at $u$ then takes off
+    for $m$: the flying form, with the generic gap $u - m$.
+  \item[(iv)] \emph{A step-off that keeps and reaches.} Where
+    Theorem~\ref{thm:stepoff} used Corollary~\ref{thm:fixed}(2) to show $s \neq
+    1$ when the step-off keeps, the robot on $u$ may now keep $\ov f$ and head
+    for the frozen robot at $w'$. Then the frozen robot lands on $u$, and the
+    robot at $u$ takes off for $w'$: the flying form, with the generic gap
+    $u - w'$. If the step-off flips, the keep-run of $f$ towards $w'$ that
+    follows ends at an entry that flips, by the new hypothesis.
+  \item[(v)] \emph{The start.} If robot~$0$ keeps its colour and heads for
+    robot~$1$, the two cross.
+  \end{enumerate}
 \end{itemize}
 The rest is unchanged: the restart compares a destination with the idle
 robot's position, and the step-off argument measures offsets modulo $K$;
 neither sees the side.
 \end{proof}
+
+\texttt{proof/\allowbreak oreach\_\allowbreak check.py} runs this adversary,
+event by event, on random tables that read the colour, the side and one of up
+to three octave bands of the distance, with the moves \Stay, \ToHalf,
+\ToOther{} and the quantized steps of Section~\ref{sec:octave}, and with
+entries that keep and reach; it checks the invariants exactly. On $900$ tables
+where no colour flips both ways and $900$ that meet the hypotheses of case~1
+with a colour that does, it never stops: each table runs for $150$ steps, or
+is refuted by an endless keep-run (Lemma~\ref{lem:osimple}). Every step above
+occurs, the halving route $620$ times and the swap of~(iv) $973$ times. Without
+the new hypothesis it stops on $33$ tables of $900$, each time after a step-off
+that flips, which is the case the hypothesis excludes.
 
 \subsection{What is open}\label{sec:oopen}
 
@@ -4382,7 +4439,8 @@ displacements take each nonzero value countably often.
 Theorem~\ref{thm:ofield} answers it, with no computation, for the fractions
 other than $1$ and the displacements that lie in a countable field, whatever
 their range, and Theorem~\ref{thm:oreach} adds \ToOther{} under the conditions
-of the fixed-unit case, if no entry that keeps heads for the other robot. For
+of the fixed-unit case, with one more on the entries that keep and head for
+the other robot, where the robot that steps off flips. For
 other moves, with rules that read both the side
 and the distance, the question is open. And no argument of this section gives
 the robots different units.
@@ -4520,7 +4578,8 @@ displacements from a countable field. Definition~\ref{def:macro} and Theorem~\re
 fraction as they stand, and Theorem~\ref{thm:sideany} uses them so. But for
 rules that read the distance with other moves, such as a displacement taken on
 a whole interval (Remark~\ref{rem:funnel}) together with fractions that take
-uncountably many values, or with an entry that keeps and heads for the other
+uncountably many values, or with a colour that flips both in place and towards
+the other robot, steps off with a flip, and keeps and heads for the other
 robot at a coordinate outside the field, which only fixed units exclude
 (Corollary~\ref{thm:fixed}(2)), only the results that are not about the three moves apply, such as
 Theorem~\ref{thm:noreach} and Lemmas~\ref{lem:ochain}
@@ -4794,15 +4853,21 @@ reaches, an endless keep-run would be an endless simple run.
 Theorem~\ref{thm:oreach} is proved in \texttt{OrientedLengthsReach.lean}, as
 Theorems~\ref{thm:reach} and~\ref{thm:stepoff} are in
 \texttt{LengthsReach.lean}. Its hypotheses are the structure
-\texttt{LengthsRO}; its field \texttt{reach}, at generic coordinates only, is
-where the hypothesis on the entries that keep enters, through
-\texttt{reachO\_of\_closed}. Its invariant \texttt{LiveRO} is the union of
-\texttt{HeldRO}, which adds to \texttt{HeldKO} the record \texttt{StayRec} of
-a colour that flips in place, and of \texttt{FlyingK}. The crossing is the
-segment \texttt{crossPreO}, in which the robot that stands still reads the
-entry at \texttt{co (other i) u v}; the three places that call it rewrite this
-coordinate by \texttt{co\_other}. The step-off is \texttt{od\_leaveRO}, and
-\texttt{StepOffO} is its condition.
+\texttt{LengthsRO}; its field \texttt{reach}, at generic coordinates only,
+says that every keep-run ends, at an entry that flips or at one that keeps and
+reaches (\texttt{ReachKO}), and comes from \texttt{reachKO\_of\_closed}. Its
+invariant \texttt{LiveRO} is the union of \texttt{HeldRO}, which adds to
+\texttt{HeldKO} the record \texttt{StayRec} of a colour that flips in place and
+the condition that a keep-run of the leaving colour ends at an entry that flips,
+and of \texttt{FlyingK}. The crossing is the segment \texttt{crossPreO}, in
+which the robot that stands still reads the entry at \texttt{co (other i) u v};
+the places that call it rewrite this coordinate by \texttt{co\_other}. The
+step-off is \texttt{od\_leaveRO}, and \texttt{StepOffO} is its condition, with
+\texttt{NoKRO} when the step-off flips. The steps at entries that keep and
+reach use the segments \texttt{crossKRO} (both robots idle),
+\texttt{crossPreKO} (a step-off), \texttt{stayO} and, for the halving route of
+\texttt{held\_s\_stepRO}, the lemmas \texttt{cycleKRO\_ok} and
+\texttt{launch\_on\_ok}.
 \end{sloppypar}
 
 \section{Safe lights, any number of colours}\label{sec:safe}

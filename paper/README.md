@@ -108,9 +108,11 @@ displacements, lie in a countable field such as `ℚ` fails with fixed frames,
 whatever their range, so steps of fixed length fail too
 (`RegularLights.no_fixedFrame_of_field_lengths`, standard axioms only). With
 `ToOther` added, the adversary of Theorems 29 and 30 carries over too (Section
-10.10, Theorem 66, `RegularLights.no_fixedFrame_of_field_stepoff`), provided no
-entry that keeps its colour heads for the other robot at a coordinate outside
-the field, which only fixed units exclude. For other moves, with rules that read both the side and the distance, the question
+10.10, Theorem 66, `RegularLights.no_fixedFrame_of_field_stepoff`), with new
+steps for the entries that keep and head for the other robot, and one more
+hypothesis where the robot that steps off flips: the colour that flips both
+ways has no such entry at a coordinate outside the field
+(`proof/oreach_check.py` runs this adversary). For other moves, with rules that read both the side and the distance, the question
 is open. Earlier searches
 agree: a search refutes every table that reads the side and one, two or three
 distance bands, and with up to five bands every table falls under a Lean

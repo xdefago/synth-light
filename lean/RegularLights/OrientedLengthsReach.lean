@@ -11,16 +11,13 @@ entries are consulted at signed coordinates `y ≠ 0`.
 
 At each signed coordinate `y` outside a countable subfield `K` of `ℝ`, the
 fraction `λ(y)` of a same-colour entry lies in `K` (`1`, `ToOther`, included) or
-its move `y * λ(y)`, in the robot's own frame, does. Two conditions are added.
-
-* **No keep-and-reach** at coordinates outside `K`: an entry there that keeps
-  the colour does not head exactly for the other robot. With a free orientation
-  such entries are refuted separately (`reach_noSR_of_solves`); with fixed
-  frames they are not, and this adversary cannot handle them (see below).
-* The condition of `LengthsReach.lean`: if a colour `κ` flips in place at some
-  coordinate outside `K` and flips and heads for the other robot at another,
-  the other colour **steps off** there by a fraction of `K` (`StepOffO`); none is
-  needed when no colour does both.
+its move `y * λ(y)`, in the robot's own frame, does. Entries that keep the
+colour may head exactly for the other robot ("keep-and-reach"). One condition is
+added, that of `LengthsReach.lean`: if a colour `κ` flips in place at some
+coordinate outside `K` and flips and heads for the other robot at another, the
+other colour **steps off** there by a fraction of `K` (`StepOffO`); and if that
+step-off flips, `κ` has no keep-and-reach entry at coordinates outside `K`
+(`NoKRO`). Nothing is needed when no colour flips both ways.
 
 Theorems: `no_mirror_of_field_stepoff(_near)`, `no_mirror_of_field_reach(_near)`;
 for `K = ℚ`, `no_mirror_of_rational_reach`, `no_mirror_of_rational_stepoff`; for
@@ -37,19 +34,33 @@ and the fixed-frame forms.
 * The **step-off** (`od_leaveRO`) is read by the robot standing on the point, at
   the coordinate at which the frozen robot read its `ToOther` entry, again by
   `co_other`; the hypothesis `stepoff` is stated at signed coordinates.
-* Keep-runs from generic coordinates end: they stay generic, and by the no
-  keep-and-reach condition no entry on them heads for the other robot, so an
-  endless one is an endless simple run (`reachO_of_closed`).
+* Keep-runs from generic coordinates stay generic. Each one ends, at an entry
+  that flips or at a keep-and-reach entry (`ReachKO`); an endless one is an
+  endless simple run (`reachKO_of_closed`).
 
-## Why keep-and-reach entries are excluded
+## Keep-and-reach entries
 
 An entry that keeps the colour and heads for the other robot sends the reader
-onto the other robot's position. If that robot is frozen with a move owed
-elsewhere, or idle with another colour, the invariant is lost: the two robots
-end idle on one point with different colours, or the reader lands on a robot
-that stays. With a free orientation, such entries are refuted once and for all;
-with fixed frames they are not, and handling them would need another form of
-the invariant.
+onto the other robot's position. The adversary arranges that the other robot is
+then idle with the same colour, or frozen while writing that colour with no
+move owed, so the two land on one point and the invariant goes on:
+
+* a keep-run that starts at a keep-and-reach entry, or ends at one, between idle
+  robots of the same colour: the robots cross (`crossKRO`); before a robot in
+  flight is read, the restart lets it land and runs the reader's keep-run, ending
+  with a crossing if it reaches the other robot (`flying_stepRO`);
+* a frozen robot with no move owed, the active robot already showing its new
+  colour: the frozen robot completes (`stayO`) and the robots cross;
+* the halving route (`held_s_stepRO`): if, after both robots halve, the active
+  robot's keep-run heads onto the frozen robot, which is still writing that
+  colour, it lands on it (`cycleKRO_ok`) and the frozen robot takes off
+  (`launch_on_ok`);
+* a step-off that keeps and reaches: the robots swap (`crossPreKO`).
+
+The invariant `HeldRO` now says that, when the active robot shows the frozen
+robot's leaving colour, its keep-run towards the frozen robot ends with a flip.
+The only case left is a step-off that flips, followed by a keep-run ending at a
+keep-and-reach entry; `NoKRO` excludes it.
 -/
 
 namespace RegularLights
@@ -66,17 +77,66 @@ def RangeKO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (κ : Colour) 
   ∀ (j : Fin 2) {a b : ℝ}, B a → B b → a - b ∉ K → lamU A κ (co j a b) ∈ K →
     0 ≤ lamU A κ (co j a b) ∧ lamU A κ (co j a b) ≤ 2
 
+/-- No entry of colour `κ` at an offset outside `K` keeps the colour and heads
+exactly for the other robot. -/
+def NoKRO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (κ : Colour) : Prop :=
+  ∀ (j : Fin 2) {a b : ℝ}, B a → B b → a - b ∉ K → ncU A κ (co j a b) = κ →
+    lamU A κ (co j a b) ≠ 1
+
 /-- At the signed coordinate `y`, where colour `κ` flips and heads for the other
 robot, the other colour **steps off** by a fraction of `K`; if it flips to `κ`
-meanwhile, that fraction lies in `(0, 2)` and is not `1`, and the fractions of
-`K` that `κ` uses lie in `[0, 2]`. -/
+meanwhile, that fraction lies in `(0, 2)` and is not `1`, the fractions of `K`
+that `κ` uses lie in `[0, 2]`, and no entry of `κ` keeps the colour and heads for
+the other robot. -/
 def StepOffO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (κ : Colour) (y : ℝ) : Prop :=
   lamU A (!κ) y ∈ K ∧ (ncU A (!κ) y = κ →
-    0 < lamU A (!κ) y ∧ lamU A (!κ) y < 2 ∧ lamU A (!κ) y ≠ 1 ∧ RangeKO A B K κ)
+    0 < lamU A (!κ) y ∧ lamU A (!κ) y < 2 ∧ lamU A (!κ) y ≠ 1 ∧ RangeKO A B K κ ∧
+      NoKRO A B K κ)
+
+/-- The keep-run from the signed coordinate `y` ends, at an entry that flips the
+colour or at one that keeps it and heads for the other robot. -/
+inductive ReachKO (A : Algorithm) (κ : Colour) : ℝ → Prop
+  | flip (y : ℝ) : ncU A κ y ≠ κ → ReachKO A κ y
+  | kr (y : ℝ) : ncU A κ y = κ → lamU A κ y = 1 → ReachKO A κ y
+  | keep (y : ℝ) : ncU A κ y = κ → lamU A κ y ≠ 1 →
+      ReachKO A κ ((1 - lamU A κ y) * y) → ReachKO A κ y
+
+/-- Robot `j`, of colour `κ`, idle at `w`, completes cycles towards a robot
+standing at `u` as long as it keeps its colour without heading exactly for that
+robot; `KeepRunKR A κ j u w w'` says that it stops at `w'`, where its entry keeps
+the colour and heads for that robot. -/
+inductive KeepRunKR (A : Algorithm) (κ : Colour) (j : Fin 2) (u : ℝ) : ℝ → ℝ → Prop
+  | stop (w : ℝ) : ncU A κ (co j u w) = κ → lamU A κ (co j u w) = 1 → KeepRunKR A κ j u w w
+  | step (w w' : ℝ) : ncU A κ (co j u w) = κ → lamU A κ (co j u w) ≠ 1 →
+      KeepRunKR A κ j u (w + (u - w) * lamU A κ (co j u w)) w' → KeepRunKR A κ j u w w'
+
+lemma KeepRunKR.last {κ : Colour} {j : Fin 2} {u w w' : ℝ} (h : KeepRunKR A κ j u w w') :
+    ncU A κ (co j u w') = κ ∧ lamU A κ (co j u w') = 1 := by
+  induction h with
+  | stop w hk hl => exact ⟨hk, hl⟩
+  | step _ _ _ _ _ ih => exact ih
+
+lemma keepRunKO_exists (κ : Colour) (j : Fin 2) (u : ℝ) {y : ℝ} (hy : ReachKO A κ y) :
+    ∀ w, co j u w = y → (∃ w', KeepRunO A κ j u w w') ∨ ∃ w', KeepRunKR A κ j u w w' := by
+  induction hy with
+  | flip y hf =>
+    intro w hw
+    subst hw
+    exact Or.inl ⟨w, KeepRunO.stop w hf⟩
+  | kr y hk hl =>
+    intro w hw
+    subst hw
+    exact Or.inr ⟨w, KeepRunKR.stop w hk hl⟩
+  | keep y hk hl _ ih =>
+    intro w hw
+    subst hw
+    rcases ih (w + (u - w) * lamU A κ (co j u w)) (co_cycle j u w _) with ⟨w', hw'⟩ | ⟨w', hw'⟩
+    · exact Or.inl ⟨w', KeepRunO.step w w' hk hl hw'⟩
+    · exact Or.inr ⟨w', KeepRunKR.step w w' hk hl hw'⟩
 
 /-- `LengthsR` of `LengthsReach.lean` with signed coordinates. Keep-runs from
-offsets outside `K` end (`reach`), which also says that no entry there keeps the
-colour and heads for the other robot; no entry keeps the colour and stays
+offsets outside `K` end, at an entry that flips or at one that keeps the colour
+and heads for the other robot (`reach`); no entry keeps the colour and stays
 (`stay`). -/
 structure LengthsRO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) : Prop where
   between : ∀ {a b p : ℝ}, B a → B b → min a b ≤ p → p ≤ max a b → B p
@@ -95,17 +155,8 @@ structure LengthsRO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) : Prop
     a - b ∉ K → c - d ∉ K → ncU A κ (co j a b) = !κ → lamU A κ (co j a b) = 1 →
     ncU A κ (co j' c d) = !κ → lamU A κ (co j' c d) = 0 → StepOffO A B K κ (co j a b)
   reach : ∀ (κ : Colour) (j : Fin 2) {a b : ℝ}, B a → B b → a - b ∉ K →
-    ReachO A κ (co j a b)
+    ReachKO A κ (co j a b)
   stay : ∀ (κ : Colour) (y : ℝ), y ≠ 0 → ncU A κ y = κ → lamU A κ y ≠ 0
-
-lemma LengthsRO.keep_ne_one (hL : LengthsRO A B K) {κ : Colour} {j : Fin 2} {a b : ℝ}
-    (ha : B a) (hb : B b) (hab : a - b ∉ K) (hk : ncU A κ (co j a b) = κ) :
-    lamU A κ (co j a b) ≠ 1 := by
-  have hr := hL.reach κ j ha hb hab
-  generalize co j a b = y at hr hk ⊢
-  cases hr with
-  | flip _ hf => exact absurd hk hf
-  | keep _ _ hl _ => exact hl
 
 /-- A move towards `u` that does not reach leaves an offset outside `K`. -/
 lemma LengthsRO.cycle (hL : LengthsRO A B K) (κ : Colour) (j : Fin 2) {u w : ℝ} (hu : B u)
@@ -116,8 +167,9 @@ lemma LengthsRO.cycle (hL : LengthsRO A B K) (κ : Colour) (j : Fin 2) {u w : �
     ring] at this
 
 lemma LengthsRO.keepRun (hL : LengthsRO A B K) (κ : Colour) (j : Fin 2) {u w : ℝ}
-    (hu : B u) (hw : B w) (h : u - w ∉ K) : ∃ w', KeepRunO A κ j u w w' :=
-  keepRunO_exists κ j u (hL.reach κ j hu hw h) w rfl
+    (hu : B u) (hw : B w) (h : u - w ∉ K) :
+    (∃ w', KeepRunO A κ j u w w') ∨ ∃ w', KeepRunKR A κ j u w w' :=
+  keepRunKO_exists κ j u (hL.reach κ j hu hw h) w rfl
 
 lemma LengthsRO.keepRun_nmem (hL : LengthsRO A B K) {κ : Colour} {j : Fin 2} {u w w' : ℝ}
     (h : KeepRunO A κ j u w w') (hu : B u) : B w → u - w ∉ K → B w' ∧ u - w' ∉ K := by
@@ -126,6 +178,25 @@ lemma LengthsRO.keepRun_nmem (hL : LengthsRO A B K) {κ : Colour} {j : Fin 2} {u
   | step w w' _ hl _ ih =>
     intro hw h
     exact ih (hL.dest κ j (ne_of_sub_nmem h) hu hw) (hL.cycle κ j hu hw h hl)
+
+lemma LengthsRO.keepRunKR_nmem (hL : LengthsRO A B K) {κ : Colour} {j : Fin 2} {u w w' : ℝ}
+    (h : KeepRunKR A κ j u w w') (hu : B u) : B w → u - w ∉ K → B w' ∧ u - w' ∉ K := by
+  induction h with
+  | stop w _ _ => exact fun hw h => ⟨hw, h⟩
+  | step w w' _ hl _ ih =>
+    intro hw h
+    exact ih (hL.dest κ j (ne_of_sub_nmem h) hu hw) (hL.cycle κ j hu hw h hl)
+
+/-- Without keep-and-reach entries for colour `κ`, its keep-runs end at an entry
+that flips. -/
+lemma LengthsRO.keepRun_flip (hL : LengthsRO A B K) {κ : Colour} (hno : NoKRO A B K κ)
+    (j : Fin 2) {u w : ℝ} (hu : B u) (hw : B w) (h : u - w ∉ K) :
+    ∃ w', KeepRunO A κ j u w w' := by
+  rcases hL.keepRun κ j hu hw h with hr | ⟨w', hr⟩
+  · exact hr
+  · obtain ⟨hb', huw'⟩ := hL.keepRunKR_nmem hr hu hw h
+    obtain ⟨hk, hl⟩ := hr.last
+    exact absurd hl (hno j hu hb' huw' hk)
 
 /-! ## Offsets modulo `K` -/
 
@@ -309,6 +380,133 @@ lemma frames_crossPreO (i : Fin 2) (κ : Colour) (u v : ℝ) :
     ∀ x ∈ crossPreO i κ u v, FixedFrame sg x := by
   simp [crossPreO, FixedFrame, oLook]
 
+/-! ## Segments for the entries that keep the colour and reach -/
+
+/-- The cycles of a keep-run that ends at a keep-and-reach entry, while robot `i`
+stays frozen in a flipping window. -/
+lemma keepRunKR_seg (hL : LengthsRO A B K) (i : Fin 2) (κ : Colour) (u : ℝ) {w w' : ℝ}
+    (h : KeepRunKR A κ (other i) u w w') (f : Colour) (v lP : ℝ) (hu : B u) :
+    ∀ (nQ : Colour) (dQ lQ : ℝ), u ≠ w → B w →
+    ∃ (l : Seg) (nQ' : Colour) (dQ' lQ' : ℝ),
+      SegOK δ A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) l ∧
+      segEnd A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) l =
+        cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w', κ, .look, nQ', dQ', lQ'⟩ ∧
+      u ≠ w' ∧ B w' ∧ ∀ e ∈ l, FixedFrame sg e := by
+  induction h with
+  | stop w _ _ =>
+    intro nQ dQ lQ huw hw
+    exact ⟨[], nQ, dQ, lQ, trivial, rfl, huw, hw, by simp⟩
+  | step w w' hk hl _ ih =>
+    intro nQ dQ lQ huw hw
+    obtain ⟨ok1, end1⟩ := cycleO_ok (δ := δ) (A := A) i u v w f κ nQ lP dQ lQ huw hl
+    rw [hk] at end1
+    obtain ⟨l2, n2, d2, l2', ok2, end2, h2, hb2, fr2⟩ :=
+      ih _ _ _ (window_sep huw hl) (hL.dest κ (other i) huw hu hw)
+    refine ⟨cycleO A (other i) κ u w ++ l2, n2, d2, l2', ?_, ?_, h2, hb2,
+      frames_append (frames_cycleO (other i) κ u w) fr2⟩
+    · rw [SegOK_append, end1]; exact ⟨ok1, ok2⟩
+    · rw [segEnd_append, end1]; exact end2
+
+/-- The keep-run of robot `i` towards robot `other i`, idle with the same colour,
+up to a keep-and-reach entry. -/
+lemma keepRunSelfKR_seg (hL : LengthsRO A B K) (i : Fin 2) (κ : Colour) (u : ℝ) {w w' : ℝ}
+    (h : KeepRunKR A κ i u w w') (nP : Colour) (dP lP : ℝ) (hu : B u) :
+    ∀ (nQ : Colour) (dQ lQ : ℝ), u ≠ w → B w →
+    ∃ (l : Seg) (nQ' : Colour) (dQ' lQ' : ℝ),
+      SegOK δ A (cfg2 i ⟨w, κ, .look, nQ, dQ, lQ⟩ ⟨u, κ, .look, nP, dP, lP⟩) l ∧
+      segEnd A (cfg2 i ⟨w, κ, .look, nQ, dQ, lQ⟩ ⟨u, κ, .look, nP, dP, lP⟩) l =
+        cfg2 i ⟨w', κ, .look, nQ', dQ', lQ'⟩ ⟨u, κ, .look, nP, dP, lP⟩ ∧
+      u ≠ w' ∧ B w' ∧ ∀ e ∈ l, FixedFrame sg e := by
+  induction h with
+  | stop w _ _ =>
+    intro nQ dQ lQ huw hw
+    exact ⟨[], nQ, dQ, lQ, trivial, rfl, huw, hw, by simp⟩
+  | step w w' hk hl _ ih =>
+    intro nQ dQ lQ huw hw
+    obtain ⟨ok1, end1⟩ := cycleO_self_ok (δ := δ) (A := A) i u w κ nP nQ dP lP dQ lQ huw hl
+    rw [hk] at end1
+    obtain ⟨l2, n2, d2, l2', ok2, end2, h2, hb2, fr2⟩ :=
+      ih _ _ _ (window_sep huw hl) (hL.dest κ i huw hu hw)
+    refine ⟨cycleO A i κ u w ++ l2, n2, d2, l2', ?_, ?_, h2, hb2,
+      frames_append (frames_cycleO i κ u w) fr2⟩
+    · rw [SegOK_append, end1]; exact ⟨ok1, ok2⟩
+    · rw [segEnd_append, end1]; exact end2
+
+/-- Both robots idle with colour `κ`, robot `a` at `w` and the other at `u`; the
+entry keeps `κ` and heads for the other robot. Robot `a` Looks, the other robot
+Looks before `a` moves and reads the same entry: robot `a` lands on `u`, where the
+other robot still owes its move, and the other robot takes off for `w`. -/
+def crossKRO (a : Fin 2) (κ : Colour) (u w : ℝ) : Seg :=
+  [(a, oLook a κ u w), (other a, oLook (other a) κ w u), (a, .bw), (a, .ew), (a, .bm u),
+   (a, .em), (other a, .bw), (other a, .ew), (other a, .bm w)]
+
+lemma crossKRO_ok (a : Fin 2) (u w : ℝ) (κ nP nQ : Colour) (dP lP dQ lQ : ℝ) (huw : u ≠ w)
+    (hn : ncU A κ (co a u w) = κ) (hl : lamU A κ (co a u w) = 1) :
+    SegOK δ A (cfg2 a ⟨w, κ, .look, nQ, dQ, lQ⟩ ⟨u, κ, .look, nP, dP, lP⟩) (crossKRO a κ u w) ∧
+      segEnd A (cfg2 a ⟨w, κ, .look, nQ, dQ, lQ⟩ ⟨u, κ, .look, nP, dP, lP⟩) (crossKRO a κ u w) =
+        cfg2 a ⟨u, κ, .look, κ, u, u⟩ ⟨u, κ, .em, κ, w, w⟩ := by
+  have hwu : w ≠ u := huw.symm
+  have hco : co (other a) w u = co a u w := co_other a w u
+  have hd : w + (u - w) * 1 = u := by ring
+  have hd' : u + (w - u) * 1 = w := by ring
+  simp only [segsimp, crossKRO, huw, hwu, hco, hn, hl, hd, hd']
+
+lemma frames_crossKRO (a : Fin 2) (κ : Colour) (u w : ℝ) :
+    ∀ x ∈ crossKRO a κ u w, FixedFrame sg x := by
+  simp [crossKRO, FixedFrame, oLook]
+
+/-- Robot `i` is frozen at `u`, writing `κ` and owing a move to `v`, where the other
+robot stands with colour `κ`; that robot's entry keeps `κ` and heads for `u`.
+It Looks, robot `i` lands on `v`, and the other robot takes off for `u`. -/
+def crossPreKO (i : Fin 2) (κ : Colour) (u v : ℝ) : Seg :=
+  [(other i, oLook (other i) κ u v), (other i, .bw), (i, .ew), (i, .bm v), (i, .em),
+   (other i, .ew), (other i, .bm u)]
+
+lemma crossPreKO_ok (i : Fin 2) (u v : ℝ) (κP κ nQ : Colour) (lP dQ lQ : ℝ) (huv : u ≠ v)
+    (hn : ncU A κ (co (other i) u v) = κ) (hl : lamU A κ (co (other i) u v) = 1) :
+    SegOK δ A (cfg2 i ⟨u, κP, .ew, κ, v, lP⟩ ⟨v, κ, .look, nQ, dQ, lQ⟩) (crossPreKO i κ u v) ∧
+      segEnd A (cfg2 i ⟨u, κP, .ew, κ, v, lP⟩ ⟨v, κ, .look, nQ, dQ, lQ⟩) (crossPreKO i κ u v) =
+        cfg2 i ⟨v, κ, .look, κ, v, v⟩ ⟨v, κ, .em, κ, u, u⟩ := by
+  have hvu : v ≠ u := huv.symm
+  have hd : v + (u - v) * 1 = u := by ring
+  simp only [segsimp, crossPreKO, huv, hvu, hn, hl, hd]
+
+lemma frames_crossPreKO (i : Fin 2) (κ : Colour) (u v : ℝ) :
+    ∀ x ∈ crossPreKO i κ u v, FixedFrame sg x := by
+  simp [crossPreKO, FixedFrame, oLook]
+
+/-- The frozen robot `i`, which owes no move, completes its cycle. -/
+def stayO (i : Fin 2) (u : ℝ) : Seg := [(i, .ew), (i, .bm u), (i, .em)]
+
+lemma stayO_ok (i : Fin 2) (u w : ℝ) (f κ nQ : Colour) (lP dQ lQ : ℝ) (huw : u ≠ w) :
+    SegOK δ A (cfg2 i ⟨u, f, .ew, !f, u, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) (stayO i u) ∧
+      segEnd A (cfg2 i ⟨u, f, .ew, !f, u, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) (stayO i u) =
+        cfg2 i ⟨u, !f, .look, !f, u, u⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩ := by
+  simp only [segsimp, stayO, huw]
+
+lemma frames_stayO (i : Fin 2) (u : ℝ) : ∀ x ∈ stayO i u, FixedFrame sg x := by
+  simp [stayO]
+
+/-- The idle robot completes a cycle at a keep-and-reach entry: it lands on the
+frozen robot `i`, which owes a move elsewhere. -/
+lemma cycleKRO_ok (i : Fin 2) (u v w : ℝ) (κP κ nQ : Colour) (lP dQ lQ : ℝ) (huw : u ≠ w)
+    (hvu : v ≠ u) (hn : ncU A κ (co (other i) u w) = κ) (hl : lamU A κ (co (other i) u w) = 1) :
+    SegOK δ A (cfg2 i ⟨u, κP, .ew, !κP, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩)
+        (cycleO A (other i) κ u w) ∧
+      segEnd A (cfg2 i ⟨u, κP, .ew, !κP, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩)
+          (cycleO A (other i) κ u w) =
+        cfg2 i ⟨u, κP, .ew, !κP, v, lP⟩ ⟨u, κ, .look, κ, u, u⟩ := by
+  have hd : w + (u - w) * 1 = u := by ring
+  simp only [segsimp, cycleO, huw, hvu, hn, hl, hd]
+
+/-- The frozen robot `i`, standing on the other robot's position, completes its
+write and takes off for `D ≠ w`. -/
+lemma launch_on_ok (i : Fin 2) (w D : ℝ) (k nX κ n : Colour) (dX lX lQ : ℝ) (hDw : D ≠ w) :
+    SegOK δ A (cfg2 i ⟨w, κ, .ew, n, D, lQ⟩ ⟨w, k, .look, nX, dX, lX⟩) (launchSeg i D) ∧
+      segEnd A (cfg2 i ⟨w, κ, .ew, n, D, lQ⟩ ⟨w, k, .look, nX, dX, lX⟩) (launchSeg i D) =
+        cfg2 i ⟨w, n, .em, n, D, D⟩ ⟨w, k, .look, nX, dX, lX⟩ := by
+  simp only [segsimp, launchSeg, hDw]
+
 /-! ## The invariants -/
 
 /-- The colour `f` flips in place at some offset outside `K`. -/
@@ -316,15 +514,18 @@ def StayRec (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (f : Colour) :
   ∃ (j : Fin 2) (a b : ℝ), B a ∧ B b ∧ a - b ∉ K ∧ ncU A f (co j a b) = !f ∧
     lamU A f (co j a b) = 0
 
-/-- `HeldKO` of `OrientedLengths.lean` and, when the frozen robot owes no move,
-the record that its colour flips in place at some offset outside `K`. -/
+/-- `HeldKO` of `OrientedLengths.lean`, with two changes. If the idle robot has
+the colour `f` the frozen robot is leaving, its keep-run towards the frozen robot
+ends at an entry that **flips** (not at one that keeps the colour and heads for
+the frozen robot), whether or not the frozen robot owes a move. When the frozen
+robot owes no move, the colour `f` is recorded to flip in place at some offset
+outside `K`. -/
 def HeldRO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (i : Fin 2) (c : Config) : Prop :=
   ∃ (u v w : ℝ) (f κ nQ : Colour) (lP dQ lQ : ℝ),
     c = cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩ ∧
     B u ∧ B v ∧ B w ∧ u - w ∉ K ∧ v - w ∉ K ∧
-    (κ = f → v ≠ u →
-      ∃ w', KeepRunO A f (other i) u w w' ∧ v - w' ∉ K ∧
-        v - (w' + (u - w') * lamU A f (co (other i) u w')) ∉ K) ∧
+    (κ = f → ∃ w', KeepRunO A f (other i) u w w' ∧
+      (v ≠ u → v - w' ∉ K ∧ v - (w' + (u - w') * lamU A f (co (other i) u w')) ∉ K)) ∧
     (v = u → StayRec A B K f)
 
 def LiveRO (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (i : Fin 2) (c : Config) : Prop :=
@@ -364,10 +565,11 @@ lemma handoverRO (i : Fin 2) (u v w : ℝ) (f κ nQ : Colour) (lP dQ lQ : ℝ) (
     (hD : B (w + (u - w) * lamU A κ (co (other i) u w)))
     (hn : ncU A κ (co (other i) u w) = !κ) (hwv : w - v ∉ K)
     (hDv : w + (u - w) * lamU A κ (co (other i) u w) - v ∉ K)
-    (hcond : (!f) = κ → w + (u - w) * lamU A κ (co (other i) u w) ≠ w →
-      ∃ v', KeepRunO A κ i w v v' ∧ w + (u - w) * lamU A κ (co (other i) u w) - v' ∉ K ∧
+    (hcond : (!f) = κ → ∃ v', KeepRunO A κ i w v v' ∧
+      (w + (u - w) * lamU A κ (co (other i) u w) ≠ w →
+        w + (u - w) * lamU A κ (co (other i) u w) - v' ∉ K ∧
         w + (u - w) * lamU A κ (co (other i) u w) -
-          (v' + (w - v') * lamU A κ (co i w v')) ∉ K) :
+          (v' + (w - v') * lamU A κ (co i w v')) ∉ K)) :
     SegOK δ A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) (finalO i κ u v w) ∧
       HeldRO A B K (other i)
         (segEnd A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩)
@@ -401,12 +603,14 @@ lemma held_minus_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u v w : ℝ) (f nQ :
 /-- Robot `o` is frozen at `w`, leaving colour `f` and owing a move to `u`; the
 other robot stands on `u` with colour `!f`. It completes a cycle and steps off by
 a fraction of `K`, read at the coordinate at which robot `o` sees it. If it keeps
-`!f`, the frozen robot's take-off comes next. If it flips to `f`, its keep-run
-towards `w` multiplies its offset from `w` by factors of absolute value at most
-`1` modulo `K`, the first (the step-off) strictly less, so it does not come back
-to `u` modulo `K`. -/
+`!f` without heading for robot `o`, the frozen robot's take-off comes next (if
+it heads for robot `o`, the caller makes the two cross). If it flips to `f`, its
+keep-run towards `w` ends at an entry that flips (`NoKRO`) and multiplies its
+offset from `w` by factors of absolute value at most `1` modulo `K`, the first
+(the step-off) strictly less, so it does not come back to `u` modulo `K`. -/
 lemma od_leaveRO (hL : LengthsRO A B K) (o : Fin 2) (u w : ℝ) (f nQ : Colour) (lP dQ lQ : ℝ)
-    (hu : B u) (hw : B w) (hwu : w - u ∉ K) (hst : StepOffO A B K f (co (other o) w u)) :
+    (hu : B u) (hw : B w) (hwu : w - u ∉ K) (hst : StepOffO A B K f (co (other o) w u))
+    (hnkr : ¬ (ncU A (!f) (co (other o) w u) = !f ∧ lamU A (!f) (co (other o) w u) = 1)) :
     SegOK δ A (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨u, !f, .look, nQ, dQ, lQ⟩)
         (cycleO A (other o) (!f) w u) ∧
       HeldRO A B K o (segEnd A (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨u, !f, .look, nQ, dQ, lQ⟩)
@@ -415,7 +619,7 @@ lemma od_leaveRO (hL : LengthsRO A B K) (o : Fin 2) (u w : ℝ) (f nQ : Colour) 
   obtain ⟨hsK, hflip⟩ := hst
   have h01 : lamU A (!f) (co (other o) w u) ≠ 0 ∧ lamU A (!f) (co (other o) w u) ≠ 1 := by
     by_cases hk : ncU A (!f) (co (other o) w u) = !f
-    · exact ⟨hL.stay (!f) _ (co_ne_zero (other o) hwu') hk, hL.keep_ne_one hw hu hwu hk⟩
+    · exact ⟨hL.stay (!f) _ (co_ne_zero (other o) hwu') hk, fun h => hnkr ⟨hk, h⟩⟩
     · have hk' := bool_eq_not_of_ne hk
       rw [Bool.not_not] at hk'
       obtain ⟨h0, -, h1, -⟩ := hflip hk'
@@ -431,11 +635,11 @@ lemma od_leaveRO (hL : LengthsRO A B K) (o : Fin 2) (u w : ℝ) (f nQ : Colour) 
     rw [show u - (u + (w - u) * lamU A (!f) (co (other o) w u)) =
       (w - u) * (-lamU A (!f) (co (other o) w u)) by ring]
     exact mul_mem_nmem hwu (K.neg_mem hsK) (neg_ne_zero.mpr h01.1)
-  refine ⟨w, u, _, f, _, _, lP, _, _, rfl, hw, hu, hb₁, hw₁, hv₁, fun hκ _ => ?_,
+  refine ⟨w, u, _, f, _, _, lP, _, _, rfl, hw, hu, hb₁, hw₁, hv₁, fun hκ => ?_,
     fun h => absurd h.symm hwu'⟩
-  obtain ⟨h0, h2, -, hr⟩ := hflip hκ
+  obtain ⟨h0, h2, -, hr, hno⟩ := hflip hκ
   set s := lamU A (!f) (co (other o) w u)
-  obtain ⟨w', hrun⟩ := hL.keepRun f (other o) hw hb₁ hw₁
+  obtain ⟨w', hrun⟩ := hL.keepRun_flip hno (other o) hw hb₁ hw₁
   obtain ⟨hb', hww'⟩ := hL.keepRun_nmem hrun hw hb₁ hw₁
   obtain ⟨T, hT, hT1, m, hm, he⟩ := hL.keepRun_factor hrun hw hr hb₁ hw₁
   obtain ⟨R, hR, hR1, m₂, hm₂, he₂⟩ := hL.move_factor (κ := f) (j := other o) hw hb' hww' hr
@@ -455,7 +659,7 @@ lemma od_leaveRO (hL : LengthsRO A B K) (o : Fin 2) (u w : ℝ) (f nQ : Colour) 
     calc |(1 - s) * T| * |R| ≤ |(1 - s) * T| * 1 := by gcongr
       _ < 1 := by linarith
   have h1s : 1 - s ∈ K := K.sub_mem K.one_mem hsK
-  refine ⟨w', hrun, ?_, ?_⟩
+  refine ⟨w', hrun, fun _ => ⟨?_, ?_⟩⟩
   · rw [show u - w' = (w - u) * ((1 - s) * T - 1) + m by linear_combination he]
     exact key _ (K.mul_mem h1s hT) hk1 m hm
   · rw [show u - (w' + (w - w') * lamU A f (co (other o) w w')) =
@@ -463,13 +667,15 @@ lemma od_leaveRO (hL : LengthsRO A B K) (o : Fin 2) (u w : ℝ) (f nQ : Colour) 
     exact key _ (K.mul_mem (K.mul_mem h1s hT) hR) hk2 _ (K.add_mem (K.mul_mem hm hR) hm₂)
 
 /-- The frozen robot owes no move: the idle robot of its colour runs its
-keep-run. If that run ends by heading for the frozen robot, the frozen robot's
-colour flips in place somewhere (the record of `HeldRO`), so the robot standing
-on the point steps off by a fraction (`od_leaveRO`). -/
+keep-run, which ends at an entry that flips. If that entry heads for the frozen
+robot, the frozen robot's colour flips in place somewhere (the record of
+`HeldRO`), so the robot standing on the point steps off by a fraction
+(`od_leaveRO`), or, if its entry keeps its colour and heads for the other robot,
+the two robots cross. -/
 lemma held_sminus_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u w : ℝ) (f nQ : Colour)
-    (lP dQ lQ : ℝ) (hu : B u) (hw : B w) (huw : u - w ∉ K) (hrec : StayRec A B K f) :
+    (lP dQ lQ : ℝ) (hu : B u) (hw : B w) (huw : u - w ∉ K) (hrec : StayRec A B K f)
+    {w' : ℝ} (hrun : KeepRunO A f (other i) u w w') :
     ProgressRO δ A B K i (cfg2 i ⟨u, f, .ew, !f, u, lP⟩ ⟨w, f, .look, nQ, dQ, lQ⟩) := by
-  obtain ⟨w', hrun⟩ := hL.keepRun f (other i) hu hw huw
   obtain ⟨-, huwK⟩ := hL.keepRun_nmem hrun hu hw huw
   obtain ⟨l1, n1, d1, l1', ok1, end1, huw', hw', hn', fr1⟩ :=
     keepRunRO_seg (δ := δ) hL i f u hrun f u lP hu nQ dQ lQ (ne_of_sub_nmem huw) hw
@@ -484,8 +690,20 @@ lemma held_sminus_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u w : ℝ) (f nQ : 
     have hD : w' + (u - w') * 1 = u := by ring
     rw [hn', h1, hD] at end2
     replace end2 := end2.trans (cfg2_swap i _ _)
+    by_cases hkr : ncU A (!f) (co (other (other i)) w' u) = !f ∧
+        lamU A (!f) (co (other (other i)) w' u) = 1
+    · -- its entry keeps the colour and heads for the frozen robot: they cross
+      obtain ⟨ok3, end3⟩ := crossPreKO_ok (δ := δ) (A := A) (other i) w' u f (!f) (!f) l1' u u
+        huw'.symm hkr.1 hkr.2
+      refine ⟨finalO i f u u w' ++ crossPreKO (other i) (!f) w' u, ?_, ?_, ?_, i, ?_,
+        Or.inr (List.mem_append_right _ (by simp [crossPreKO]))⟩
+      · rw [SegOK_append, end2]; exact ⟨ok2, ok3⟩
+      · exact List.mem_append_left _ (by simp [finalO])
+      · exact frames_append (frames_finalO i f u u w') (frames_crossPreKO _ _ _ _)
+      · rw [segEnd_append, end2, end3, cfg2_swap (other i), other_other]
+        exact Or.inr ⟨u, w', u, !f, !f, !f, w', u, u, rfl, hu, hw', hu, huw', huwK⟩
     obtain ⟨ok3, held3⟩ := od_leaveRO (δ := δ) hL (other i) u w' f (!f) l1' u u hu hw'
-      (sub_nmem_comm huwK) (by rw [other_other, ← co_other i u w']; exact hst)
+      (sub_nmem_comm huwK) (by rw [other_other, ← co_other i u w']; exact hst) hkr
     refine ⟨finalO i f u u w' ++ cycleO A (other (other i)) (!f) w' u, ?_, ?_, ?_, other i, ?_,
       Or.inl rfl⟩
     · rw [SegOK_append, end2]; exact ⟨ok2, ok3⟩
@@ -516,14 +734,30 @@ lemma crossing_stepRO (i : Fin 2) (u v : ℝ) (κ nQ : Colour) (lP dQ lQ : ℝ) 
   exact Or.inr ⟨v, u, v, !κ, !κ, !κ, u, v, v, rfl, hv, hu, hv, huv'.symm, sub_nmem_comm huv⟩
 
 /-- Robot `z` is in flight towards `l`; the other robot is idle at `x`. If the
-keep-run of `z` after landing would end by heading for `x`, robot `z` lands,
-runs it, and the two robots cross. Otherwise the other robot sees `z` in flight
-at a point chosen so that the invariant holds again. -/
+keep-run of `z` after landing would end by heading for `x`, whether its last
+entry keeps the colour or flips it, robot `z` lands, runs it, and the two robots
+cross. Otherwise the other robot sees `z` in flight at a point chosen so that the
+invariant holds again. -/
 lemma flying_stepRO (hL : LengthsRO A B K) (z : Fin 2) (a l x : ℝ) (k nZ nX : Colour)
     (dZ dX lX : ℝ) (ha : B a) (hl : B l) (hx : B x) (hal : a ≠ l) (hxl : x - l ∉ K) :
     ProgressRO δ A B K z (cfg2 z ⟨a, k, .em, nZ, dZ, l⟩ ⟨x, k, .look, nX, dX, lX⟩) := by
   have hxl' : x ≠ l := ne_of_sub_nmem hxl
-  obtain ⟨lN, hrun⟩ := hL.keepRun k z hx hl hxl
+  rcases hL.keepRun k z hx hl hxl with ⟨lN, hrun⟩ | ⟨lN, hrunK⟩
+  swap
+  · -- the restart, at an entry that keeps the colour and heads for `x`
+    obtain ⟨hbN, hxN⟩ := hL.keepRunKR_nmem hrunK hx hl hxl
+    obtain ⟨hkN, hlN⟩ := hrunK.last
+    obtain ⟨ok1, end1⟩ := landR_ok (δ := δ) (A := A) z a l x k nZ nX dZ dX lX hxl'
+    obtain ⟨l2, n2, d2, l2', ok2, end2, hxN', hbN', fr2⟩ :=
+      keepRunSelfKR_seg (δ := δ) hL z k x hrunK nX dX lX hx nZ dZ l hxl' hl
+    obtain ⟨ok3, end3⟩ := crossKRO_ok (δ := δ) (A := A) z x lN k nX n2 dX lX d2 l2' hxN' hkN hlN
+    refine ⟨[(z, Event.em)] ++ (l2 ++ crossKRO z k x lN), ?_,
+      List.mem_append_left _ (by simp), ?_, other z, ?_, Or.inl rfl⟩
+    · rw [SegOK_append, end1, SegOK_append, end2]
+      exact ⟨ok1, ok2, ok3⟩
+    · exact frames_append (by simp) (frames_append fr2 (frames_crossKRO z k x lN))
+    · rw [segEnd_append, end1, segEnd_append, end2, end3, cfg2_swap z]
+      exact Or.inr ⟨x, lN, x, k, k, k, lN, x, x, rfl, hx, hbN, hx, hxN', hxN⟩
   obtain ⟨hbN, hxN⟩ := hL.keepRun_nmem hrun hx hl hxl
   by_cases hr : lamU A k (co z x lN) = 1
   · -- the restart
@@ -573,7 +807,7 @@ lemma flying_stepRO (hL : LengthsRO A B K) (z : Fin 2) (a l x : ℝ) (k nZ nX : 
     refine Or.inl ⟨x, _, l, k, k, nZ, lX, dZ, l, rfl, hx, hDb, hl, hxl, g1, ?_,
       fun h => stay_recordO ⟨hp, hx⟩ hpx hn' h⟩
     rw [other_other]
-    exact fun _ _ => ⟨lN, hrun, g2, g3⟩
+    exact fun _ => ⟨lN, hrun, fun _ => ⟨g2, g3⟩⟩
 
 /-- The idle robot has the colour the frozen robot is writing, and the frozen
 robot owes a real move: it completes its write and takes off, a flight. -/
@@ -588,16 +822,34 @@ lemma held_plus_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u v w : ℝ) (f nQ : 
   exact flying_stepRO hL i u v w (!f) (!f) nQ v dQ lQ hu hv hw hvu.symm (sub_nmem_comm hvw)
 
 /-- The idle robot has the colour the frozen robot is writing, and the frozen
-robot owes no move. -/
+robot owes no move. If the idle robot's entry keeps the colour and heads for the
+frozen robot, the frozen robot completes its cycle and the two cross. If it flips
+and halves, and the keep-run from the midpoint would end by heading for the
+frozen robot with the colour kept, the halving route lands the idle robot on the
+frozen one before that one takes off. -/
 lemma held_s_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u w : ℝ) (f nQ : Colour)
     (lP dQ lQ : ℝ) (hu : B u) (hw : B w) (huw : u - w ∉ K) (hrec : StayRec A B K f) :
     ProgressRO δ A B K i (cfg2 i ⟨u, f, .ew, !f, u, lP⟩ ⟨w, !f, .look, nQ, dQ, lQ⟩) := by
   have huw' : u ≠ w := ne_of_sub_nmem huw
   have hDb := hL.dest (!f) (other i) huw' hu hw
   by_cases hk : ncU A (!f) (co (other i) u w) = !f
-  · -- it keeps its colour and takes off; the frozen robot lands where it stands
+  · by_cases hkr : lamU A (!f) (co (other i) u w) = 1
+    · -- it keeps its colour and heads for the frozen robot: the frozen robot
+      -- completes its cycle, and the two robots cross
+      obtain ⟨ok1, end1⟩ := stayO_ok (δ := δ) (A := A) i u w f (!f) nQ lP dQ lQ huw'
+      replace end1 := end1.trans (cfg2_swap i _ _)
+      obtain ⟨ok2, end2⟩ := crossKRO_ok (δ := δ) (A := A) (other i) u w (!f) (!f) nQ u u dQ lQ
+        huw' hk hkr
+      refine ⟨stayO i u ++ crossKRO (other i) (!f) u w, ?_,
+        List.mem_append_left _ (by simp [stayO]),
+        frames_append (frames_stayO i u) (frames_crossKRO _ _ _ _), other (other i), ?_,
+        Or.inr (List.mem_append_right _ (by simp [crossKRO]))⟩
+      · rw [SegOK_append, end1]; exact ⟨ok1, ok2⟩
+      · rw [segEnd_append, end1, end2, cfg2_swap (other i)]
+        exact Or.inr ⟨u, w, u, !f, !f, !f, w, u, u, rfl, hu, hw, hu, huw', huw⟩
+    -- it keeps its colour and takes off; the frozen robot lands where it stands
     have h0 := hL.stay (!f) _ (co_ne_zero (other i) huw') hk
-    have huD := hL.cycle (!f) (other i) hu hw huw (hL.keep_ne_one hu hw huw hk)
+    have huD := hL.cycle (!f) (other i) hu hw huw hkr
     obtain ⟨ok, hend⟩ := keepOffO_ok (δ := δ) (A := A) i u w f (!f) nQ lP dQ lQ huw'
     refine ⟨keepOffO i (!f) u w _, ok, by simp [keepOffO], frames_keepOffO i (!f) u w _,
       other i, ?_, Or.inl rfl⟩
@@ -621,12 +873,45 @@ lemma held_s_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u w : ℝ) (f nQ : Colou
     · rw [segEnd_append, end1]; exact live2
   have huD := hL.cycle (!f) (other i) hu hw huw h1
   by_cases hh : lamU A (!f) (co (other i) u w) = 1 / 2
-  · -- it halves alone, back to the colour the frozen robot is leaving
-    obtain ⟨ok1, end1⟩ := cycleO_ok (δ := δ) (A := A) i u u w f (!f) nQ lP dQ lQ huw' h1
-    rw [hn, Bool.not_not] at end1
-    refine ProgressRO.prepend _ ok1 (frames_cycleO _ _ _ _) ?_
-    rw [end1]
-    exact held_sminus_stepRO hL i u _ f f _ _ _ hu hDb huD hrec
+  · rcases hL.keepRun f (other i) hu hDb huD with ⟨w', hrun⟩ | ⟨w'', hrunK⟩
+    · -- it halves alone, back to the colour the frozen robot is leaving
+      obtain ⟨ok1, end1⟩ := cycleO_ok (δ := δ) (A := A) i u u w f (!f) nQ lP dQ lQ huw' h1
+      rw [hn, Bool.not_not] at end1
+      refine ProgressRO.prepend _ ok1 (frames_cycleO _ _ _ _) ?_
+      rw [end1]
+      exact held_sminus_stepRO hL i u _ f f _ _ _ hu hDb huD hrec hrun
+    -- the halving route: the keep-run from the midpoint would end by heading for
+    -- the frozen robot with the colour kept. The frozen robot completes its cycle,
+    -- both robots Look and halve, one lands on the midpoint and runs that keep-run
+    -- onto the other, which is still writing the same colour, and that one takes off.
+    rw [hh] at hrunK hDb huD
+    have hVM : u + (w - u) * (1 / 2) = w + (u - w) * (1 / 2) := by ring
+    have huM : u ≠ w + (u - w) * (1 / 2) := ne_of_sub_nmem huD
+    have hrunK' : KeepRunKR A (!(!f)) (other i) u (w + (u - w) * (1 / 2)) w'' := by
+      rw [Bool.not_not]; exact hrunK
+    obtain ⟨ok1, end1⟩ := stayO_ok (δ := δ) (A := A) i u w f (!f) nQ lP dQ lQ huw'
+    obtain ⟨ok2, end2⟩ := formO_ok (δ := δ) (A := A) i u w (!f) (!f) nQ u u dQ lQ huw' hh
+    rw [hn] at end2
+    obtain ⟨l3, n3, d3, l3', ok3, end3, hu3, -, fr3⟩ :=
+      keepRunKR_seg (δ := δ) hL i (!(!f)) u hrunK' (!f) (u + (w - u) * (1 / 2)) u hu
+        (!(!f)) (w + (u - w) * (1 / 2)) (w + (u - w) * (1 / 2)) huM hDb
+    obtain ⟨hk3, hl3⟩ := hrunK'.last
+    have hVu : u + (w - u) * (1 / 2) ≠ u := by rw [hVM]; exact huM.symm
+    obtain ⟨ok4, end4⟩ := cycleKRO_ok (δ := δ) (A := A) i u (u + (w - u) * (1 / 2)) w'' (!f)
+      (!(!f)) n3 u d3 l3' hu3 hVu hk3 hl3
+    obtain ⟨ok5, end5⟩ := launch_on_ok (δ := δ) (A := A) i u (u + (w - u) * (1 / 2)) (!(!f))
+      (!(!f)) (!f) (!(!f)) u u u hVu
+    refine ⟨stayO i u ++ (formO A i (!f) u w ++ (l3 ++ (cycleO A (other i) (!(!f)) u w'' ++
+      launchSeg i (u + (w - u) * (1 / 2))))), ?_, List.mem_append_left _ (by simp [stayO]), ?_,
+      i, ?_, Or.inr (List.mem_append_right _ (List.mem_append_left _ (by simp [formO])))⟩
+    · rw [SegOK_append, end1, SegOK_append, end2, SegOK_append, end3, SegOK_append, end4]
+      exact ⟨ok1, ok2, ok3, ok4, ok5⟩
+    · exact frames_append (frames_stayO i u) (frames_append (frames_formO i (!f) u w)
+        (frames_append fr3 (frames_append (frames_cycleO _ _ _ _) (frames_launchSegO _ _))))
+    · rw [segEnd_append, end1, segEnd_append, end2, segEnd_append, end3, segEnd_append, end4,
+        end5]
+      refine Or.inr ⟨u, u + (w - u) * (1 / 2), u, !(!f), !(!f), !(!f), _, u, u, rfl, hu,
+        by rw [hVM]; exact hDb, hu, hVu.symm, by rw [hVM]; exact huD⟩
   · -- the handover: both robots read the same entry, and the two destinations
     -- differ by an offset outside `K`
     have hsym : w + (u - w) * lamU A (!f) (co (other i) u w) -
@@ -641,7 +926,7 @@ lemma held_s_stepRO (hL : LengthsRO A B K) (i : Fin 2) (u w : ℝ) (f nQ : Colou
     have hstop : KeepRunO A (!f) i w u u := KeepRunO.stop u (by rw [hco]; exact hk)
     obtain ⟨ok, held⟩ := handoverRO (δ := δ) (A := A) (B := B) (K := K) i u u w f (!f) nQ lP
       dQ lQ hu huw hu hw hDb hn (sub_nmem_comm huw) (sub_nmem_comm huD)
-      (fun _ _ => ⟨u, hstop, sub_nmem_comm huD, hsym⟩)
+      (fun _ => ⟨u, hstop, fun _ => ⟨sub_nmem_comm huD, hsym⟩⟩)
     exact ⟨finalO i (!f) u u w, ok, by simp [finalO], frames_finalO i (!f) u u w, other i,
       Or.inl held, Or.inl rfl⟩
 
@@ -652,10 +937,12 @@ lemma live_stepRO (hL : LengthsRO A B K) (i : Fin 2) (c : Config) (hc : LiveRO A
   rcases hc with ⟨u, v, w, f, κ, nQ, lP, dQ, lQ, rfl, hu, hv, hw, huw, hvw, hcond, hrec⟩ |
     ⟨a, l, x, k, nZ, nX, dZ, dX, lX, rfl, ha, hl, hx, hal, hxl⟩
   · obtain rfl | rfl := Bool.eq_or_eq_not κ f
-    · by_cases hvu : v = u
+    · obtain ⟨w', hrun, hcv⟩ := hcond rfl
+      by_cases hvu : v = u
       · subst hvu
-        exact held_sminus_stepRO hL i v w κ nQ lP dQ lQ hv hw huw (hrec rfl)
-      · exact held_minus_stepRO hL i u v w κ nQ lP dQ lQ hu hv hw huw (hcond rfl hvu)
+        exact held_sminus_stepRO hL i v w κ nQ lP dQ lQ hv hw huw (hrec rfl) hrun
+      · obtain ⟨g1, g2⟩ := hcv hvu
+        exact held_minus_stepRO hL i u v w κ nQ lP dQ lQ hu hv hw huw ⟨w', hrun, g1, g2⟩
     · by_cases hvu : v = u
       · subst hvu
         exact held_s_stepRO hL i v w f nQ lP dQ lQ hv hw huw (hrec rfl)
@@ -697,11 +984,17 @@ lemma start_liveRO (hL : LengthsRO A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (
   have hfr : ∀ e ∈ [((0 : Fin 2), oLook 0 κ d 0), (0, Event.bw)], FixedFrame sg e := by
     simp [FixedFrame, oLook]
   by_cases hk : ncU A κ d = κ
-  · -- robot `0` keeps its colour and takes off
+  · by_cases h1 : lamU A κ d = 1
+    · -- robot `0` keeps its colour and heads for robot `1`, which reads the same
+      -- entry: the two robots cross
+      obtain ⟨ok2, end2⟩ := crossKRO_ok (δ := δ) (A := A) 0 d 0 κ κ κ d d 0 0 hd.ne'
+        (by rw [hc0]; exact hk) (by rw [hc0]; exact h1)
+      refine ⟨crossKRO 0 κ d 0, ok2, frames_crossKRO 0 κ d 0, other 0, ?_⟩
+      show LiveRO A B K (other 0) (segEnd A (cfg2 0 _ _) _)
+      rw [end2, cfg2_swap 0]
+      exact Or.inr ⟨d, 0, d, κ, κ, κ, 0, d, d, rfl, hbd, hb0, hbd, hd.ne', hd0K⟩
+    -- robot `0` keeps its colour and takes off
     have h0 : lamU A κ d ≠ 0 := hL.stay κ d hd.ne' hk
-    have h1 : lamU A κ d ≠ 1 := by
-      have h := hL.keep_ne_one (j := 0) hbd hb0 hd0K (by rw [hc0]; exact hk)
-      rwa [hc0] at h
     have hres : d - d * lamU A κ d ∉ K := by
       have h := hL.res κ 0 hbd hb0 hd0K (by rw [hc0]; exact h1)
       rwa [hc0, show (d - 0) * (1 - lamU A κ d) = d - d * lamU A κ d by ring] at h
@@ -745,7 +1038,7 @@ lemma start_liveRO (hL : LengthsRO A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (
   show LiveRO A B K 0 (segEnd A (cfg2 0 _ _) _)
   rw [hend]
   refine Or.inl ⟨0, _, d, κ, κ, κ, 0, d, d, rfl, hb0, hbD, hbd, h0dK, sub_nmem_comm hres,
-    fun _ _ => ⟨d, KeepRunO.stop d ?_, sub_nmem_comm hres, hsym⟩,
+    fun _ => ⟨d, KeepRunO.stop d ?_, fun _ => ⟨sub_nmem_comm hres, hsym⟩⟩,
     fun h => ⟨0, d, 0, hbd, hb0, hd0K, by rw [hc0]; exact hn, ?_⟩⟩
   · rw [hc1, hn]
     exact bool_not_ne κ
@@ -789,11 +1082,11 @@ lemma start_halveRO (hL : LengthsRO A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) 
   · rw [hst, segEnd_append, endF, endC]
     refine Or.inl ⟨d, d / 2, 3 * d / 4, κ, κ, κ, d, 3 * d / 4, 3 * d / 4, rfl, hbd, hbm, hb3,
       hq (1 / 4) (by norm_num) _ (by push_cast; ring),
-      hq (-1 / 4) (by norm_num) _ (by push_cast; ring), fun _ _ => ?_,
+      hq (-1 / 4) (by norm_num) _ (by push_cast; ring), fun _ => ?_,
       fun h => absurd h (by intro h'; linarith)⟩
     have hstop : KeepRunO A κ (other 1) d (3 * d / 4) (3 * d / 4) :=
       KeepRunO.stop _ (by rw [hd4, h3.1]; exact bool_not_ne κ)
-    refine ⟨3 * d / 4, hstop, hq (-1 / 4) (by norm_num) _ (by push_cast; ring), ?_⟩
+    refine ⟨3 * d / 4, hstop, fun _ => ⟨hq (-1 / 4) (by norm_num) _ (by push_cast; ring), ?_⟩⟩
     rw [hd4, h3.2]
     exact hq (-3 / 8) (by norm_num) _ (by push_cast; ring)
 
@@ -851,24 +1144,47 @@ lemma entry_coR {j : Fin 2} {a b lam : ℝ} (h : lam ∈ K ∨ co j a b * lam �
   rw [← abs_co j a b]
   exact abs_entryR h
 
+/-- Keep-runs from a set of signed coordinates that the keep steps not heading
+for the other robot never leave end, at an entry that flips or at one that keeps
+the colour and heads for the other robot; or the algorithm fails with fixed
+frames. -/
+lemma reachKO_of_closed (hsolve : SolvesRendezvousMirror δ A) (G : ℝ → Prop)
+    (hG0 : ∀ y, G y → y ≠ 0)
+    (hG1 : ∀ κ y, G y → ncU A κ y = κ → lamU A κ y ≠ 1 → G ((1 - lamU A κ y) * y))
+    (κ : Colour) {y : ℝ} (hy : G y) : ReachKO A κ y := by
+  have key : ∀ κ' y', HaltsO A κ' y' → G y' → ReachKO A κ' y' := by
+    intro κ' y' hh
+    induction hh with
+    | mk κ' y' _ _ ih1 _ =>
+      intro hy'
+      by_cases hk : ncU A κ' y' = κ'
+      · by_cases h1 : lamU A κ' y' = 1
+        · exact ReachKO.kr y' hk h1
+        · exact ReachKO.keep y' hk h1 (ih1 hk h1 (hG1 κ' y' hy' hk h1))
+      · exact ReachKO.flip y' hk
+  by_contra h
+  exact no_mirror_of_endless_simple_run (hG0 y hy) (fun hh => h (key _ _ hh hy)) hsolve
+
 /-- **Fixed lengths, `ToOther` and stepping off, near zero, fixed frames.** Let
 `K` be a countable subfield of `ℝ`, such as `ℚ`. Suppose that, at every signed
 coordinate `y` with `|y|` up to some `X`, a robot that reads its own colour heads
-for a point between itself and the other robot; that, at every such coordinate
-outside `K`, its fraction `λ(y)` or its move `y * λ(y)` lies in `K`, and an entry
-that keeps the colour does not head exactly for the other robot. Suppose finally
-that, if a colour `κ`, on flipping, stays where it is at some coordinate outside
-`K` (up to `X`), then at every coordinate `y` outside `K` (up to `X`) where `κ`
-flips and heads exactly for the other robot, the other colour moves by a
-fraction of `K`, other than `0` and `1` if it flips. Then the algorithm does not
-solve rendezvous, even when each robot keeps its unit and its orientation. -/
+for a point between itself and the other robot, and that, at every such
+coordinate outside `K`, its fraction `λ(y)` or its move `y * λ(y)` lies in `K`.
+Entries that keep the colour may head exactly for the other robot. Suppose
+finally that, if a colour `κ`, on flipping, stays where it is at some coordinate
+outside `K` (up to `X`), then at every coordinate `y` outside `K` (up to `X`)
+where `κ` flips and heads exactly for the other robot, the other colour moves by
+a fraction of `K`; if it flips there, that fraction is neither `0` nor `1`, and no
+entry of `κ` outside `K` (up to `X`) keeps the colour and heads for the other
+robot. Then the algorithm does not solve rendezvous, even when each robot keeps
+its unit and its orientation. -/
 theorem no_mirror_of_field_stepoff_near (hX : 0 < X) (hK : (K : Set ℝ).Countable)
     (hunit : ∀ κ y, y ≠ 0 → |y| ≤ X → 0 ≤ lamU A κ y ∧ lamU A κ y ≤ 1)
     (hent : ∀ κ y, y ∉ K → |y| ≤ X → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → |y| ≤ X → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hstep : ∀ κ y y', y ∉ K → |y| ≤ X → y' ∉ K → |y'| ≤ X →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' = 0 →
-      lamU A (!κ) y ∈ K ∧ (ncU A (!κ) y = κ → lamU A (!κ) y ≠ 0 ∧ lamU A (!κ) y ≠ 1)) :
+      lamU A (!κ) y ∈ K ∧ (ncU A (!κ) y = κ → lamU A (!κ) y ≠ 0 ∧ lamU A (!κ) y ≠ 1 ∧
+        ∀ z, z ∉ K → |z| ≤ X → ncU A κ z = κ → lamU A κ z ≠ 1)) :
     ¬ SolvesRendezvousMirror δ A := by
   intro hsolve
   have hcX : ∀ j {a b : ℝ}, Box X a → Box X b → |co j a b| ≤ X :=
@@ -879,23 +1195,23 @@ theorem no_mirror_of_field_stepoff_near (hX : 0 < X) (hK : (K : Set ℝ).Countab
   have he : ∀ κ j {a b : ℝ}, Box X a → Box X b → a - b ∉ K →
       lamU A κ (co j a b) ∈ K ∨ co j a b * lamU A κ (co j a b) ∈ K :=
     fun κ j _ _ ha hb h => hent κ _ (co_nmem j h) (hcX j ha hb)
-  -- keep-runs from coordinates outside `K` stay outside `K` and do not grow
-  have hG1 : ∀ κ y, (y ∉ K ∧ |y| ≤ X) → ncU A κ y = κ →
-      lamU A κ y ≠ 1 ∧ ((1 - lamU A κ y) * y ∉ K ∧ |(1 - lamU A κ y) * y| ≤ X) := by
-    rintro κ y ⟨hyK, hyX⟩ hk
+  -- keep steps that do not reach, from coordinates outside `K`, stay outside `K`
+  -- and do not grow
+  have hG1 : ∀ κ y, (y ∉ K ∧ |y| ≤ X) → ncU A κ y = κ → lamU A κ y ≠ 1 →
+      ((1 - lamU A κ y) * y ∉ K ∧ |(1 - lamU A κ y) * y| ≤ X) := by
+    rintro κ y ⟨hyK, hyX⟩ - h1
     have hy0 := ne_zero_of_nmem hyK
-    have h1 := hkr κ y hyK hyX hk
     have hr := res_of_entryR hyK (abs_entryR (hent κ y hyK hyX)) h1
     obtain ⟨hl0, hl1⟩ := hunit κ y hy0 hyX
-    refine ⟨h1, by rwa [mul_comm], ?_⟩
+    refine ⟨by rwa [mul_comm], ?_⟩
     rw [abs_mul]
     calc |1 - lamU A κ y| * |y| ≤ 1 * |y| := by
           gcongr
           rw [abs_le]; constructor <;> linarith
       _ = |y| := one_mul _
       _ ≤ X := hyX
-  have hreach : ∀ κ y, y ∉ K ∧ |y| ≤ X → ReachO A κ y := fun κ y hy =>
-    reachO_of_closed hsolve (fun y => y ∉ K ∧ |y| ≤ X) (fun y hy => ne_zero_of_nmem hy.1) hG1
+  have hreach : ∀ κ y, y ∉ K ∧ |y| ≤ X → ReachKO A κ y := fun κ y hy =>
+    reachKO_of_closed hsolve (fun y => y ∉ K ∧ |y| ≤ X) (fun y hy => ne_zero_of_nmem hy.1) hG1
       κ hy
   refine no_mirror_of_lengthsR (B := Box X) (K := K) hX ⟨le_rfl, hX.le⟩ ⟨hX.le, le_rfl⟩
     ⟨fun {_ _ _} ha hb h1 h2 => Box.of_between ha hb h1 h2,
@@ -915,36 +1231,38 @@ theorem no_mirror_of_field_stepoff_near (hX : 0 < X) (hK : (K : Set ℝ).Countab
       (hcX j' hc hd) hn hr hn' hs
     have hu1 := hu (!κ) j hab' ha hb
     refine ⟨hK', fun hf => ?_⟩
-    obtain ⟨h0, h1⟩ := hfl hf
+    obtain ⟨h0, h1, hno⟩ := hfl hf
     exact ⟨lt_of_le_of_ne hu1.1 (Ne.symm h0), by linarith [hu1.2], h1,
       fun j {a b} ha hb hab _ => ⟨(hu κ j (ne_of_sub_nmem hab) ha hb).1,
-        by linarith [(hu κ j (ne_of_sub_nmem hab) ha hb).2]⟩⟩
+        by linarith [(hu κ j (ne_of_sub_nmem hab) ha hb).2]⟩,
+      fun j {a b} ha hb hab hk => hno _ (co_nmem j hab) (hcX j ha hb) hk⟩
 
 /-- **Fixed lengths, `ToOther` and stepping off, at every coordinate, fixed
 frames.** Let `K` be a countable subfield of `ℝ`. Suppose that, at every signed
 coordinate `y` outside `K`, a robot that reads its own colour moves by a
-fraction `λ(y)` of `K` or by a move `y * λ(y)` of `K`, and does not head exactly
-for the other robot if it keeps its colour. Suppose finally that, if a colour
+fraction `λ(y)` of `K` or by a move `y * λ(y)` of `K`; entries that keep the
+colour may head exactly for the other robot. Suppose finally that, if a colour
 `κ`, on flipping, stays where it is at some coordinate outside `K`, then at every
 coordinate `y` outside `K` where `κ` flips and heads exactly for the other
 robot, the other colour moves by a fraction `s` of `K`; and, if it flips,
-`0 < s < 2`, `s ≠ 1`, and the fractions of `K` that `κ` uses at coordinates
-outside `K` lie in `[0, 2]`. Then the algorithm does not solve rendezvous, even
-when each robot keeps its unit and its orientation. -/
+`0 < s < 2`, `s ≠ 1`, the fractions of `K` that `κ` uses at coordinates outside
+`K` lie in `[0, 2]`, and no entry of `κ` outside `K` keeps the colour and heads
+for the other robot. Then the algorithm does not solve rendezvous, even when
+each robot keeps its unit and its orientation. -/
 theorem no_mirror_of_field_stepoff (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ y, y ∉ K → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hstep : ∀ κ y y', y ∉ K → y' ∉ K →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' = 0 →
       lamU A (!κ) y ∈ K ∧ (ncU A (!κ) y = κ →
         0 < lamU A (!κ) y ∧ lamU A (!κ) y < 2 ∧ lamU A (!κ) y ≠ 1 ∧
-        ∀ z, z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
+        (∀ z, z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2) ∧
+        ∀ z, z ∉ K → ncU A κ z = κ → lamU A κ z ≠ 1)) :
     ¬ SolvesRendezvousMirror δ A := by
   intro hsolve
-  have hreach : ∀ κ y, y ∉ K → ReachO A κ y := fun κ y hy =>
-    reachO_of_closed hsolve (fun y => y ∉ K) (fun y hy => ne_zero_of_nmem hy)
-      (fun κ y hy hk => ⟨hkr κ y hy hk, by
-        rw [mul_comm]; exact res_of_entryR hy (abs_entryR (hent κ y hy)) (hkr κ y hy hk)⟩) κ hy
+  have hreach : ∀ κ y, y ∉ K → ReachKO A κ y := fun κ y hy =>
+    reachKO_of_closed hsolve (fun y => y ∉ K) (fun y hy => ne_zero_of_nmem hy)
+      (fun κ y hy _ h1 => by
+        rw [mul_comm]; exact res_of_entryR hy (abs_entryR (hent κ y hy)) h1) κ hy
   refine no_mirror_of_lengthsR (B := fun _ => True) (K := K) (X := 1) one_pos trivial trivial
     ⟨fun {_ _ _} _ _ _ _ => trivial, fun _ _ {_ _} _ _ _ => trivial, hK, fun κ ℓ hℓ => ?_,
       fun κ j {_ _} _ _ h h1 => res_of_entryR h (entry_coR (hent κ _ (co_nmem j h))) h1,
@@ -959,53 +1277,54 @@ theorem no_mirror_of_field_stepoff (hK : (K : Set ℝ).Countable)
     exact ⟨co_ne_zero j hab, h⟩
   · obtain ⟨hK', hfl⟩ := hstep κ _ _ (co_nmem j hab) (co_nmem j' hcd) hn hr hn' hs
     refine ⟨hK', fun hf => ?_⟩
-    obtain ⟨h0, h2, h1, hr2⟩ := hfl hf
-    exact ⟨h0, h2, h1, fun j {a b} _ _ hab => hr2 _ (co_nmem j hab)⟩
+    obtain ⟨h0, h2, h1, hr2, hno⟩ := hfl hf
+    exact ⟨h0, h2, h1, fun j {a b} _ _ hab => hr2 _ (co_nmem j hab),
+      fun j {a b} _ _ hab hk => hno _ (co_nmem j hab) hk⟩
 
 /-- **Fixed lengths and `ToOther`, near zero, fixed frames.** As
 `no_mirror_of_field_stepoff_near`, when no colour, on flipping, heads exactly for
 the other robot at one coordinate outside `K` and stays where it is at another
-(up to `X`): no step-off is ever needed. -/
+(up to `X`): no step-off is ever needed, and nothing is assumed about the entries
+that keep the colour beyond the field condition; they may head exactly for the
+other robot. -/
 theorem no_mirror_of_field_reach_near (hX : 0 < X) (hK : (K : Set ℝ).Countable)
     (hunit : ∀ κ y, y ≠ 0 → |y| ≤ X → 0 ≤ lamU A κ y ∧ lamU A κ y ≤ 1)
     (hent : ∀ κ y, y ∉ K → |y| ≤ X → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → |y| ≤ X → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hnostay : ∀ κ y y', y ∉ K → |y| ≤ X → y' ∉ K → |y'| ≤ X →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' ≠ 0) :
     ¬ SolvesRendezvousMirror δ A :=
-  no_mirror_of_field_stepoff_near hX hK hunit hent hkr
+  no_mirror_of_field_stepoff_near hX hK hunit hent
     fun κ y y' hy hyX hy' hy'X hn hr hn' h0 =>
       absurd h0 (hnostay κ y y' hy hyX hy' hy'X hn hr hn')
 
 /-- **Fixed lengths and `ToOther`, at every coordinate, fixed frames**, with no
-condition on the range of the fractions. -/
+condition on the range of the fractions and none on the entries that keep the
+colour. -/
 theorem no_mirror_of_field_reach (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ y, y ∉ K → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hnostay : ∀ κ y y', y ∉ K → y' ∉ K →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' ≠ 0) :
     ¬ SolvesRendezvousMirror δ A :=
-  no_mirror_of_field_stepoff hK hent hkr
+  no_mirror_of_field_stepoff hK hent
     fun κ y y' hy hy' hn hr hn' h0 => absurd h0 (hnostay κ y y' hy hy' hn hr hn')
 
 theorem no_fixedFrame_of_field_reach (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ y, y ∉ K → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hnostay : ∀ κ y y', y ∉ K → y' ∉ K →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' ≠ 0) :
     ¬ SolvesRendezvousFixedFrame δ A :=
-  fun h => no_mirror_of_field_reach hK hent hkr hnostay h.mirror
+  fun h => no_mirror_of_field_reach hK hent hnostay h.mirror
 
 theorem no_fixedFrame_of_field_stepoff (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ y, y ∉ K → lamU A κ y ∈ K ∨ y * lamU A κ y ∈ K)
-    (hkr : ∀ κ y, y ∉ K → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hstep : ∀ κ y y', y ∉ K → y' ∉ K →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' = 0 →
       lamU A (!κ) y ∈ K ∧ (ncU A (!κ) y = κ →
         0 < lamU A (!κ) y ∧ lamU A (!κ) y < 2 ∧ lamU A (!κ) y ≠ 1 ∧
-        ∀ z, z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
+        (∀ z, z ∉ K → lamU A κ z ∈ K → 0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2) ∧
+        ∀ z, z ∉ K → ncU A κ z = κ → lamU A κ z ≠ 1)) :
     ¬ SolvesRendezvousFixedFrame δ A :=
-  fun h => no_mirror_of_field_stepoff hK hent hkr hstep h.mirror
+  fun h => no_mirror_of_field_stepoff hK hent hstep h.mirror
 
 /-! ## Rational fractions or moves, with `ToOther` -/
 
@@ -1017,21 +1336,19 @@ lemma rat_entryR {lam y : ℝ} (h : (∃ q : ℚ, lam = q) ∨ ∃ q : ℚ, y * 
 
 /-- **Rational fractions or moves, with `ToOther`, fixed frames.** At every
 irrational signed coordinate, a robot that reads its own colour moves by a
-rational fraction of the way, possibly `1`, or by a rational move, and does not
-head exactly for the other robot if it keeps its colour; and no colour, on
-flipping, heads exactly for the other robot at one irrational coordinate and
-stays where it is at another. Then the algorithm does not solve rendezvous,
-even when each robot keeps its unit and its orientation. -/
+rational fraction of the way, possibly `1` (whether it keeps or flips its
+colour), or by a rational move; and no colour, on flipping, heads exactly for the
+other robot at one irrational coordinate and stays where it is at another. Then
+the algorithm does not solve rendezvous, even when each robot keeps its unit and
+its orientation. -/
 theorem no_mirror_of_rational_reach
     (hent : ∀ κ y, Irrational y →
       (∃ q : ℚ, lamU A κ y = q) ∨ ∃ q : ℚ, y * lamU A κ y = q)
-    (hkr : ∀ κ y, Irrational y → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hnostay : ∀ κ y y', Irrational y → Irrational y' →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' ≠ 0) :
     ¬ SolvesRendezvousMirror δ A :=
   no_mirror_of_field_reach (K := ratField) ratField_countable
     (fun κ y hyK => rat_entryR (hent κ y (not_mem_ratField.1 hyK)))
-    (fun κ y hyK => hkr κ y (not_mem_ratField.1 hyK))
     (fun κ y y' hyK hyK' => hnostay κ y y' (not_mem_ratField.1 hyK) (not_mem_ratField.1 hyK'))
 
 /-- **Rational fractions or moves, with `ToOther` and stepping off, fixed
@@ -1042,23 +1359,23 @@ where it heads for the other robot (with the conditions of
 theorem no_mirror_of_rational_stepoff
     (hent : ∀ κ y, Irrational y →
       (∃ q : ℚ, lamU A κ y = q) ∨ ∃ q : ℚ, y * lamU A κ y = q)
-    (hkr : ∀ κ y, Irrational y → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hstep : ∀ κ y y', Irrational y → Irrational y' →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' = 0 →
       (∃ q : ℚ, lamU A (!κ) y = q) ∧ (ncU A (!κ) y = κ →
         0 < lamU A (!κ) y ∧ lamU A (!κ) y < 2 ∧ lamU A (!κ) y ≠ 1 ∧
-        ∀ z, Irrational z → (∃ q : ℚ, lamU A κ z = q) →
-          0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2)) :
+        (∀ z, Irrational z → (∃ q : ℚ, lamU A κ z = q) →
+          0 ≤ lamU A κ z ∧ lamU A κ z ≤ 2) ∧
+        ∀ z, Irrational z → ncU A κ z = κ → lamU A κ z ≠ 1)) :
     ¬ SolvesRendezvousMirror δ A := by
   refine no_mirror_of_field_stepoff (K := ratField) ratField_countable
     (fun κ y hyK => rat_entryR (hent κ y (not_mem_ratField.1 hyK)))
-    (fun κ y hyK => hkr κ y (not_mem_ratField.1 hyK))
     (fun κ y y' hyK hyK' hn hr hn' h0 => ?_)
   obtain ⟨⟨q, hq⟩, hfl⟩ := hstep κ y y' (not_mem_ratField.1 hyK) (not_mem_ratField.1 hyK')
     hn hr hn' h0
   refine ⟨RingHom.mem_fieldRange.2 ⟨q, hq.symm⟩, fun hf => ?_⟩
-  obtain ⟨h0', h2, h1, hr2⟩ := hfl hf
-  refine ⟨h0', h2, h1, fun z hzK hzm => hr2 z (not_mem_ratField.1 hzK) ?_⟩
+  obtain ⟨h0', h2, h1, hr2, hno⟩ := hfl hf
+  refine ⟨h0', h2, h1, fun z hzK hzm => hr2 z (not_mem_ratField.1 hzK) ?_,
+    fun z hzK hk => hno z (not_mem_ratField.1 hzK) hk⟩
   obtain ⟨q', hq'⟩ := RingHom.mem_fieldRange.1 hzm
   exact ⟨q', hq'.symm⟩
 
@@ -1083,37 +1400,36 @@ lemma quantized_entryR {y lam : ℝ}
 /-- **Quantized moves with `ToOther`, fixed frames.** A robot that reads its
 own colour stays, heads for the midpoint, heads for the other robot, or moves
 towards it by `2^⌊log₂ |y|⌋` or half of it, in any combination depending on the
-colour, the distance and the side, except that, at irrational coordinates, an
-entry that keeps the colour does not head for the other robot, and no colour, on
-flipping, heads for the other robot at one irrational coordinate and stays where
-it is at another. Then the algorithm fails, even with fixed frames. -/
+colour, the distance and the side, except that no colour, on flipping, heads for
+the other robot at one irrational coordinate and stays where it is at another.
+Then the algorithm fails, even with fixed frames. -/
 theorem no_mirror_of_quantized_reach
     (hent : ∀ κ y, y ≠ 0 → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1 ∨
       |y| * lamU A κ y = 2 ^ Int.log 2 |y| ∨ |y| * lamU A κ y = 2 ^ (Int.log 2 |y| - 1))
-    (hkr : ∀ κ y, Irrational y → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hnostay : ∀ κ y y', Irrational y → Irrational y' →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' ≠ 0) :
     ¬ SolvesRendezvousMirror δ A :=
-  no_mirror_of_rational_reach (fun κ y hy => quantized_entryR (hent κ y hy.ne_zero)) hkr
-    hnostay
+  no_mirror_of_rational_reach (fun κ y hy => quantized_entryR (hent κ y hy.ne_zero)) hnostay
 
 /-- **Quantized moves with `ToOther` and stepping off, fixed frames.** As
 `no_mirror_of_quantized_reach`, except that a colour may flip in place at some
 irrational coordinate, provided the other colour heads for the midpoint at every
-irrational coordinate where the first one flips and heads for the other robot. -/
+irrational coordinate where the first one flips and heads for the other robot,
+and, if it also flips there, no entry of the first colour at an irrational
+coordinate keeps the colour and heads for the other robot. -/
 theorem no_mirror_of_quantized_stepoff
     (hent : ∀ κ y, y ≠ 0 → lamU A κ y = 0 ∨ lamU A κ y = 1 / 2 ∨ lamU A κ y = 1 ∨
       |y| * lamU A κ y = 2 ^ Int.log 2 |y| ∨ |y| * lamU A κ y = 2 ^ (Int.log 2 |y| - 1))
-    (hkr : ∀ κ y, Irrational y → ncU A κ y = κ → lamU A κ y ≠ 1)
     (hstep : ∀ κ y y', Irrational y → Irrational y' →
       ncU A κ y = !κ → lamU A κ y = 1 → ncU A κ y' = !κ → lamU A κ y' = 0 →
-      lamU A (!κ) y = 1 / 2) :
+      lamU A (!κ) y = 1 / 2 ∧
+        (ncU A (!κ) y = κ → ∀ z, Irrational z → ncU A κ z = κ → lamU A κ z ≠ 1)) :
     ¬ SolvesRendezvousMirror δ A := by
   refine no_mirror_of_rational_stepoff (fun κ y hy => quantized_entryR (hent κ y hy.ne_zero))
-    hkr (fun κ y y' hy hy' hn hr hn' h0 => ?_)
-  have hh := hstep κ y y' hy hy' hn hr hn' h0
-  refine ⟨⟨1 / 2, by rw [hh]; norm_num⟩, fun _ => ⟨by rw [hh]; norm_num, by rw [hh]; norm_num,
-    by rw [hh]; norm_num, fun z hzi ⟨q, hq⟩ => ?_⟩⟩
+    (fun κ y y' hy hy' hn hr hn' h0 => ?_)
+  obtain ⟨hh, hno⟩ := hstep κ y y' hy hy' hn hr hn' h0
+  refine ⟨⟨1 / 2, by rw [hh]; norm_num⟩, fun hf => ⟨by rw [hh]; norm_num, by rw [hh]; norm_num,
+    by rw [hh]; norm_num, fun z hzi ⟨q, hq⟩ => ?_, hno hf⟩⟩
   -- a rational fraction at an irrational coordinate is not a quantized move
   have hza : Irrational |z| := by
     rcases abs_choice z with h | h
