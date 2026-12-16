@@ -97,23 +97,20 @@ orientation, or both.
 
 Fixed frames matter for algorithms outside class~$\mathcal{L}$. With a fixed
 unit a robot can measure distances, and an algorithm may act differently at
-different distances. For that model we prove, also in Lean, a result on the
-algorithms that keep the three moves above: if a robot that reads its own
-colour always stays, heads for the midpoint or heads for the other robot, the
-algorithm fails, however the
-choice and the next colour depend on the measured distance, and even when both
-robots share a known unit. This covers every table of such rules indexed by
-distance bands. More generally, the algorithm fails as soon as a robot that
-reads its own colour moves a fraction of the way towards the other robot,
-either in $[0, 1]$ at small distances, or in $[0, 2)$ at every distance, so
-that the robot may overshoot its partner by less than the distance, provided
-no length of move is used at uncountably many distances. This holds when the
-fractions take countably many values, for instance any finite set of fractions
-or the rational ones, and also for many fractions that vary with the distance,
-such as a move to distance $x^2$. A solution with fixed units would therefore
-need a length of move used at uncountably many distances, as a step of fixed
-length does, or, at some distance, a move away from the partner or past it by
-at least the distance. This too is proved in Lean.
+different distances. For that model we prove, also in Lean, that the algorithm
+fails as soon as, at small distances, a robot that reads its own colour heads for
+a point between itself and the other robot, both included, even when both robots
+share a known unit. The fraction of the way and the next colour may depend on the
+measured distance in any way. This covers the three moves above, steps of fixed
+length that do not pass the other robot, and every table of such rules indexed by
+distance bands. A solution with fixed units would therefore have to move, at
+arbitrarily small distances, away from the partner or past it. Other results, in
+Lean too, exclude many such moves: fractions of the way in $[0, 2)$ at every
+distance, so that the robot may overshoot its partner by less than the distance,
+provided no length of move is used at uncountably many distances; and, under
+conditions on when a robot heads exactly for the other one, fractions and lengths
+of any range taken from a countable field such as $\mathbb{Q}$. For arbitrary
+moves the question is open.
 
 If each robot also keeps its orientation, an algorithm can in addition use the
 side on which it sees the other robot. We prove, again in Lean, that this extra
@@ -195,11 +192,11 @@ every frame-free algorithm, in particular of class~$\mathcal{L}$
   & impossible & \checkmark & Cor.~\ref{cor:framefree} \\
 \midrule
 \multicolumn{4}{@{}l}{\itshape Fixed units, orientation chosen at every Look; proved even for a common known unit (Section~\ref{sec:fixed})} \\
-three moves (\Stay, \ToHalf, \ToOther) at small distances, chosen together
-  with the next colour by the distance in any way
-  & impossible & \checkmark & Thm.~\ref{thm:threeMoves} \\
-fractions in $[0, 1]$ near $0$ or in $[0, 2)$ everywhere, each length of move
-  used at countably many distances only
+fractions in $[0, 1]$ at small distances, chosen together with the next colour
+  by the distance in any way; includes \Stay, \ToHalf, \ToOther
+  & impossible & \checkmark & Thms.~\ref{thm:zones}(1), \ref{thm:threeMoves} \\
+fractions in $[0, 2)$ everywhere, each length of move used at countably many
+  distances only
   & impossible & \checkmark & Thm.~\ref{thm:countable} \\
 fractions other than $1$, or lengths, in a countable field $K$ such as
   $\mathbb{Q}$; includes steps of fixed length
@@ -219,11 +216,9 @@ further families with arbitrary moves: flip zones, write window, in-flight
   & impossible & \checkmark & Sec.~\ref{sec:beyond} \\
 quantized tables (steps $2^{\lfloor \log_2 x \rfloor}$ and half of it), any
   number of bands
-  & impossible & \checkmark & Thm.~\ref{thm:lattice} \\
-arbitrary algorithms; the simplest left out have a colour that, on flipping,
-  stays at some distances and heads for the other robot at others, where the
-  other colour steps off by a fixed length and its walk does not end well,
-  on a set of positive measure if it does not escape
+  & impossible & \checkmark & Thms.~\ref{thm:lattice}, \ref{thm:zones}(1) \\
+arbitrary algorithms; a solution needs, at arbitrarily small distances, a move
+  away from the other robot or past it
   & open & -- & Sec.~\ref{sec:beyond} \\
 \midrule
 \multicolumn{4}{@{}l}{\itshape Fixed orientation, unit chosen at every Look (Definition~\ref{def:orient})} \\
@@ -335,35 +330,27 @@ side.
 
 \paragraph{Fixed units.} Section~\ref{sec:fixed} keeps each robot's unit
 fixed, so that an algorithm can react to distances. It proves the theorem for
-every algorithm that keeps the three moves \Stay, \ToHalf{} and \ToOther,
-whatever the way its rule depends on the measured distance
-(Theorem~\ref{thm:threeMoves}), and more generally for every algorithm whose
-moves are fractions of the way towards the other robot, in $[0, 1]$ at small
-distances or in $[0, 2)$ at every distance, as long as no length of move is
-used at uncountably many distances; countably many fractions are a special case
-(Theorem~\ref{thm:countable}). Steps of fixed length are covered too, when
-every fraction and every length of move lies in a countable field such as
-$\mathbb{Q}$, whatever the range of the fractions
-(Theorem~\ref{thm:field}), and even with \ToOther, as long as no colour, on
+every algorithm whose moves, at small distances, are towards the other robot and
+not past it, whatever the way the fraction and the next colour depend on the
+measured distance (Theorem~\ref{thm:zones}(1)). This contains the algorithms that
+keep the three moves \Stay, \ToHalf{} and \ToOther{}
+(Theorem~\ref{thm:threeMoves}), which we treat first, and steps of fixed length
+quantized by distance bands. Other results allow moves away from the other robot or
+past it: fractions in $[0, 2)$ at every distance, as long as no length of move is
+used at uncountably many distances (Theorem~\ref{thm:countable}); fractions and
+lengths of move of any range in a countable field such as $\mathbb{Q}$, without
+\ToOther{} (Theorem~\ref{thm:field}), and with it, as long as no colour, on
 flipping, both stays at some distance and heads for the other robot at another
 (Theorem~\ref{thm:reach}), or, where such a colour heads for the other robot,
 the other colour steps off by a fraction of the field, or by lengths of the
 field followed by a fraction, as long as this walk ends well outside a null
-set of distances (Theorem~\ref{thm:stepoff}). A different adversary, which measures only the
-distances $d / 2^n$, refutes every algorithm that uses the three moves at those
+set of distances (Theorem~\ref{thm:stepoff}). An adversary that measures only the
+distances $d / 2^n$ refutes every algorithm that uses the three moves at those
 distances, whatever it does elsewhere, unless there one colour ends up halving
-and the other heading for the other robot, in turn (Theorem~\ref{thm:lattice});
-this covers steps of fixed length that the field cannot. The section also
-covers several classes of algorithms with arbitrary moves. For arbitrary algorithms with fixed units the question is
-open; a solution would have to use a length of move at uncountably many
-distances, as a step of fixed length does, or, at some distance, move away
-from the other robot or past it by at least the distance; and, if its moves
-come from a countable field, it would need a colour that, on flipping, stays
-at uncountably many distances and heads exactly for the other robot at
-uncountably many others, where the walk of the other colour does not always
-end well. The simplest such moves, quantized steps of fixed length indexed by
-distance bands, do not help either, whatever the number of bands
-(Theorem~\ref{thm:lattice}).
+and the other heading for the other robot, in turn (Theorem~\ref{thm:lattice}).
+For arbitrary algorithms with fixed units the question is open. A solution would
+have to move, at arbitrarily small distances, away from the other robot or past
+it.
 
 \paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
 robot's orientation. The proof of Theorem~\ref{thm:threeMoves} lets the adversary
@@ -995,7 +982,7 @@ every Look reads the other robot at its position.
 
 \begin{center}
 \small
-\begin{tabular}{lp{8.2cm}r}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{8.9cm}r}
 \toprule
 file & content & lines \\
 \midrule
@@ -1006,7 +993,7 @@ file & content & lines \\
 \texttt{Main.lean} & Section~\ref{sec:proof} & $57$ \\
 \texttt{NoFlight.lean} & Theorem~\ref{thm:main}$'$ & $513$ \\
 \texttt{FixedUnit.lean} & Section~\ref{sec:fixed}: fixed units, unit Looks, Corollary~\ref{thm:fixed}(1) & $316$ \\
-\texttt{Zones.lean} & Theorem~\ref{thm:zones}, Corollary~\ref{cor:zones}, Theorem~\ref{thm:window}(1) & $656$ \\
+\texttt{Zones.lean} & Theorem~\ref{thm:zones}(2), Corollary~\ref{cor:zones}, Theorem~\ref{thm:window}(1) & $656$ \\
 \texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
 \texttt{Chains.lean} & Lemmas~\ref{lem:simple} and~\ref{lem:chain} & $289$ \\
 \texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:threeMoves} & $510$ \\
@@ -1020,6 +1007,7 @@ file & content & lines \\
 \texttt{LatticeCycles4.lean} & the same: period $4$, generated by the same script & $6169$ \\
 \texttt{LatticeRelay.lean} & Section~\ref{sec:lattice}: walks and double relays & $536$ \\
 \texttt{LatticeAll.lean} & Theorem~\ref{thm:lattice} & $1004$ \\
+\texttt{Convex.lean} & Theorem~\ref{thm:zones}(1) & $543$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
@@ -1071,7 +1059,7 @@ like the other files.
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines, and
 \texttt{NoFlight.lean} proves Theorem~\ref{thm:main}$'$. The next
-fifteen prove the results of Section~\ref{sec:fixed}, in $15\,974$ lines, and the
+sixteen prove the results of Section~\ref{sec:fixed}, in $16\,517$ lines, and the
 next twenty-five those of Section~\ref{sec:oriented}: $25\,501$ lines, of
 which $12\,469$ are generated proof trees, and the two files of bytes.
 \texttt{ClassL.lean} derives Corollary~\ref{cor:framefree} from
@@ -1156,31 +1144,31 @@ every Look, unit included. This section keeps each robot's unit fixed. For an
 algorithm of class~$\mathcal{L}$, which does not read its frame, nothing
 changes (Corollary~\ref{cor:framefree}). But a robot can now measure distances,
 and an algorithm \emph{outside} class~$\mathcal{L}$ may behave differently at
-different distances. The main result is about the algorithms that keep the
-three moves of the rule tables: a robot that reads its own colour stays, heads
-for the midpoint, or heads for the other robot. We
-call them \emph{three-move} algorithms. Which of the three moves a robot makes,
-and its next colour, may depend on the measured distance in any way; the
-algorithm still fails (Theorem~\ref{thm:threeMoves}). More generally it fails
-whenever its moves are fractions of the way towards the other robot, in
-$[0, 1]$ at small distances or in $[0, 2)$ at every distance, and no length of
-move is used at uncountably many distances (Theorem~\ref{thm:countable});
-countably many fractions are a special case. It also fails when its fractions
-and lengths of move lie in a countable field, such as $\mathbb{Q}$, and it
-heads exactly for the other robot only at distances in that field, whatever the
-range of the fractions (Theorem~\ref{thm:field}); this covers steps of fixed
-length. With \ToOther{} added, it still fails unless one colour, on flipping,
-both stays at some distances and heads for the other robot at others
-(Theorem~\ref{thm:reach}), and even then if, wherever that colour heads for the
-other robot, the other colour steps off by a fraction of the field, or walks by
-lengths of the field to a suitable fraction, at all distances but a null set
-(Theorem~\ref{thm:stepoff}). An adversary that measures only the distances
-$d/2^n$ handles some of the remaining cases, those where the algorithm uses the
-three moves at these distances, with one exception, and in particular every
-table of quantized steps (Theorem~\ref{thm:lattice}). For other moves we prove
-the same under several hypotheses (Section~\ref{sec:beyond}). The general case, such a colour together
-with a step-off of fixed length whose walk does not end well for instance, is
-open.
+different distances. The main result is that this does not help as long as, at
+small distances, a robot that reads its own colour heads for a point between
+itself and the other robot, both included: the fraction of the way and the next
+colour may depend on the distance in any way
+(Theorem~\ref{thm:zones}(1)). We reach it in steps, which prove other things on the
+way. First come the algorithms that keep the three moves of the rule tables: a
+robot that reads its own colour stays, heads for the midpoint, or heads for the
+other robot. We call them \emph{three-move} algorithms
+(Theorem~\ref{thm:threeMoves}). Then come fractions in $[0, 2)$ at every distance,
+when no length of move is used at uncountably many distances
+(Theorem~\ref{thm:countable}); countably many fractions are a special case. An
+algorithm also fails when its fractions and lengths of move lie in a countable
+field, such as $\mathbb{Q}$, and it heads exactly for the other robot only at
+distances in that field, whatever the range of the fractions
+(Theorem~\ref{thm:field}); this covers steps of fixed length. With \ToOther{}
+added, it still fails unless one colour, on flipping, both stays at some distances
+and heads for the other robot at others (Theorem~\ref{thm:reach}), and even then
+if, wherever that colour heads for the other robot, the other colour steps off by
+a fraction of the field, or walks by lengths of the field to a suitable fraction,
+at all distances but a null set (Theorem~\ref{thm:stepoff}). An adversary that
+measures only the distances $d/2^n$ handles the algorithms that use the three moves
+at these distances, with one exception (Theorem~\ref{thm:lattice}).
+Section~\ref{sec:beyond} proves the main result, and the same under other
+hypotheses. The general case is open: moves away from the other robot, or past it,
+at arbitrarily small distances.
 
 \subsection{The model}
 
@@ -1679,15 +1667,17 @@ the midpoint steps off back to where it started, with colour $\kappa$, and then
 heads for the midpoint again, the destination of the frozen robot. The robots
 can repeat this in turn for ever without gathering: such a table fails, but
 not through the two forms. A third form, the configuration of the proof of
-Theorem~\ref{thm:zones} in which the idle robot stands on the destination of
+Theorem~\ref{thm:zones}(2) in which the idle robot stands on the destination of
 the frozen one, describes this execution, but meets two cases it cannot get
 past: the robot on the destination, with a colour that flips up to its
 distance to the frozen robot, heads straight for it, or later comes back to
-the destination and flips in place. Conditions~1 and~2 of
-Theorem~\ref{thm:zones} exclude these cases, and the hypothesis
+the destination and flips in place. The two conditions of
+Theorem~\ref{thm:zones}(2) exclude these cases, and the hypothesis
 \texttt{Clear} of \texttt{no\_rendezvous\_of\_clear} in Lean excludes exactly
 them; under either, the adversary of that theorem applies directly, without
-countability, so the third form adds nothing to it. When the fractions lie in
+countability, so the third form adds nothing to it. With fractions in $[0, 1]$ the
+second case does not occur, and two more passages get past the first
+(Theorem~\ref{thm:zones}(1)). When the fractions lie in
 a countable field, the range does not matter at all unless a colour, on
 flipping, both stays and heads for the other robot
 (Theorems~\ref{thm:field} and~\ref{thm:reach}): started at a distance outside
@@ -2278,10 +2268,10 @@ rational, so Theorem~\ref{thm:reach}(1) applies.
 reaches, in turn. We do not know whether an adversary that measures only the
 distances $d/2^n$ can defeat it: the lattice explorer finds no loop, up to
 three million configurations. No algorithm that shows it is known to succeed:
-those that use the three moves at all small distances fail by
-Theorem~\ref{thm:threeMoves}, and those with fractions or lengths from a
-countable field by Theorem~\ref{thm:reach}, if no colour, on flipping, both stays
-and reaches.
+those whose fractions lie in $[0, 1]$ at all small distances fail by
+Theorem~\ref{thm:zones}(1), and those with fractions or lengths from a
+countable field, of any range, by Theorem~\ref{thm:reach}, if no colour, on
+flipping, both stays and reaches.
 
 \paragraph{Rounds of bounded length.} Special cases came first, with rounds that
 read the entries at a bounded number of scales, found by a breadth-first search
@@ -2318,30 +2308,40 @@ renaming the colours and shifting the bands.
 
 \subsection{Arbitrary moves}\label{sec:beyond}
 
-Without the hypothesis of Theorem~\ref{thm:countable}, Lemmas~\ref{lem:simple}
-and~\ref{lem:chain} still apply, but the choice of a point does not: a step of
-fixed length has the same destination wherever the other robot is seen on one
-side; moves outside $[0, 1]$ can take the robots out of a range of small
-distances where hypotheses hold, and moves outside $[0, 2)$ can bring a robot
-back, alone, to the destination of a frozen one. Theorems~\ref{thm:field},
-\ref{thm:reach} and~\ref{thm:stepoff} remove both obstacles when the fractions
-and lengths come from a countable field, unless a colour, on flipping, both
-stays and heads for the other robot, at distances where the walk of the other
-colour does not end well. We have the following partial results, which
-assume no countability. Say that colour $\kappa$ \emph{flips up to $x$} if every entry
-$(\kappa, y)$ with $0 < y \le x$ flips.
+The theorems so far restrict how the moves depend on the distance, or which
+moves occur at some distances. The next one only says where the robot heads:
+towards the other robot, and not past it, at small distances. Say that colour
+$\kappa$ \emph{flips up to $x$} if every entry $(\kappa, y)$ with $0 < y \le x$
+flips.
 
-\begin{theorem}[Flip zones]\label{thm:zones}
-Suppose that, whenever a colour $\kappa$ flips up to $x$,
+\begin{theorem}[Moves between the two robots; flip zones]\label{thm:zones}
+Let $A$ be a two-colour algorithm. Suppose that one of the following holds.
 \begin{enumerate}
-\item the entry $(\kappa, x)$ does not reach, and
-\item the entry $(\ov\kappa, x)$ does not both flip and stay.
+\item For some $X > 0$, $0 \le \lambda_\kappa(x) \le 1$ for both colours
+  $\kappa$ and every $0 < x \le X$.
+\item Whenever a colour $\kappa$ flips up to $x$, the entry $(\kappa, x)$ does
+  not reach, and the entry $(\ov\kappa, x)$ does not both flip and stay.
 \end{enumerate}
-Then $A$ does not solve rendezvous with a common known unit. If every
-$\lambda_\kappa(x)$ lies in $[0, 1]$, condition~1 alone suffices.
+Then, for every $\delta$, $A$ does not solve rendezvous with a common known
+unit, and so not with fixed units either.
 \end{theorem}
 
-\begin{proof}[Proof sketch]
+Case~1 says that a robot that reads its own colour at a distance of at most $X$
+heads for a point between itself and the other robot, both included. The
+fraction and the next colour are arbitrary functions of $\kappa$ and $x$. In
+particular a length of move may be used at uncountably many distances, as steps
+of fixed length are. So case~1 contains Theorem~\ref{thm:threeMoves}, case~1 of
+Theorems~\ref{thm:countable}, \ref{thm:field}, \ref{thm:reach}
+and~\ref{thm:stepoff}, and case~2 of Theorem~\ref{thm:lattice}. It came last. We
+keep the earlier results because they cover more in other directions: case~2 of
+Theorem~\ref{thm:countable} allows moves past the other robot, the theorems on a
+countable field allow any range, case~1 of Theorem~\ref{thm:lattice} assumes
+nothing at most distances, and several of these adversaries carry over to fixed
+frames (Section~\ref{sec:oriented}), which we do not know for this one. Case~2
+of the present theorem assumes nothing about the range either. We prove it
+first, since case~1 uses it through Corollary~\ref{cor:zones}.
+
+\begin{proof}[Proof sketch, case~2]
 By Lemma~\ref{lem:simple} we may assume that every simple run of solo steps
 ends at an entry that flips. The invariant is: both robots idle and apart with
 a common colour, or one robot frozen in a flipping write window while the other
@@ -2355,12 +2355,12 @@ distance to the frozen robot. If some entry $(\kappa, y)$ with $y \le x$ keeps,
 the frozen robot takes off, and the robot on $V$ Looks at it in flight at
 distance $y$. It keeps its colour and owes a move away from $V$, so the other
 may land; both end idle with colour $\kappa$. Otherwise $\kappa$ flips up to
-$x$. By condition~1 the robot on $V$ can complete a cycle without landing on
+$x$. By hypothesis the robot on $V$ can complete a cycle without landing on
 the frozen robot. It then runs solo cycles, reading its own colour through the
 window, until an entry flips, and Looks. If its destination is not $V$, both
 robots complete their moves and end idle with a common colour. If it is $V$,
 the frozen robot lands on $V$ and the roles are exchanged, in the second form
-again. Condition~2, or convexity, excludes the one bad case: a robot standing
+again. The hypothesis excludes the one bad case: a robot standing
 on $V$ whose flipping entry sends it nowhere.
 \end{proof}
 
@@ -2368,6 +2368,146 @@ on $V$ whose flipping entry sends it nowhere.
 $A$ does not solve rendezvous with a common known unit if each colour is kept
 at arbitrarily small distances, or if no entry that flips stays or reaches.
 \end{corollary}
+
+\begin{proof}[Proof of Theorem~\ref{thm:zones}, case~1]
+Suppose that $A$ solves rendezvous with a common known unit. Write $g_\kappa(x)
+= x\,\lambda_\kappa(x)$ for the length of the move; it lies in $[0, x]$ when $x
+\le X$. We use four facts.
+\begin{itemize}
+\item[(a)] By Corollary~\ref{thm:fixed}(2), an entry that keeps neither stays nor
+  reaches, and a robot that completes cycles alone at a distance $x \le X$,
+  reading its own colour $\kappa$ as long as it keeps it, comes after finitely
+  many cycles to an entry that flips. The distance decreases on the way, so this
+  entry is at a distance $\rho_\kappa(x) \in (0, x]$, and $\rho_\kappa(x) = x$
+  if $(\kappa, x)$ flips. In particular each colour flips at arbitrarily small
+  distances.
+\item[(b)] By Corollary~\ref{thm:fixed}(3), at each distance some colour neither
+  stays nor reaches.
+\item[(c)] Each colour flips up to some distance, or is kept at arbitrarily small
+  distances. We decrease $X$ so that in the first case it flips up to $X$.
+\item[(d)] By Corollary~\ref{cor:zones}, some colour flips up to $X$.
+\end{itemize}
+
+\emph{The form.} Write $F(\kappa, c; y, w)$ for the following configurations.
+One robot is frozen in its write window, about to change from $\kappa$ to
+$\ov\kappa$, and owes a move of length $w$ towards the other robot, or of length
+$|w|$ away from it if $w < 0$. The other robot is idle with colour $c$, at
+distance $y > 0$. The frozen robot shows both colours, so the idle one can read
+its own, whichever it is. From $F(\kappa, c; y, w)$ the adversary has five
+passages.
+\begin{itemize}
+\item \emph{Step}, if $(c, y)$ does not reach. The idle robot completes a cycle:
+  $F(\kappa, \nu_c(y);\ y - g_c(y), w)$.
+\item \emph{Run}. It takes steps as long as it keeps its colour: $F(\kappa, c;\
+  \rho_c(y), w)$.
+\item \emph{Swap}, if $(c, y)$ flips and $y \neq w$. The idle robot Looks and stops
+  in its write window, and the frozen robot completes its move. The roles change:
+  $F(c, \ov\kappa;\ |y - w|, \pm g_c(y))$, with the sign of $y - w$.
+\item \emph{Land}, if $c = \kappa$, $(\kappa, y)$ flips and reaches, and $w > 0$.
+  The idle robot completes a cycle: it lands on the frozen one, with colour
+  $\ov\kappa$. The frozen robot takes off. It now shows $\ov\kappa$, and the robot
+  it leaves reads it in flight, at a distance $z \le w$ where $\ov\kappa$ flips,
+  and stops in its write window. The flight lands. The roles change:
+  $F(\ov\kappa, \ov\kappa;\ w, g_{\ov\kappa}(z))$.
+\item \emph{Escape}, if $c = \ov\kappa$, $y = w$, and $\ov\kappa$ is kept at a
+  distance $z \le w$. The idle robot stands where the frozen one is heading. The
+  frozen robot takes off. The idle one reads it in flight at distance $z$, keeps
+  its colour, and stops in its write window; the other lands on it. It then takes
+  off, for a move of length $p = g_{\ov\kappa}(z) > 0$, and the other reads it in
+  flight in turn, at a distance $z' \le p$ where $\ov\kappa$ flips, and stops in
+  its write window. The flight lands: $F(\ov\kappa, \ov\kappa;\ p,
+  g_{\ov\kappa}(z'))$. The frozen robot is the same as before.
+\end{itemize}
+The idle robot completes a move in a step, the frozen robot in a swap, and both
+do in a landing and in an escape. The distances $z$ and $z'$ are chosen by the
+adversary; by~(a) they can be as small as it likes.
+
+\emph{The states to avoid.} Call $F(\kappa, \ov\kappa; d, d)$ \emph{blocked} if
+$\ov\kappa$ flips up to $X$ and reaches at $d$: the idle robot stands where the
+frozen one is heading, it can only land on the frozen robot, and it cannot
+escape. Call $F(\kappa, \kappa; y, w)$ \emph{fatal} if $0 < w < y$, $w = y -
+g_\kappa(y)$, and $\ov\kappa$ flips up to $X$ and reaches both at $w$ and at $y -
+w$: then the step leads to a blocked state, and so does the swap. Call $F(\kappa,
+c; y, w)$ \emph{good} if $y \neq w$, $(c, y)$ flips, the state is not fatal, and
+none of $y$, $w$, $y - w$ exceeds $X$.
+
+\emph{Claim.} From a good state the adversary reaches a good state. The frozen
+robot completes a move on the way; if it is still the frozen one at the end, so
+does the other robot.
+
+Two uses of the claim let each robot complete a move. So, from a good state, the
+adversary goes on for ever, and the execution is fair. It is not gathered at any
+time: when the two robots stand at one point, in a landing or an escape, one of
+them owes a move of positive length. The proof of the claim has four parts.
+
+(i) \emph{Past.} The claim holds for $F(\kappa, c; y, w)$ when $y < w \le X$,
+even if $(c, y)$ keeps. A run, a swap and a run lead to $F(c, \ov\kappa; r, -g)$
+with $g \ge 0$. The length owed is not positive, so this state is good.
+
+(ii) \emph{Small moves.} Let $0 < y \le X$ and $r = \rho_\kappa(y)$. The state
+$F(\kappa, \kappa; r, w)$ is good for every small enough $w \ge 0$: less than $r$,
+and less than $r - g_\kappa(r)$ if this is positive. So the state that follows a
+landing or an escape, and then a run, is good if the last read in flight is close
+enough to the robot that Looks.
+
+(iii) \emph{On the destination.} The claim holds for $F(\kappa, c; d, d)$, $d \le
+X$, if this state is not blocked. Start with a run. If it moves the idle robot,
+(i) applies. Otherwise $(c, d)$ flips. If it neither stays nor reaches, a step
+leads to~(i). If it stays, a step leads to $F(\kappa, \ov c; d, d)$, where
+$(\ov c, d)$ neither stays nor reaches by~(b), and another step leads to~(i). If it
+reaches and $c = \kappa$, land and use~(ii). If it reaches and $c = \ov\kappa$, then
+$\ov\kappa$ is kept at arbitrarily small distances, because the state is not
+blocked: escape and use~(ii).
+
+(iv) \emph{Good states.} Let $F(\kappa, c; y, w)$ be good. If $y < w$, (i)
+applies. Let $w < y$, and let $g = g_c(y)$. A swap and a run lead to $F(c, \ov\kappa; r,
+g)$ with $r = \rho_{\ov\kappa}(y - w)$. There are four cases.
+\begin{itemize}
+\item $r \neq g$ and this state is not fatal. Then it is good.
+\item $r = g$ and it is not blocked. Then (iii) applies to it. One robot has
+  completed a move in the swap, and the other does in~(iii).
+\item $r = g$ and it is blocked. Then $c = \kappa$, and $\ov\kappa$ flips up to $X$, so
+  $r = y - w$ and $w = y - g$; and $\ov\kappa$ reaches at $y - w$. If $w = 0$, both
+  colours reach at $y$, against~(b). So $w > 0$, and since the state we started
+  from is not fatal, $\ov\kappa$ does not reach at $w$. Instead of the swap the
+  adversary takes a step, to $F(\kappa, \ov\kappa; w, w)$, which is not blocked:
+  (iii) applies.
+\item $r \neq g$ and it is fatal. Then $c = \ov\kappa$ and $0 < g < r$, and $\kappa$
+  flips up to $X$ and reaches both at $g$ and at $r - g$. Instead of the swap the
+  adversary takes a step, to $F(\kappa, \kappa; m, w)$ with $m = y - g$. The step
+  is allowed: if $(\ov\kappa, y)$ reached, then $g = y$ and both colours would
+  reach at $y$. Here $(\kappa, m)$ flips, and $m > w$ because $g < r \le y - w$. If
+  this state were fatal, $\ov\kappa$ would flip up to $X$, so that $r = y - w$, and
+  it would reach at $m - w = r - g$, where $\kappa$ reaches too, against~(b). So it
+  is good. Its frozen robot is the one we started with, and its idle robot has
+  colour $\kappa$, so this fourth case does not occur for it, and one of the others
+  applies.
+\end{itemize}
+
+\emph{The start.} Suppose first that a colour $\kappa$ that flips up to $X$
+reaches at some $d \le X$. Start with both robots idle with colour $\kappa$ at
+distance $d$, and let one Look and stop in its write window. This is $F(\kappa,
+\kappa; d, d)$, which is not blocked, and (iii) leads to a good state. Otherwise no
+state is fatal. Take the colour $\kappa$ of~(d) and start with both robots idle with
+colour $\kappa$ at distance $X$. After the same Look the state is $F(\kappa, \kappa;
+X, g_\kappa(X))$, and it is good, since $(\kappa, X)$ does not reach.
+\end{proof}
+
+The proof has no use for the choice of a generic point or distance, on which
+Theorems~\ref{thm:countable}--\ref{thm:stepoff} rest: the adversary only needs
+reads in flight close to the robot that Looks. The range $[0, 1]$ is used for two
+things. Distances do not grow, so a hypothesis near $0$ is enough. And a robot that
+steps off the destination of the frozen one does not come back to it alone, as it
+may after a move away from the other robot (see the example after
+Theorem~\ref{thm:countable}). The excluded sequence of Theorem~\ref{thm:lattice}
+is covered when the fractions lie in $[0, 1]$ at small distances. The script
+\texttt{proof/\allowbreak convex\_\allowbreak check.py} replays this adversary event
+by event, in the simulator of \texttt{fractions\_\allowbreak check.py}, against
+tables drawn during the run by a hostile designer, which is told which lengths of
+move would make two destinations coincide; it checks after each turn that the
+state is good and that the robots completed the moves that the claim announces.
+On $16\,000$ tables, $100$ turns each, $11.5$ million events in all, it meets no
+state that is not good.
 
 Two more results carry the last two adversaries of
 Section~\ref{sec:adversaries} over to distance-indexed entries.
@@ -2412,14 +2552,15 @@ are never consulted.
 fixed units. By the results above, an algorithm $A$ that solves rendezvous with
 a common known unit would have all of the following:
 \begin{itemize}
+\item for every $X > 0$, a fraction $\lambda_\kappa(x)$ outside $[0, 1]$ at some
+  $x \le X$: at arbitrarily small distances, a robot that reads its own colour
+  moves away from the other robot, or past it (Theorem~\ref{thm:zones}(1));
 \item a halve-and-flip entry, and no endless simple run;
 \item same-colour entries that depend on the distance;
 \item a colour $\kappa$ that flips up to some $x$, such that $(\kappa, x)$
   reaches or $(\ov\kappa, x)$ flips and stays;
-\item for every $X > 0$, a fraction $\lambda_\kappa(x)$ outside $[0, 1]$ at
-  some $x \le X$, or a length $\ell \neq 0$ that $g_\kappa$ takes at
-  uncountably many $x \le X$; and a fraction outside $[0, 2)$, or a length
-  taken at uncountably many distances (Theorem~\ref{thm:countable});
+\item a fraction outside $[0, 2)$, or a length $\ell \neq 0$ that $g_\kappa$
+  takes at uncountably many distances (Theorem~\ref{thm:countable});
 \item for every countable subfield $K$ of $\mathbb{R}$, an entry at a
   distance outside $K$ whose fraction and length are not in $K$, or a colour
   that, on flipping, stays at one distance outside $K$ and heads for the other
@@ -2428,32 +2569,23 @@ a common known unit would have all of the following:
   (Theorem~\ref{thm:stepoff}(3) and~(4)). If all its fractions and lengths lie in
   one countable field, as when they are rational, this means a colour that, on
   flipping, stays at uncountably many distances and heads exactly for the
-  other robot at uncountably many others; with fractions in $[0, 1]$, the
-  other colour must moreover fail to step off by a fraction at uncountably
-  many of the latter.
+  other robot at uncountably many others.
 \end{itemize}
-The difficulty with arbitrary fractions is that a robot can move by an
-absolute length, whatever the distance at which it sees its partner. Reading a
-robot in flight at a different point then no longer changes the destination,
-and that is what the adversary of Theorem~\ref{thm:countable} uses to keep
-two destinations apart. Theorem~\ref{thm:countable} shows that, for moves
-towards the other robot, and for moves past it by less than the distance, this
-is the only difficulty. Theorems~\ref{thm:field}, \ref{thm:reach}
-and~\ref{thm:stepoff} get round it with a start distance outside a countable
-field, except when a robot heads exactly for a frozen robot that stays and
-that robot can only step off by a fixed length (staying, or heading for the
-other robot, is excluded by Corollary~\ref{thm:fixed}(3), since the first robot
-reaches at that distance), and its walk does not end well. So the simplest
-algorithms not covered have a colour that, on flipping, stays at some distances
-and heads for the other robot at others, where the other colour moves by a
-fixed length and its walk does not end well, on a set of distances of positive
-measure if it does not escape. Section~\ref{sec:octave}
-reports a search on a scale-invariant form of such algorithms, with steps of
-length $2^{\lfloor \log_2 x \rfloor}$ or half of it. Every such table is now
-refuted by a theorem, with any number of bands: at the powers of $2$ these steps
-act as \ToOther{} and \ToHalf, and Theorem~\ref{thm:lattice} covers both colours
-mixing the three moves there. So a solution cannot use only the three moves at the
-distances $d/2^n$, for any $d$, the excluded sequence of that theorem apart.
+A step of fixed length $\ell$ used at all small distances, for instance, moves the
+robot past the other one at every distance below $\ell$.
+
+The adversary of Theorem~\ref{thm:zones}(1) stops when moves leave $[0, 1]$, for
+the following reason. Suppose that $\kappa$ flips up to $h$, halves at $h$ and
+reaches at $h/2$, and that $(\ov\kappa, h/2)$ flips and moves away by $h/2$, the
+fraction $-1$. From $F(\ov\kappa, \kappa; h, h)$ the only passage is a step, to
+$F(\ov\kappa, \ov\kappa; h/2, h)$. A second step leads back to the first state, and a
+swap leads to $F(\ov\kappa, \kappa; h/2, h/2)$, where the idle robot stands where
+the frozen one is heading, reaches, and cannot escape. So the idle robot goes back
+and forth, and the frozen one cannot complete its move: for these passages the
+state is lost without being blocked. With fractions in $[0, 1]$ a robot that steps off moves closer to
+the frozen one for good. An adversary for arbitrary moves has to avoid these
+further states, and we do not know whether it always can. Moreover distances can
+then grow, so that hypotheses near $0$ are no longer enough.
 
 A second variant keeps each robot's \emph{orientation} as well as its unit.
 The adversaries above choose the orientation at every Look, and some of them
@@ -2516,8 +2648,9 @@ Theorem~\ref{thm:lattice}(2) & \texttt{no\_rendezvous\_of\_quantized\_octaves} \
 \quad rounds of bounded length & \texttt{no\_rendezvous\_of\_lattice}, \texttt{\_halve}, \\
  & \texttt{\_period3\_*}, \texttt{\_period4\_*} \\
 \quad double relays, the patterns $P_k$ & \texttt{no\_rendezvous\_of\_lattice\_relay}, \texttt{\_Pk} \\
-Theorem~\ref{thm:zones} & \texttt{no\_rendezvous\_of\_flip\_zones} \\
-Theorem~\ref{thm:zones}, convex & \texttt{no\_rendezvous\_of\_convex} \\
+Theorem~\ref{thm:zones}(1) & \texttt{no\_rendezvous\_of\_convex\_near} \\
+Theorem~\ref{thm:zones}(2) & \texttt{no\_rendezvous\_of\_flip\_zones} \\
+\quad in $[0, 1]$, first condition & \texttt{no\_rendezvous\_of\_convex} \\
 Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
  & \texttt{no\_rendezvous\_of\_flip\_partway} \\
 Theorem~\ref{thm:window}(1) & \texttt{no\_rendezvous\_of\_always\_flip} \\
@@ -2626,7 +2759,20 @@ event, with the positions \texttt{pt a b t} $= a + (b - a)t$; scripts generate
 \texttt{LatticeHalve.lean}, \texttt{LatticeCycles.lean} and
 \texttt{LatticeCycles4.lean} from the searches that found the rounds, and name
 the theorems of the last two by the moves of $\kappa$ and $\ov\kappa$, as in
-\texttt{\_period3\_SHH\_HSO}. The
+\texttt{\_period3\_SHH\_HSO}. \texttt{Convex.lean} proves
+Theorem~\ref{thm:zones}(1):
+\begin{lstlisting}[language={}]
+theorem no_rendezvous_of_convex_near (hX : 0 < X)
+    (h : ∀ κ x, 0 < x → x ≤ X → 0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1) :
+    ¬ SolvesRendezvousUnitOne δ A
+\end{lstlisting}
+The form $F$ is \texttt{Fr}, and the passages, compositions of events checked once,
+are \texttt{fr\_step}, \texttt{run}, \texttt{fr\_swap}, \texttt{fr\_land} and
+\texttt{fr\_escape}, after the first Look \texttt{fr\_freeze}. Facts (a)--(c) are the
+structure \texttt{NearConv}, the states are \texttt{Fatal} and \texttt{Good}, and the
+claim is \texttt{Prog}. Parts (i)--(iv) of the proof are \texttt{prog\_lt},
+\texttt{small}, \texttt{prog\_on} and \texttt{prog\_good}, and the start is
+\texttt{start\_good}. The
 rational case of the field theorems states genericity with Mathlib's
 \texttt{Irrational}:
 \begin{lstlisting}[language={}]
@@ -2790,8 +2936,9 @@ whose fraction lies in $(\frac14, \frac12]$ and halves exactly at powers of
 $2$. Each length is used on a whole octave of distances, so the choice of a
 point in the proof of Theorem~\ref{thm:countable} does not apply.
 Theorem~\ref{thm:lattice}(2) refutes every table of this kind, with any number of
-bands. The search below came before it, and stays as a cross-check up to four
-bands that does not use it. The script
+bands, and so does Theorem~\ref{thm:zones}(1), since the fractions lie in $[0, 1]$.
+The search below came before both, and stays as a cross-check up to four
+bands that does not use them. The script
 \texttt{proof/\allowbreak quantized\_\allowbreak search.py} takes the
 same-colour tables with the moves \Stay, \ToHalf, \ToOther, $Q$ and $q$, up to
 renaming the colours and shifting the bands. It sets aside those without a
@@ -2812,8 +2959,8 @@ moves at the powers of $2$ form one of the patterns of period~$3$ and~$4$ of
 (Corollary~\ref{thm:fixed}(1)), an endless keep-run (Corollary~\ref{thm:fixed}(2)),
 both colours staying or reaching at some distance
 (Corollary~\ref{thm:fixed}(3)), each colour kept at arbitrarily small
-distances (Corollary~\ref{cor:zones}), or the hypotheses of
-Theorem~\ref{thm:zones}. So every table explored has a quantized move and a
+distances (Corollary~\ref{cor:zones}), or the hypothesis of
+Theorem~\ref{thm:zones}(2). So every table explored has a quantized move and a
 colour that, on flipping, stays in one band and heads for the other robot in
 another, where the other colour stays, heads for the other robot or moves by
 $Q$ or $q$, and, at the powers of $2$, a colour that flips both ways in
@@ -3078,8 +3225,8 @@ algorithm fails with fixed frames. The next colour and the fraction may depend
 in any way on the colour, the distance and the side.
 
 \begin{proof}[Proof sketch]
-This is the convex case of Theorem~\ref{thm:zones}, with the same invariant and
-the same adversary. Each of its steps consults an entry at the coordinate at
+This is case~2 of Theorem~\ref{thm:zones} for fractions in $[0, 1]$, where its
+first condition suffices, with the same invariant and the same adversary. Each of its steps consults an entry at the coordinate at
 which a robot actually sees the other, standing or in flight. So the argument
 goes through with signed coordinates in place of distances, and ``$\kappa$
 flips up to $x$'' becomes ``$\kappa$ flips at every coordinate between $0$ and
@@ -3220,7 +3367,7 @@ steps off $m$ before the other lands there. In a window step, the robot on $m$
 completes a cycle while the other is frozen, reading its own colour through the
 window: it flips and moves a fraction $\lambda_1$ of the way. It Looks again,
 which flips it back, and both robots complete their moves. These are the two
-ways out used in Theorem~\ref{thm:zones}.
+ways out used in Theorem~\ref{thm:zones}(2).
 
 \emph{Stagger.} Both robots Look, and each heads for the other's place. The
 first lands on the second's place while the second still owes its move, and
@@ -5339,8 +5486,9 @@ only give the adversary more.
   Lean statement to its transcription in \texttt{Model.lean}.
 \item Frames are chosen by the adversary at every Look. With fixed units
   (Section~\ref{sec:fixed}) the theorem is proved for class~$\mathcal{L}$
-  (Corollary~\ref{cor:framefree}), for three-move algorithms, for moves by
-  fractions in $[0, 1]$ near zero or in $[0, 2)$ everywhere that use each
+  (Corollary~\ref{cor:framefree}), for moves by fractions in $[0, 1]$ near zero,
+  three-move algorithms among them (Theorem~\ref{thm:zones}(1)), for fractions in
+  $[0, 2)$ everywhere that use each
   length of move at countably many distances (Theorem~\ref{thm:countable}),
   for moves by fractions or lengths from a countable field, with \ToOther{}
   unless a colour, on flipping, both stays and heads for the other robot,
@@ -5383,8 +5531,8 @@ only give the adversary more.
   it at all. Lemma~\ref{lem:chain} also lets two
   Looks
   see one
-  flight at points out of order; Theorem~\ref{thm:countable}, which contains
-  Theorem~\ref{thm:threeMoves}, does not. Transient coincidence is not rendezvous
+  flight at points out of order; Theorems~\ref{thm:countable}
+  and~\ref{thm:zones}(1), which contain Theorem~\ref{thm:threeMoves}, do not. Transient coincidence is not rendezvous
   (Definition~\ref{def:gathered}); this convention is the generous reading, and
   only makes the theorem stronger.
 \item Nothing is claimed about more than two robots or more than one dimension.
@@ -5438,6 +5586,7 @@ echo 'import RegularLights
 #print axioms RegularLights.no_rendezvous_of_lattice_Pk
 #print axioms RegularLights.no_rendezvous_of_lattice_three
 #print axioms RegularLights.no_rendezvous_of_quantized_octaves
+#print axioms RegularLights.no_rendezvous_of_convex_near
 #print axioms RegularLights.no_rendezvous_of_flip_zones
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone
@@ -5500,6 +5649,8 @@ python3 walk_steer.py --table "WW0:qB WW1:OB WW2:SB WW3:QB BB0:OW BB1:qW BB2:HW 
 python3 lattice_all.py             # the adversary of Theorem 31, replayed (10 seconds)
 python3 lattice_all.py 20000 20    # more sequences, longer runs (a minute)
 python3 lattice_all.py --all 6     # every sequence of period up to 6 (30 seconds)
+python3 convex_check.py            # the adversary of Theorem 32(1), replayed (a minute)
+python3 convex_check.py 2000 100   # more tables, longer runs (about seven minutes)
 python3 lattice_check.py    # the rounds of Lattice.lean, and the round search
 python3 lattice_check.py --search
 python3 lattice_check.py --halve   # the rounds of LatticeHalve.lean

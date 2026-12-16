@@ -52,12 +52,27 @@ for the other robot (`Stay`/`ToHalf`/`ToOther`); the choice among the three may
 depend on more than the lights.
 
 With **fixed units** each robot keeps its unit of length, so an algorithm can
-react to the distances it measures. `RegularLights.no_rendezvous_threeMoves` (in
-`RegularLights/Relay.lean`) proves the same impossibility for every algorithm
-whose same-colour moves are `Stay`/`ToHalf`/`ToOther`, however the rule depends
-on the measured distance, even when both robots share a known unit.
+react to the distances it measures. `RegularLights.no_rendezvous_of_convex_near`
+(in `RegularLights/Convex.lean`, Theorem 32(1) of the note) proves the same
+impossibility, even when both robots share a known unit, for every algorithm that,
+at small distances, sends a robot that reads its own colour to a point between
+itself and the other robot, both included:
+
+```lean
+theorem no_rendezvous_of_convex_near (hX : 0 < X)
+    (h : ∀ κ x, 0 < x → x ≤ X → 0 ≤ lamU A κ x ∧ lamU A κ x ≤ 1) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+The fraction of the way and the next colour depend on the measured distance in any
+way. So a solution with fixed units would have to move, at arbitrarily small
+distances, away from the other robot or past it; whether one exists is open. The
+other theorems for fixed units came first, and most of them say something about such
+moves, or about algorithms restricted at few distances only.
+`RegularLights.no_rendezvous_threeMoves` (in `RegularLights/Relay.lean`) is about the
+algorithms whose same-colour moves are `Stay`/`ToHalf`/`ToOther`.
 `RegularLights.no_rendezvous_of_countable_lengths_near` (in
-`RegularLights/Fractions.lean`) extends it to every algorithm whose same-colour
+`RegularLights/Fractions.lean`) is about every algorithm whose same-colour
 moves, at small distances, are fractions of the way towards the other robot in
 `[0, 1]` such that each nonzero **length of move** is used at **countably many
 distances** only, and `RegularLights.no_rendezvous_of_countable_lengths_lt_two`
@@ -95,12 +110,10 @@ table by octaves, with any number of bands, periodic or not
 (`no_rendezvous_of_quantized_octaves`). `Lattice.lean`, `LatticeHalve.lean`,
 `LatticeCycles.lean`, `LatticeCycles4.lean` and `LatticeRelay.lean` prove special
 cases that came first, the first four with rounds of bounded length.
-For other moves with
-fixed units there are partial results, and the general case is open: a solution
-would need a length of move used at uncountably many distances, as a step of
-fixed length has, or, at some distance, a move away from the other robot or
-past it by at least the distance; and if its moves come from a countable field,
-it needs a colour that, on flipping, stays at uncountably many distances and
+The general case is open: besides moves outside `[0, 1]` at arbitrarily small
+distances, a solution would need a length of move used at uncountably many
+distances or a fraction outside `[0, 2)`; and if its moves come from a countable
+field, a colour that, on flipping, stays at uncountably many distances and
 heads exactly for the other robot at uncountably many others, where the other
 colour does not always step off by a fraction (see "Fixed units" below).
 
@@ -229,9 +242,9 @@ disorientation"). With a unit fixed per robot, an algorithm can react to
 distances measured in its own unit. `no_two_colour_algorithm` does **not**
 cover that stronger class. The files `FixedUnit.lean`, `Zones.lean`,
 `Uniform.lean`, `Chains.lean`, `Relay.lean`, `Fractions.lean`, `Lengths.lean`,
-`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean`, `LatticeCycles4.lean`, `LatticeRelay.lean` and `LatticeAll.lean` do, for every algorithm whose same-colour moves are fractions
-in `[0, 1]` near zero or in `[0, 2)` everywhere, each length of move being used at
-countably many distances (among them `Stay`/`ToHalf`/`ToOther`), for every
+`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean`, `LatticeCycles4.lean`, `LatticeRelay.lean`, `LatticeAll.lean` and `Convex.lean` do, for every algorithm whose same-colour moves are fractions
+in `[0, 1]` near zero (among them `Stay`/`ToHalf`/`ToOther`), or in `[0, 2)` everywhere, each length of move being used at
+countably many distances, for every
 algorithm whose moves are fractions or lengths from a countable field (steps of
 fixed length among them) unless a colour flips both in place and with
 `ToOther` where the other colour does not step off by a fraction, and for other
@@ -262,6 +275,7 @@ frames").
 | `LatticeCycles4.lean` | The same for 36 patterns of period 4 (6 169 lines, about a minute to build); **generated** by `proof/lattice_cycles.py --period 4` (do not edit by hand). |
 | `LatticeRelay.lean` | Rounds of any length on the lattice: the walk towards a robot frozen in its write window (`Walk`, built by induction: `walk_pre`, `walk_full`), the double relay (`roundDR_ok`), any set of pairs `(c, n)` closed under double relays (`no_rendezvous_of_lattice_relay`), and the patterns `P k` of every period `2 k + 1` (`no_rendezvous_of_lattice_Pk`). |
 | `LatticeAll.lean` | Every sequence of `Stay`/`ToHalf`/`ToOther` at the distances `d / 2 ^ n` but the eventual alternation of `ToHalf` and `ToOther`: seven passages (`go_freeze` ... `go_cross`), six loops made of them (`loop_one` ... `loop_halve`), and the case analysis on endless walks; quantized tables with any number of bands. |
+| `Convex.lean` | Fixed units: same-colour fractions in `[0, 1]` at small distances, depending on the distance in any way, with any next colours. One form (`Fr`), five passages (`fr_freeze` ... `fr_escape`), the states to avoid (`Fatal`), and the step from a good state to a good state (`prog_good`). |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
@@ -861,20 +875,50 @@ of 8 scales it refutes every pattern up to period 10. `LatticeAll.lean` settles
 every number of bands. `proof/lattice_check.py` runs the rounds of the first two lattice
 files on random tables (`--halve` for the second) and redoes the round search.
 
+### Moves between the two robots (`Convex.lean`)
+
+`no_rendezvous_of_convex_near` (Theorem 32(1) of the note) contains
+`no_rendezvous_threeMoves_near`, `no_rendezvous_of_countable_lengths_near`,
+`no_rendezvous_of_field_lengths_near`, `no_rendezvous_of_field_reach_near`,
+`no_rendezvous_of_field_stepoff_near` and `no_rendezvous_of_quantized_octaves`. Its
+proof does not choose generic points or distances, and no file is generated.
+
+`Fr i κ c y w`: one robot is frozen in its write window, from `κ` to `!κ`, and owes a
+move of signed length `w` towards robot `i`, which is idle with colour `c` at distance
+`y`. The frozen robot shows both colours, so robot `i` can always read its own. With
+`g = y * lamU A c y`, the passages are
+
+| Passage | What happens | New form |
+|---|---|---|
+| `fr_step` | robot `i` completes a cycle | `Fr i κ (ncU A c y) (y - g) w` |
+| `fr_swap` | robot `i` Looks and freezes, the other lands | roles changed, distance `abs (y - w)`, length `g` or `-g` |
+| `fr_land` | robot `i` lands on the frozen one, reads it in flight at `z`, freezes | roles changed, colour `!κ`, distance `w`, length `z * lamU A (!κ) z` |
+| `fr_escape` | robot `i`, on the frozen robot's destination, reads it in flight at `z` and keeps; the other lands on it, reads it in flight at `z'`, freezes | same roles, colour `!κ`, distance `z * lamU A (!κ) z`, length `z' * lamU A (!κ) z'` |
+
+The adversary is stuck when robot `i` stands on the destination with colour `!κ`,
+reaches, and flips at all smaller distances. A state is `Fatal` when both the step and
+the swap lead there; a state is `Good` when it is not, the two destinations differ and
+robot `i` flips. `prog_good`: from a good state the adversary reaches a good state in
+which the frozen robot has completed a move, and so has robot `i` unless the roles
+changed. Two applications give a fair loop.
+
+`proof/convex_check.py` replays this adversary event by event, written from the text of
+the proof and not from the Lean file, against tables drawn during the run by a hostile
+designer.
+
 ### Arbitrary moves (`Zones.lean`, `Uniform.lean`)
 
 For algorithms with other moves the question is open in general: a solution
-would need a length of move used at uncountably many distances (a step of
-fixed length `ℓ` on a range of distances, the fraction `ℓ / x`, is the typical
-case), or fractions outside `[0, 1]` at arbitrarily small distances and outside
-`[0, 2)` at some distance; and, if its fractions and lengths come from a
+would need fractions outside `[0, 1]` at arbitrarily small distances
+(`Convex.lean`); a length of move used at uncountably many distances, or a fraction
+outside `[0, 2)` (`Fractions.lean`); and, if its fractions and lengths come from a
 countable field, a colour that, on flipping, both stays and heads for the other
 robot at uncountably many distances, where the other colour does not always step
 off by a fraction (`Lengths.lean`, `LengthsReach.lean`).
 `proof/quantized_search.py` tests the scale-invariant form of such moves (steps
 of length `2^⌊log2 x⌋` or half of it, with such a colour) on octave tables:
-every table with up to four bands is refuted without `LatticeAll.lean`, which
-refutes every such table, with any number of bands. These theorems make no assumption on the moves unless
+every table with up to four bands is refuted without `LatticeAll.lean` and
+`Convex.lean`, each of which refutes every such table, with any number of bands. These theorems make no assumption on the moves unless
 stated. Say that colour `κ`
 *flips up to `x`* (`FlipZone A κ x`) if a `κ`-robot reading `κ` flips at every
 distance in `(0, x]`.
@@ -883,8 +927,9 @@ distance in `(0, x]`.
 |---|---|
 | `no_rendezvous_of_no_halve_flip` (`FixedUnit.lean`) | no entry both flips and heads for the midpoint |
 | `no_rendezvous_of_endless_keep_run` | from some distance, a robot alone keeps its colour for ever |
+| `no_rendezvous_of_convex_near` (`Convex.lean`) | up to some `X`, every same-colour move has `0 ≤ λ ≤ 1` |
 | `no_rendezvous_of_flip_zones` | whenever `κ` flips up to `x`: `κ` does not head for the other robot at `x`, and the other colour does not flip in place at `x` |
-| `no_rendezvous_of_convex` | every same-colour move has `0 ≤ λ ≤ 1`, and whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x` |
+| `no_rendezvous_of_convex` | every same-colour move has `0 ≤ λ ≤ 1`, and whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x` (a special case of `no_rendezvous_of_convex_near`) |
 | `no_rendezvous_of_keeps_nearby` | each colour is kept at arbitrarily small distances |
 | `no_rendezvous_of_flip_partway` | a robot that flips never stays put and never goes all the way |
 | `no_rendezvous_of_always_flip` | every same-colour reading flips, none heads for the other robot, and the two colours never both stay at one distance (the write-window adversary, distance by distance) |
@@ -902,13 +947,14 @@ keep-run).
 ### What is not covered
 
 - A stricter model in which successive Looks see a robot in flight at
-  successive points. There the keep-and-halve chain is not available, and
-  the three-move theorem is proved only when it follows from the other two
-  adversaries or from `no_rendezvous_of_convex`. `proof/own_colour_search.py
-  --monotone` still refutes every band table with two or three bands.
+  successive points is not formalised. The keep-and-halve chain is not available
+  there, but the adversaries of `Fractions.lean` and `Convex.lean` read each flight
+  at most once, so their executions are allowed. `proof/own_colour_search.py
+  --monotone` refutes every band table with two or three bands.
 
 - Algorithms with other moves that satisfy none of the hypotheses above. By
-  the theorems, such an algorithm has a halve-and-flip entry, its same-colour
+  the theorems, such an algorithm moves, at arbitrarily small distances, away from
+  the other robot or past it, it has a halve-and-flip entry, its same-colour
   entries depend on the distance, and some colour `κ` flips up to some `x`
   where `κ` heads for the other robot or the other colour flips in place.
 - Robots that also keep their **orientation**: the adversaries above choose the
