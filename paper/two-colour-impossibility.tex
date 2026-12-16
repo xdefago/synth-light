@@ -369,7 +369,7 @@ uncountably many others, where the walk of the other colour does not always
 end well. Lean theorems refute every table with up to four distance bands that
 has such a colour and quantized steps of fixed length
 (Section~\ref{sec:octave}), and the adversary of Theorem~\ref{thm:lattice}
-refutes every such table with up to nine bands by computation
+refutes every such table with up to ten bands by computation
 (Section~\ref{sec:lattice}).
 
 \paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
@@ -2293,11 +2293,11 @@ round, found as above within a window of $w$ scales, from one node to another.
 The adversary needs an infinite path; it has one when the largest set of nodes
 in which each node has an edge into the set is not empty, and it chooses the
 start. Every such pattern of period at most
-$9$ (the $133\,445$ primitive ones, up to renaming the colours and shifting the
+$10$ (the $610\,139$ primitive ones, up to renaming the colours and shifting the
 bands) has such a path: windows of $5$ scales suffice up to period~$4$, $8$ up
-to period~$8$, and $11$ for ten patterns of period~$9$ in which the pairs
+to period~$8$, and $11$ for ten patterns of period~$9$ and $21$ of period~$10$, in which the pairs
 (\Stay, \ToHalf) and (\ToHalf, \ToOther) alternate over several scales. Every round found is an execution, so
-every quantized table with up to nine bands fails, by computation; with up to
+every quantized table with up to ten bands fails, by computation; with up to
 four bands Lean checks it (cases~3 and~4). The window needed grows with the
 period, which may be why no common invariant was found above: a proof for every
 number of bands seems to need rounds that grow with the pattern.
@@ -2440,7 +2440,7 @@ every table is now refuted by a theorem, the last ones by
 Theorem~\ref{thm:lattice} and Lemma~\ref{lem:chain} at the powers of $2$, where
 these steps act as \ToOther{} and \ToHalf; the last $24$ with three bands only
 through the four patterns of case~3, and the last $882$ classes with four bands
-only through the $36$ patterns of case~4, one by one. With up to nine bands, the
+only through the $36$ patterns of case~4, one by one. With up to ten bands, the
 adversary of Theorem~\ref{thm:lattice} refutes every table by computation
 (Section~\ref{sec:lattice}). A theorem that covers both colours mixing the
 three moves, rather than patterns one by one, is open.
@@ -2819,7 +2819,7 @@ $m = 2$, all, no Look in flight & $2\,575$ & $0$ & $0$ \\
 So these moves do not give a solution either, at least with up to four bands,
 and the Lean theorems alone refute every such table; with four bands the
 script runs all $10^8$ tables through them (\texttt{--all}, one minute on eight
-cores), and Section~\ref{sec:lattice} extends the result to nine bands by
+cores), and Section~\ref{sec:lattice} extends the result to ten bands by
 computation. Before
 Theorem~\ref{thm:lattice}, the explorer was left $9$ tables with two bands, and
 it refuted them without Looks in flight too, so the adversaries that work here
@@ -2885,7 +2885,7 @@ $3$, $27$ and $30$ of them. So the hypothesis of
 Theorem~\ref{thm:stepoff}(4) holds in $12$, $68$ and $55$ of them where that
 of case~3 does not. Quantized tables are refuted
 anyway, up to four bands by Theorem~\ref{thm:lattice} and Lemma~\ref{lem:chain},
-and up to nine bands by computation.
+and up to ten bands by computation.
 
 \section{Fixed orientation}\label{sec:oriented}
 
@@ -5489,6 +5489,7 @@ python3 lattice_cycles.py --check  # replays its four rounds
 python3 lattice_cycles.py --period 4          # regenerates LatticeCycles4.lean
 python3 lattice_cycles.py --period 4 --check  # replays its 36 rounds
 python3 lattice_periodic.py --pmax 9   # periodic patterns, 11 minutes on 8 cores
+python3 lattice_periodic.py --pmax 10  # with period 10, an hour and a half
 python3 quantized_search.py --m 2
 python3 quantized_search.py --m 3                # 40 seconds on 8 cores
 python3 quantized_search.py --m 4 --all          # 1 minute on 8 cores

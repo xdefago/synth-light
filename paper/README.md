@@ -85,7 +85,7 @@ where the walk of the other colour does not always end well, and, if it does
 not escape, fails on a set of distances of positive measure. A search on
 quantized versions of such moves (`../proof/quantized_search.py`) refutes every
 table with up to four distance bands, and the theorems alone now refute them
-all; the lattice adversary of Theorem 31 refutes every such table with up to nine
+all; the lattice adversary of Theorem 31 refutes every such table with up to ten
 bands by computation (`../proof/lattice_periodic.py`).
 
 Section 10 also fixes each robot's orientation, which lets a robot read on

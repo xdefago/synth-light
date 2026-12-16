@@ -2,7 +2,7 @@
 """Fixed units, quantized tables with any number of bands: the lattice adversary
 of Theorem 31 needs rounds of unbounded length, and relays provide them.
 
-lattice_periodic.py refutes every periodic pattern of period at most 9 with
+lattice_periodic.py refutes every periodic pattern of period at most 10 with
 rounds found inside windows of 5, 8 or 11 scales. This script shows why no fixed
 window suffices, and what replaces it.
 
@@ -37,10 +37,24 @@ cycle of rounds it uses is replayed event by event, the relays expanded, with
 the independent look/step of fractions_check.py, which also checks that the
 robots never gather.
 
+Relays alone do not cover the other single-defect patterns (A B)^k A, A in
+{SH, OH}, where the SH is elsewhere: 1, 4 and 9 of them resist at periods 11, 13
+and 15, as they resist windows of 11 scales. Their full-period round (windows
+of 2k + 2 scales) starts with a crossing, in which one robot reads the other in
+flight just short of its landing point, at the scale where the relay that
+follows will stop, and stays frozen there while the other relays down the
+period. With reads in flight at every lattice distance over a whole period
+(`deep', kfl = period + 2) the relay search refutes all of them up to period 15
+(442 patterns at periods 11, 13 and 15).
+
 (3) Window rounds of 5 scales together with these relay rounds refute every
 pattern of period at most 8 (`--all 8`, under 4 minutes on 8 cores: 2, 2, 26
 and 106 patterns of periods 5 to 8 need relays, of up to 11 Looks), where
-lattice_periodic.py needed windows of 8 scales. A theorem for every number of
+lattice_periodic.py needed windows of 8 scales. At period 9 they leave one
+pattern, SH HO HO OH HO OH HO OH HO, and at period 10 thirty (`--all 10 --pmin
+10`, half an hour); windows of 8 scales refute all of these, though not the
+21 patterns of period 10 that need 11. So windows of 8 scales with relays
+refute every pattern of period at most 10. A theorem for every number of
 bands would combine bounded rounds with relays of unbounded length.
 
 Run:  python3 proof/lattice_relay.py --family 5   # depth 2k+2 for P_2..P_5 (a minute)
@@ -64,7 +78,7 @@ import lattice_periodic as lp
 
 LAM = {S: F(0), H: F(1, 2), O: F(1)}
 DMAX = 60      # deepest lattice distance 2^-DMAX at which a robot Looks
-KFL = 3        # reads in flight: the 4 lattice distances below the far end of the flight
+KFL = 3        # reads in flight: the KFL + 1 lattice distances below the far end of the flight
 
 
 def P(k):
@@ -277,9 +291,12 @@ def replay(p, c0, n0, labs, end):
     return nrel
 
 
-def refute(p, lim, E5=None):
+def refute(p, lim, E5=None, kfl=3):
     """None, or (rounds in the cycle replayed, longest relay): relay rounds, and
-    window-5 rounds if E5 is given (those are executions found event by event)"""
+    window-5 rounds if E5 is given (those are executions found event by event);
+    reads in flight at the kfl + 1 lattice distances below the far end"""
+    global KFL
+    KFL = kfl
     m = len(p)
     edge = {}
     if E5 is not None:
@@ -323,11 +340,13 @@ E5G = None
 
 
 def job_all(args):
+    """relays with shallow reads in flight; failing that, reads in flight over a
+    whole period (deep)"""
     p, lim = args
-    r = refute(p, lim, E5G)
-    if r is None:
-        r = refute(p, 10 * lim, E5G)
-    return p, r
+    r = refute(p, lim, E5G) or refute(p, 10 * lim, E5G)
+    if r is not None:
+        return p, r, False
+    return p, refute(p, 10 * lim, E5G, kfl=len(p) + 2), True
 
 
 def init_all(E5):
@@ -335,7 +354,7 @@ def init_all(E5):
     E5G = E5
 
 
-def mode_all(PMAX, procs, lim=6000):
+def mode_all(PMAX, procs, lim=6000, PMIN=1):
     t0 = time.time()
     with mp.Pool(procs) as pool:
         E5 = dict(pool.map(lp.ends, [(w, lp.LIMITS[5]) for w in itertools.product(lp.SIG, repeat=5)],
@@ -343,18 +362,20 @@ def mode_all(PMAX, procs, lim=6000):
     print(f'window round ends, 5 scales: {len(E5)} windows ({time.time() - t0:.0f}s)', flush=True)
     total = 0
     with mp.Pool(procs, initializer=init_all, initargs=(E5,)) as pool:
-        for m in range(1, PMAX + 1):
+        for m in range(PMIN, PMAX + 1):
             pats = lp.patterns(m)
             left = [p for p in pats if not lp.alive(p, E5, 5)]
-            bad, longest = [], 0
-            for p, r in pool.imap_unordered(job_all, [(p, lim) for p in left], chunksize=2):
+            bad, longest, deep = [], 0, 0
+            for p, r, d in pool.imap_unordered(job_all, [(p, lim) for p in left], chunksize=2):
                 if r is None:
                     bad.append(p)
                 else:
                     longest = max(longest, r[1])
+                    deep += d
             print(f'period {m}: {len(pats)} patterns, {len(pats) - len(left)} refuted by window-5 '
-                  f'rounds, {len(left) - len(bad)} more with relays (cycles replayed, longest relay '
-                  f'{longest} Looks); not refuted: {len(bad)} ({time.time() - t0:.0f}s)', flush=True)
+                  f'rounds, {len(left) - len(bad)} more with relays ({deep} with deep reads in '
+                  f'flight; cycles replayed, longest relay {longest} Looks); not refuted: {len(bad)} '
+                  f'({time.time() - t0:.0f}s)', flush=True)
             for p in bad:
                 print('   ', lp.show(p))
             total += len(bad)
@@ -366,6 +387,7 @@ def main():
     ap.add_argument('--family', type=int)
     ap.add_argument('--relay', type=int)
     ap.add_argument('--all', type=int)
+    ap.add_argument('--pmin', type=int, default=1)
     ap.add_argument('--procs', type=int, default=8)
     a = ap.parse_args()
     if a.family or a.relay:
@@ -377,7 +399,7 @@ def main():
                 print('relay rounds on P_k:')
                 mode_relay(a.relay, pool)
     if a.all:
-        mode_all(a.all, a.procs)
+        mode_all(a.all, a.procs, PMIN=a.pmin)
 
 
 if __name__ == '__main__':

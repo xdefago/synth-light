@@ -793,13 +793,13 @@ moves of `κ` and `!κ` at `n ≡ 0, 1, 2, 3 mod 4`; invariant `LatIdle4`; round
 `proof/lattice_cycles.py --period 4` (`--period 4 --check` replays the rounds).
 With it, every quantized octave table with up to four bands is refuted by a
 theorem. `proof/lattice_periodic.py` goes on pattern by pattern, without Lean:
-every periodic pattern of period at most 9 that a table left by the general
+every periodic pattern of period at most 10 that a table left by the general
 theorems can show at the powers of 2 (every entry flipping, a colour halving at
 each scale, a colour that both stays and reaches) admits an infinite sequence of
-lattice rounds, so every quantized table with up to nine bands fails, by
+lattice rounds, so every quantized table with up to ten bands fails, by
 computation. The look-ahead needed grows with
 the period (5 scales up to period 4, 8 up to period 8, 11 for ten patterns of
-period 9), so a theorem for every number of bands needs rounds that grow with
+period 9 and 21 of period 10), so a theorem for every number of bands needs rounds that grow with
 the pattern. `proof/lattice_check.py` runs the rounds of the first two lattice
 files on random tables (`--halve` for the second) and redoes the round search.
 
@@ -816,7 +816,7 @@ off by a fraction (`Lengths.lean`, `LengthsReach.lean`).
 `proof/quantized_search.py` tests the scale-invariant form of such moves (steps
 of length `2^⌊log2 x⌋` or half of it, with such a colour) on octave tables:
 every table with up to four bands is refuted by the theorems alone (the lattice
-files for the last ones), and every table with up to nine bands by the lattice
+files for the last ones), and every table with up to ten bands by the lattice
 adversary, by computation (`proof/lattice_periodic.py`). These theorems make no assumption on the moves unless
 stated. Say that colour `κ`
 *flips up to `x`* (`FlipZone A κ x`) if a `κ`-robot reading `κ` flips at every
