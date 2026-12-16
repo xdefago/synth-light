@@ -58,7 +58,14 @@ field, and takes off before it lands
 (`RegularLights.no_rendezvous_of_field_escape` when this is open at once, at a
 smaller distance than the step-off); what is left is a walk in which it flips
 with the frozen robot's new colour and heads for it with no escape open, or one
-that never ends. Theorem 31
+that never ends. Case 4 (`RegularLights.no_rendezvous_of_field_walk_null`)
+allows both on a null set of distances, with the escapes at points of
+`K + K x`: the adversary keeps the robots in a countable vector space over the
+field that meets the null set only inside the field, spanned by points chosen
+one by one outside null sets. On quantized tables walks that never end occur,
+but only on null sets, whereas the first of these exits fills a set of
+positive measure; an adversary that chooses its reads in flight with a
+look-ahead avoids it on every table tried (`../proof/walk_steer.py`). Theorem 31
 (`RegularLights.no_rendezvous_of_lattice`) uses the opposite adversary, which
 measures only the distances `d / 2^n`: an algorithm fails if, at those
 distances, one colour always flips and halves and the other always flips and
@@ -74,7 +81,8 @@ step of fixed length has, or, at some distance, a move away from the other
 robot or past it by at least the distance; and, if its moves come from a
 countable field, a colour that, on flipping, stays at uncountably many
 distances and heads exactly for the other robot at uncountably many others,
-where the walk of the other colour does not always end well. A search on
+where the walk of the other colour does not always end well, and, if it does
+not escape, fails on a set of distances of positive measure. A search on
 quantized versions of such moves (`../proof/quantized_search.py`) refutes every
 table with up to four distance bands, and the theorems alone now refute them
 all; the lattice adversary of Theorem 31 refutes every such table with up to nine

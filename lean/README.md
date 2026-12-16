@@ -82,7 +82,9 @@ other robot, and `RegularLights.no_rendezvous_of_field_walk` as long as the
 robot of the other colour, which may first flip in place or move by lengths of
 `K`, ends this **walk** at one of four exits; `RegularLights.no_rendezvous_of_field_escape`
 as long as the other colour keeps by a fraction of `K` at some smaller distance
-outside `K`. `RegularLights.no_rendezvous_of_lattice` (in
+outside `K`; and `RegularLights.no_rendezvous_of_field_walk_null` (in
+`RegularLights/LengthsNull.lean`) as long as the walk ends well outside a null
+set of distances. `RegularLights.no_rendezvous_of_lattice` (in
 `RegularLights/Lattice.lean`) uses the opposite adversary, which measures only
 the distances `d / 2 ^ n`: an algorithm fails if, at those distances, colour
 `!κ` always flips and halves and colour `κ` always flips and stays or reaches,
@@ -226,7 +228,7 @@ disorientation"). With a unit fixed per robot, an algorithm can react to
 distances measured in its own unit. `no_two_colour_algorithm` does **not**
 cover that stronger class. The files `FixedUnit.lean`, `Zones.lean`,
 `Uniform.lean`, `Chains.lean`, `Relay.lean`, `Fractions.lean`, `Lengths.lean`,
-`LengthsReach.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean` and `LatticeCycles4.lean` do, for every algorithm whose same-colour moves are fractions
+`LengthsReach.lean`, `LengthsNull.lean`, `Lattice.lean`, `LatticeHalve.lean`, `LatticeCycles.lean` and `LatticeCycles4.lean` do, for every algorithm whose same-colour moves are fractions
 in `[0, 1]` near zero or in `[0, 2)` everywhere, each length of move being used at
 countably many distances (among them `Stay`/`ToHalf`/`ToOther`), for every
 algorithm whose moves are fractions or lengths from a countable field (steps of
@@ -258,6 +260,7 @@ frames").
 | `LatticeCycles.lean` | Four patterns of period 3 at the distances `d / 2 ^ n`, both colours mixing `Stay`, `ToHalf` and `ToOther`; one round each, **generated** by `proof/lattice_cycles.py` (do not edit by hand). |
 | `LatticeCycles4.lean` | The same for 36 patterns of period 4 (6 169 lines, about a minute to build); **generated** by `proof/lattice_cycles.py --period 4` (do not edit by hand). |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
+| `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
 | `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
@@ -655,14 +658,18 @@ wherever such a colour flips with `ToOther`, so it heads for the midpoint) and
 point can only step off by a fixed length (or, at every distance, flips
 without the range conditions). `proof/reach_check.py` runs the adversary on the
 octave tables that only these two theorems refute and checks `HeldR` and
-`FlyingK` exactly, the step-offs included.
+`FlyingK` exactly, the step-offs included. `proof/walk_steer.py` adds the walk below: on
+quantized tables it reads the binary digits of `x`, its bad exit fills a set of
+positive measure (a quarter of a band in a three-band example), and an
+adversary that chooses its reads in flight with a look-ahead avoids it on every
+table tried (the 58 three-band tables, 300 four-band ones).
 
 ```lean
 theorem no_rendezvous_of_field_walk (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hwalk : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      WalkR A (fun _ => True) K κ 0 x 0 (!κ)) :
+      WalkR A (fun _ => True) (fun _ => True) K κ 0 x 0 (!κ)) :
     ¬ SolvesRendezvousUnitOne δ A
 ```
 
@@ -671,8 +678,9 @@ robot `A` that reached is frozen at `w`, writing `!κ` and owing a move onto `u`
 where the other robot `M` stands with colour `!κ`. The adversary keeps `A`
 frozen while `M` reads it (it shows both colours) and **walks**: a flip in place
 or a move by a length of `K` keeps `M` in `u + K`, so `A` must not land yet. The
-inductive `WalkR A B K f u w p c` (frozen robot at `w`, leaving `f` and owing a
-move onto `u`; walker at `p` with colour `c`) says that the walk ends at one of
+inductive `WalkR A B E K f u w p c` (frozen robot at `w`, leaving `f` and owing a
+move onto `u`; walker at `p` with colour `c`; `B` the positions the adversary
+uses, `E` the points where an escape may read) says that the walk ends at one of
 four exits, each a move by a fraction of `K`, which takes `M` out of `u + K`: `fly` (colour `f` flips by a
 fraction other than `0`: `M` takes off, then `A` lands, so they never stand
 together, `flyOffSeg`), `launch` (colour `!f` keeps: `M` moves, then `A` takes
@@ -693,6 +701,43 @@ each such `x`, for the step-off or for a distance `z < x` outside `K` at which
 case. For quantized octave tables the escape adds nothing: a keep by a fraction
 of `K` is then a keep that halves, which recurs at small distances and Lemma 25
 refutes.
+
+### Walks that end well outside a null set (`LengthsNull.lean`)
+
+```lean
+theorem no_rendezvous_of_field_walk_null (hK : (K : Set ℝ).Countable) {N : Set ℝ}
+    (hN : volume N = 0)
+    (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hwalk : ∀ κ x y, 0 < x → x ∉ K → x ∉ N → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
+      WalkR A (fun _ => True) (fun q => ∃ α ∈ K, ∃ β ∈ K, q = α + β * x) K κ 0 x 0 (!κ)) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+Theorem 30(4) of the note: the walk need only end well at the distances outside
+a null set `N` (it may stop at the bad exit, or never stop, on `N`), with its
+escapes at points of `K + K x`, as a walk that moves by fractions and lengths of
+`K` reaches. The adversary of `LengthsReach.lean` works on any set `B` of
+positions with the fields `pick` (a point to read in flight between two
+positions, avoiding three classes modulo `K`) and `dest` (destinations stay in
+`B`) of `LengthsR`, and closed under halving and quarters
+(`no_rendezvous_of_lengthsR'`); there `B` contains an interval
+(`pick_of_between`). Here `B` is a countable `K`-subspace `V` with `V ∩ N ⊆ K`,
+so every distance outside `K` between two positions avoids `N`. It is spanned
+over `K` by points `t₀, t₁, …` (`gen`, `stage`): `tₙ` lies in the `n`-th
+interval of an enumeration in which every interval with rational ends recurs,
+and `α tₙ + v` avoids `N ∪ K` for every `α ≠ 0` in `K` and `v` in the earlier
+span, a null set of exceptions (`exists_avoid`, from
+`Real.volume_preimage_mul_left` and `measure_biUnion_null_iff`). A late `tₙ`
+between two positions is the point read in flight: a destination
+`α tₙ + v` with `α ≠ 0` is outside every class `c + K` with `c` in the earlier
+span (`gen_nmem`). `no_rendezvous_fixedUnit_of_field_walk_null` is the fixed-unit
+form. On quantized octave tables (`proof/walk_steer.py --endless`, the walk as
+an automaton on the binary digits of `x`) walks that never stop occur, at
+irrational distances, but always on null sets: of the 58 three-band tables with
+a step-off by a length, 12 satisfy the hypothesis of this theorem and not that
+of `no_rendezvous_of_field_walk`; the bad exit, when it occurs, has positive
+measure.
 
 ### The dyadic lattice (`Lattice.lean`)
 

@@ -34,7 +34,8 @@ outside `K` and stays where it is at another.
   that the other colour keeps its colour, with a fraction of `K`, at some
   distance below `x` outside `K` (`no_rendezvous_of_field_escape`). Left out:
   the other colour flipping and heading for the frozen robot where it cannot
-  escape, and walks that never end.
+  escape, and walks that never end. `LengthsNull.lean` allows both on a null set
+  of distances (`no_rendezvous_of_field_walk_null`).
 
 ## Why `ToOther` is a difficulty
 
@@ -44,7 +45,12 @@ falls into `K`, and steps of fixed length can then close it.
 
 ## The adversary
 
-That of `Lengths.lean`, with three changes.
+That of `Lengths.lean`, with three changes. It keeps the robots on a set `B`
+of positions (`LengthsR`, `no_rendezvous_of_lengthsR'`): the destinations of
+moves from points of `B` stay in `B` (`dest`), and the points it reads in flight
+are chosen in `B` (`pick`). Here `B` contains an interval, where a countability
+argument chooses them (`pick_of_between`); in `LengthsNull.lean`, `B` is a
+countable `K`-subspace of `ℝ`.
 
 * **Restart.** Before reading a robot in flight, the adversary looks at that
   robot's keep-run after landing. If it ends by heading straight for the reader,
@@ -80,7 +86,7 @@ namespace RegularLights
 
 noncomputable section
 
-variable {δ : ℝ} {A : Algorithm} {B : ℝ → Prop} {K : Subfield ℝ} {X : ℝ}
+variable {δ : ℝ} {A : Algorithm} {B E : ℝ → Prop} {K : Subfield ℝ} {X : ℝ}
 
 /-! ## Hypotheses -/
 
@@ -108,7 +114,9 @@ lemma mul_mem_nmem {x s : ℝ} (hx : x ∉ K) (hs : s ∈ K) (hs0 : s ≠ 0) : x
 a move to `u`; the other robot stands at `p` with colour `c`, idle, and reads it
 at `|w - p|`. While its entry flips in place, or moves it by a length of `K`, it
 goes on reading the frozen robot, which the adversary keeps frozen.
-`WalkR A B K f u w p c` says that this walk ends, in one of four ways:
+`WalkR A B E K f u w p c` says that this walk ends, in one of four ways; `B`
+holds of the positions the adversary uses (the range condition of `hold` is
+needed there only), and `E` of the points at which it may read an escape:
 
 * `fly`: colour `f` flips by a fraction of `K` other than `0` (possibly `1`): the
   walker takes off, and the frozen robot lands;
@@ -124,25 +132,25 @@ goes on reading the frozen robot, which the adversary keeps frozen.
 
 The exit it does not allow is colour `!f` flipping and heading for the frozen
 robot, with no escape: both would cross with different colours. -/
-inductive WalkR (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) (f : Colour) (u w : ℝ) :
+inductive WalkR (A : Algorithm) (B E : ℝ → Prop) (K : Subfield ℝ) (f : Colour) (u w : ℝ) :
     ℝ → Colour → Prop
   | fly (p : ℝ) : lamU A f |w - p| ∈ K → ncU A f |w - p| = !f → lamU A f |w - p| ≠ 0 →
-      WalkR A B K f u w p f
+      WalkR A B E K f u w p f
   | launch (p : ℝ) : lamU A (!f) |w - p| ∈ K → ncU A (!f) |w - p| = !f →
-      WalkR A B K f u w p (!f)
+      WalkR A B E K f u w p (!f)
   | hold (p : ℝ) (c : Colour) : lamU A c |w - p| ∈ K → ncU A c |w - p| = f →
       0 < lamU A c |w - p| → lamU A c |w - p| < 2 → lamU A c |w - p| ≠ 1 → RangeK A B K f →
-      WalkR A B K f u w p c
-  | escape (p q : ℝ) : (q - w) * (q - u) < 0 → q - p ∉ K → ncU A (!f) |q - p| = !f →
-      lamU A (!f) |q - p| ∈ K → WalkR A B K f u w p (!f)
+      WalkR A B E K f u w p c
+  | escape (p q : ℝ) : E q → (q - w) * (q - u) < 0 → q - p ∉ K → ncU A (!f) |q - p| = !f →
+      lamU A (!f) |q - p| ∈ K → WalkR A B E K f u w p (!f)
   | step (p : ℝ) (c : Colour) :
       (lamU A c |w - p| ∉ K ∨ (ncU A c |w - p| = !c ∧ lamU A c |w - p| = 0)) →
-      WalkR A B K f u w (p + (w - p) * lamU A c |w - p|) (ncU A c |w - p|) →
-      WalkR A B K f u w p c
+      WalkR A B E K f u w (p + (w - p) * lamU A c |w - p|) (ncU A c |w - p|) →
+      WalkR A B E K f u w p c
 
 /-- A step-off by a fraction is a walk of one step. -/
 lemma walkR_of_stepOff {κ : Colour} {a b : ℝ} (hst : StepOff A B K κ |a - b|) :
-    WalkR A B K κ a b a (!κ) := by
+    WalkR A B E K κ a b a (!κ) := by
   obtain ⟨hK, hfl⟩ := hst
   rw [abs_sub_comm] at hK hfl
   by_cases hk : ncU A (!κ) |b - a| = !κ
@@ -163,8 +171,9 @@ lemma between_of_mul_neg {q w u : ℝ} (h : (q - w) * (q - u) < 0) :
 
 /-- The walk depends only on the distances: it is unchanged by a translation or a
 reflection. -/
-lemma WalkR.map {f c : Colour} {u w p : ℝ} (h : WalkR A B K f u w p c) (σ t : ℝ)
-    (hσ : |σ| = 1) : WalkR A B K f (σ * u + t) (σ * w + t) (σ * p + t) c := by
+lemma WalkR.map {f c : Colour} {u w p : ℝ} (h : WalkR A B E K f u w p c) (σ t : ℝ)
+    (hσ : |σ| = 1) (hE : ∀ q, E q → E (σ * q + t)) :
+    WalkR A B E K f (σ * u + t) (σ * w + t) (σ * p + t) c := by
   have e : ∀ a b : ℝ, |σ * a + t - (σ * b + t)| = |a - b| := fun a b => by
     rw [show σ * a + t - (σ * b + t) = σ * (a - b) by ring, abs_mul, hσ, one_mul]
   have hσ2 : σ * σ = 1 := by rw [← abs_mul_abs_self σ, hσ, one_mul]
@@ -180,8 +189,8 @@ lemma WalkR.map {f c : Colour} {u w p : ℝ} (h : WalkR A B K f u w p c) (σ t :
   | hold p c hK hn h0 h2 h1 hr =>
     exact WalkR.hold _ _ (by rw [e]; exact hK) (by rw [e]; exact hn) (by rw [e]; exact h0)
       (by rw [e]; exact h2) (by rw [e]; exact h1) hr
-  | escape p q hq hqp hk hK =>
-    refine WalkR.escape _ (σ * q + t) ?_ ?_ (by rw [e]; exact hk) (by rw [e]; exact hK)
+  | escape p q hEq hq hqp hk hK =>
+    refine WalkR.escape _ (σ * q + t) (hE q hEq) ?_ ?_ (by rw [e]; exact hk) (by rw [e]; exact hK)
     · rw [show (σ * q + t - (σ * w + t)) * (σ * q + t - (σ * u + t)) =
         (σ * σ) * ((q - w) * (q - u)) by ring, hσ2, one_mul]
       exact hq
@@ -195,13 +204,25 @@ lemma WalkR.map {f c : Colour} {u w p : ℝ} (h : WalkR A B K f u w p c) (σ t :
 
 /-- The walk from distance `x`, with the walker at `0`, on the point the frozen
 robot at `x` owes a move to, is the walk of any two robots at distance `x`. -/
-lemma WalkR.of_dist {f c : Colour} {x a b : ℝ} (h : WalkR A B K f 0 x 0 c) (hx : |a - b| = x) :
-    WalkR A B K f a b a c := by
+lemma WalkR.of_dist {f c : Colour} {x a b : ℝ} (h : WalkR A B E K f 0 x 0 c)
+    (hx : |a - b| = x) (hE : ∀ q, E q → E (q + a) ∧ E (-q + a)) :
+    WalkR A B E K f a b a c := by
   rcases abs_choice (a - b) with e | e
-  · have := h.map (-1) a (by simp)
+  · have := h.map (-1) a (by simp) (fun q hq => by rw [neg_one_mul]; exact (hE q hq).2)
     rwa [show -1 * x + a = b by linarith, show -1 * 0 + a = a by ring] at this
-  · have := h.map 1 a (by simp)
+  · have := h.map 1 a (by simp) (fun q hq => by rw [one_mul]; exact (hE q hq).1)
     rwa [show 1 * x + a = b by linarith, show 1 * 0 + a = a by ring] at this
+
+/-- A walk for fewer points in the range condition and more escape points. -/
+lemma WalkR.mono {B' E' : ℝ → Prop} {f c : Colour} {u w p : ℝ} (h : WalkR A B E K f u w p c)
+    (hB : ∀ x, B' x → B x) (hE : ∀ q, E q → E' q) : WalkR A B' E' K f u w p c := by
+  induction h with
+  | fly p hK hn h0 => exact WalkR.fly p hK hn h0
+  | launch p hK hk => exact WalkR.launch p hK hk
+  | hold p c hK hn h0 h2 h1 hr =>
+    exact WalkR.hold p c hK hn h0 h2 h1 (fun ha hb hab hl => hr (hB _ ha) (hB _ hb) hab hl)
+  | escape p q hEq hq hqp hk hK => exact WalkR.escape p q (hE q hEq) hq hqp hk hK
+  | step p c hc _ ih => exact WalkR.step p c hc ih
 
 /-- `Lengths` with `ToOther` allowed: `res` only for entries that do not reach;
 `entry`: at offsets outside `K`, a fraction or a length of `K`; and `walk`:
@@ -209,8 +230,12 @@ where a colour that also flips in place at some offset outside `K` flips and
 reaches at an offset outside `K`, the robot of the other colour left on the point
 it reached walks (`WalkR`). -/
 structure LengthsR (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) : Prop where
-  between : ∀ {a b p : ℝ}, B a → B b → min a b ≤ p → p ≤ max a b → B p
-  dest : ∀ (κ : Colour) {u w : ℝ}, u ≠ w → B u → B w → B (w + (u - w) * lamU A κ |u - w|)
+  pick : ∀ (κ : Colour) {a b w c₁ c₂ c₃ : ℝ}, a ≠ b → B a → B b → B w → B c₁ → B c₂ → B c₃ →
+    c₁ - w ∉ K → c₂ - w ∉ K → c₃ - w ∉ K →
+    ∃ p, min a b < p ∧ p < max a b ∧ B p ∧ p - w ∉ K ∧
+      w + (p - w) * lamU A κ |p - w| - c₁ ∉ K ∧ w + (p - w) * lamU A κ |p - w| - c₂ ∉ K ∧
+      w + (p - w) * lamU A κ |p - w| - c₃ ∉ K
+  dest : ∀ (κ : Colour) {u w : ℝ}, u - w ∉ K → B u → B w → B (w + (u - w) * lamU A κ |u - w|)
   count : (K : Set ℝ).Countable
   level : ∀ (κ : Colour) (ℓ : ℝ), ℓ ∉ K →
     {x | ∃ a b, a ≠ b ∧ B a ∧ B b ∧ |a - b| = x ∧ x * lamU A κ x = ℓ}.Countable
@@ -222,7 +247,7 @@ structure LengthsR (A : Algorithm) (B : ℝ → Prop) (K : Subfield ℝ) : Prop 
     lamU A κ |a - b| ∈ K ∨ |a - b| * lamU A κ |a - b| ∈ K
   walk : ∀ (κ : Colour) {a b c d : ℝ}, B a → B b → B c → B d → a - b ∉ K → c - d ∉ K →
     ncU A κ |a - b| = !κ → lamU A κ |a - b| = 1 → ncU A κ |c - d| = !κ →
-    lamU A κ |c - d| = 0 → WalkR A B K κ a b a (!κ)
+    lamU A κ |c - d| = 0 → WalkR A B B K κ a b a (!κ)
   reach : ∀ (κ : Colour) {a b : ℝ}, a ≠ b → B a → B b → Reach A κ |a - b|
 
 lemma LengthsR.keep_ne_one (hL : LengthsR A B K) {κ : Colour} {a b : ℝ} (hab : a ≠ b)
@@ -256,7 +281,7 @@ lemma LengthsR.keepRun_nmem (hL : LengthsR A B K) {κ : Colour} {u w w' : ℝ}
   | step w w' hk _ ih =>
     intro hw h
     have hne := ne_of_sub_nmem h
-    exact ih (hL.dest κ hne hu hw) (hL.cycle κ hu hw h (hL.keep_ne_one hne hu hw hk))
+    exact ih (hL.dest κ h hu hw) (hL.cycle κ hu hw h (hL.keep_ne_one hne hu hw hk))
 
 /-- A keep-run ends at an entry that flips. -/
 lemma KeepRun.flips {κ : Colour} {u w w' : ℝ} (h : KeepRun A κ u w w') :
@@ -301,7 +326,7 @@ lemma LengthsR.keepRun_factor (hL : LengthsR A B K) {κ : Colour} {a w w' : ℝ}
   | step w w' hk _ ih =>
     intro hw haw
     have hne := ne_of_sub_nmem haw
-    obtain ⟨T, hT, hT1, m, hm, he⟩ := ih (hL.dest κ hne ha hw)
+    obtain ⟨T, hT, hT1, m, hm, he⟩ := ih (hL.dest κ haw ha hw)
       (hL.cycle κ ha hw haw (hL.keep_ne_one hne ha hw hk))
     obtain ⟨R, hR, hR1, m₂, hm₂, he₂⟩ := hL.move_factor ha hw haw hr
     refine ⟨R * T, K.mul_mem hR hT, ?_, m₂ * T + m, K.add_mem (K.mul_mem hm₂ hT) hm, ?_⟩
@@ -312,7 +337,7 @@ lemma LengthsR.keepRun_factor (hL : LengthsR A B K) {κ : Colour} {a w w' : ℝ}
 
 lemma keepRunR_seg (hL : LengthsR A B K) (i : Fin 2) (κ : Colour) (u : ℝ) {w w' : ℝ}
     (h : KeepRun A κ u w w') (f : Colour) (v lP : ℝ) (hu : B u) :
-    ∀ (nQ : Colour) (dQ lQ : ℝ), u ≠ w → B w →
+    ∀ (nQ : Colour) (dQ lQ : ℝ), u - w ∉ K → B w →
     ∃ (l : Seg) (nQ' : Colour) (dQ' lQ' : ℝ),
       SegOK δ A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) l ∧
       segEnd A (cfg2 i ⟨u, f, .ew, !f, v, lP⟩ ⟨w, κ, .look, nQ, dQ, lQ⟩) l =
@@ -320,15 +345,16 @@ lemma keepRunR_seg (hL : LengthsR A B K) (i : Fin 2) (κ : Colour) (u : ℝ) {w 
       u ≠ w' ∧ B w' ∧ ncU A κ |u - w'| = !κ ∧ ∀ e ∈ l, UnitFrame (fun _ => 1) e := by
   induction h with
   | stop w hf =>
-    intro nQ dQ lQ huw hw
-    exact ⟨[], nQ, dQ, lQ, trivial, rfl, huw, hw, bool_eq_not_of_ne hf, by simp⟩
+    intro nQ dQ lQ huwK hw
+    exact ⟨[], nQ, dQ, lQ, trivial, rfl, ne_of_sub_nmem huwK, hw, bool_eq_not_of_ne hf, by simp⟩
   | step w w' hk _ ih =>
-    intro nQ dQ lQ huw hw
+    intro nQ dQ lQ huwK hw
+    have huw := ne_of_sub_nmem huwK
     have hl := hL.keep_ne_one huw hu hw hk
     obtain ⟨ok1, end1⟩ := cycleU_ok (δ := δ) (A := A) i u v w f κ nQ lP dQ lQ huw hl
     rw [hk] at end1
     obtain ⟨l2, n2, d2, l2', ok2, end2, h2, hb2, hn2, fr2⟩ :=
-      ih _ _ _ (window_sep huw hl) (hL.dest κ huw hu hw)
+      ih _ _ _ (hL.cycle κ hu hw huwK hl) (hL.dest κ huwK hu hw)
     refine ⟨cycleU A (other i) κ u w ++ l2, n2, d2, l2', ?_, ?_, h2, hb2, hn2, ?_⟩
     · rw [SegOK_append, end1]; exact ⟨ok1, ok2⟩
     · rw [segEnd_append, end1]; exact end2
@@ -339,39 +365,42 @@ lemma keepRunR_seg (hL : LengthsR A B K) (i : Fin 2) (κ : Colour) (u : ℝ) {w 
 
 /-! ## Choosing a point in flight -/
 
-lemma LengthsR.bad_countable (hL : LengthsR A B K) (κ : Colour) {a b : ℝ} (ha : B a)
-    (hb : B b) {w : ℝ} (hw : B w) {c : ℝ} (hc : c - w ∉ K) :
-    {p | min a b < p ∧ p < max a b ∧ p ≠ w ∧
-      w + (p - w) * lamU A κ |p - w| - c ∈ K}.Countable := by
-  refine (Set.Countable.biUnion hL.count fun m hm =>
-    ((hL.level κ (c - w + m) (add_nmem hc hm)).image (fun x => w + x)).union
-      ((hL.level κ (-(c - w + m)) (neg_nmem (add_nmem hc hm))).image
-        (fun x => w - x))).mono ?_
-  rintro p ⟨h1, h2, hpw, hD⟩
-  have hpB : B p := hL.between ha hb h1.le h2.le
-  refine Set.mem_iUnion₂.2 ⟨_, hD, ?_⟩
-  rcases abs_choice (p - w) with h | h
-  · set x := |p - w| with hx
-    refine Or.inl ⟨x, ⟨p, w, hpw, hpB, hw, hx.symm, ?_⟩, by simp only; linarith⟩
-    linear_combination lamU A κ x * h
-  · set x := |p - w| with hx
-    refine Or.inr ⟨x, ⟨p, w, hpw, hpB, hw, hx.symm, ?_⟩, by simp only; linarith⟩
-    linear_combination lamU A κ x * h
-
-/-- In a segment, some point `p` at an offset outside `K` from a robot at `w`
-sends it outside `c₁ + K`, `c₂ + K` and `c₃ + K`. -/
-lemma LengthsR.exists_generic (hL : LengthsR A B K) (κ : Colour) {a b : ℝ} (hab : a ≠ b)
-    (ha : B a) (hb : B b) {w : ℝ} (hw : B w) {c₁ c₂ c₃ : ℝ} (h₁ : c₁ - w ∉ K)
-    (h₂ : c₂ - w ∉ K) (h₃ : c₃ - w ∉ K) :
-    ∃ p, min a b < p ∧ p < max a b ∧ p - w ∉ K ∧
+/-- With a convex set of positions, the choice of a point in flight: in a segment,
+some point `p` at an offset outside `K` from a robot at `w` sends it outside
+`c₁ + K`, `c₂ + K` and `c₃ + K` (the `pick` field of `LengthsR`). -/
+lemma pick_of_between
+    (hbet : ∀ {a b p : ℝ}, B a → B b → min a b ≤ p → p ≤ max a b → B p)
+    (hcount : (K : Set ℝ).Countable)
+    (hlevel : ∀ (κ : Colour) (ℓ : ℝ), ℓ ∉ K →
+      {x | ∃ a b, a ≠ b ∧ B a ∧ B b ∧ |a - b| = x ∧ x * lamU A κ x = ℓ}.Countable)
+    (κ : Colour) {a b w c₁ c₂ c₃ : ℝ} (hab : a ≠ b) (ha : B a) (hb : B b) (hw : B w)
+    (_ : B c₁) (_ : B c₂) (_ : B c₃) (h₁ : c₁ - w ∉ K) (h₂ : c₂ - w ∉ K) (h₃ : c₃ - w ∉ K) :
+    ∃ p, min a b < p ∧ p < max a b ∧ B p ∧ p - w ∉ K ∧
       w + (p - w) * lamU A κ |p - w| - c₁ ∉ K ∧ w + (p - w) * lamU A κ |p - w| - c₂ ∉ K ∧
       w + (p - w) * lamU A κ |p - w| - c₃ ∉ K := by
+  have bad_countable : ∀ {c : ℝ}, c - w ∉ K →
+      {p | min a b < p ∧ p < max a b ∧ p ≠ w ∧
+        w + (p - w) * lamU A κ |p - w| - c ∈ K}.Countable := by
+    intro c hc
+    refine (Set.Countable.biUnion hcount fun m hm =>
+      ((hlevel κ (c - w + m) (add_nmem hc hm)).image (fun x => w + x)).union
+        ((hlevel κ (-(c - w + m)) (neg_nmem (add_nmem hc hm))).image
+          (fun x => w - x))).mono ?_
+    rintro p ⟨h1, h2, hpw, hD⟩
+    have hpB : B p := hbet ha hb h1.le h2.le
+    refine Set.mem_iUnion₂.2 ⟨_, hD, ?_⟩
+    rcases abs_choice (p - w) with h | h
+    · set x := |p - w| with hx
+      refine Or.inl ⟨x, ⟨p, w, hpw, hpB, hw, hx.symm, ?_⟩, by simp only; linarith⟩
+      linear_combination lamU A κ x * h
+    · set x := |p - w| with hx
+      refine Or.inr ⟨x, ⟨p, w, hpw, hpB, hw, hx.symm, ?_⟩, by simp only; linarith⟩
+      linear_combination lamU A κ x * h
   set bad : ℝ → Set ℝ := fun c => {p | min a b < p ∧ p < max a b ∧ p ≠ w ∧
     w + (p - w) * lamU A κ |p - w| - c ∈ K} with hbad
-  have hW : ((fun m => w + m) '' (K : Set ℝ)).Countable := hL.count.image _
+  have hW : ((fun m => w + m) '' (K : Set ℝ)).Countable := hcount.image _
   have hBc : ((((fun m => w + m) '' (K : Set ℝ)) ∪ bad c₁) ∪ (bad c₂ ∪ bad c₃)).Countable :=
-    (hW.union (hL.bad_countable κ ha hb hw h₁)).union
-      ((hL.bad_countable κ ha hb hw h₂).union (hL.bad_countable κ ha hb hw h₃))
+    (hW.union (bad_countable h₁)).union ((bad_countable h₂).union (bad_countable h₃))
   have hlt : min a b < max a b := min_lt_max.mpr hab
   have hnot : ¬ Set.Ioo (min a b) (max a b) ⊆
       (((fun m => w + m) '' (K : Set ℝ)) ∪ bad c₁) ∪ (bad c₂ ∪ bad c₃) := by
@@ -382,7 +411,8 @@ lemma LengthsR.exists_generic (hL : LengthsR A B K) (κ : Colour) {a b : ℝ} (h
   obtain ⟨p, hp, hpB⟩ := Set.not_subset.mp hnot
   have hpw : p - w ∉ K := fun h => hpB (Or.inl (Or.inl ⟨p - w, h, by ring⟩))
   have hpw' : p ≠ w := ne_of_sub_nmem hpw
-  exact ⟨p, hp.1, hp.2, hpw, fun h => hpB (Or.inl (Or.inr ⟨hp.1, hp.2, hpw', h⟩)),
+  exact ⟨p, hp.1, hp.2, hbet ha hb hp.1.le hp.2.le, hpw,
+    fun h => hpB (Or.inl (Or.inr ⟨hp.1, hp.2, hpw', h⟩)),
     fun h => hpB (Or.inr (Or.inl ⟨hp.1, hp.2, hpw', h⟩)),
     fun h => hpB (Or.inr (Or.inr ⟨hp.1, hp.2, hpw', h⟩))⟩
 
@@ -404,7 +434,7 @@ lemma cycleU_self_ok (i : Fin 2) (u w : ℝ) (κ nP nQ : Colour) (dP lP dQ lQ : 
 /-- The keep-run of robot `i` towards robot `other i`, idle with the same colour. -/
 lemma keepRunSelf_seg (hL : LengthsR A B K) (i : Fin 2) (κ : Colour) (u : ℝ) {w w' : ℝ}
     (h : KeepRun A κ u w w') (nP : Colour) (dP lP : ℝ) (hu : B u) :
-    ∀ (nQ : Colour) (dQ lQ : ℝ), u ≠ w → B w →
+    ∀ (nQ : Colour) (dQ lQ : ℝ), u - w ∉ K → B w →
     ∃ (l : Seg) (nQ' : Colour) (dQ' lQ' : ℝ),
       SegOK δ A (cfg2 i ⟨w, κ, .look, nQ, dQ, lQ⟩ ⟨u, κ, .look, nP, dP, lP⟩) l ∧
       segEnd A (cfg2 i ⟨w, κ, .look, nQ, dQ, lQ⟩ ⟨u, κ, .look, nP, dP, lP⟩) l =
@@ -412,15 +442,16 @@ lemma keepRunSelf_seg (hL : LengthsR A B K) (i : Fin 2) (κ : Colour) (u : ℝ) 
       u ≠ w' ∧ B w' ∧ ncU A κ |u - w'| = !κ ∧ ∀ e ∈ l, UnitFrame (fun _ => 1) e := by
   induction h with
   | stop w hf =>
-    intro nQ dQ lQ huw hw
-    exact ⟨[], nQ, dQ, lQ, trivial, rfl, huw, hw, bool_eq_not_of_ne hf, by simp⟩
+    intro nQ dQ lQ huwK hw
+    exact ⟨[], nQ, dQ, lQ, trivial, rfl, ne_of_sub_nmem huwK, hw, bool_eq_not_of_ne hf, by simp⟩
   | step w w' hk _ ih =>
-    intro nQ dQ lQ huw hw
+    intro nQ dQ lQ huwK hw
+    have huw := ne_of_sub_nmem huwK
     have hl := hL.keep_ne_one huw hu hw hk
     obtain ⟨ok1, end1⟩ := cycleU_self_ok (δ := δ) (A := A) i u w κ nP nQ dP lP dQ lQ huw hl
     rw [hk] at end1
     obtain ⟨l2, n2, d2, l2', ok2, end2, h2, hb2, hn2, fr2⟩ :=
-      ih _ _ _ (window_sep huw hl) (hL.dest κ huw hu hw)
+      ih _ _ _ (hL.cycle κ hu hw huwK hl) (hL.dest κ huwK hu hw)
     refine ⟨cycleU A i κ u w ++ l2, n2, d2, l2', ?_, ?_, h2, hb2, hn2, ?_⟩
     · rw [SegOK_append, end1]; exact ⟨ok1, ok2⟩
     · rw [segEnd_append, end1]; exact end2
@@ -550,11 +581,11 @@ lemma held_minus_stepR (hL : LengthsR A B K) (i : Fin 2) (u v w : ℝ) (f nQ : C
   obtain ⟨w', hrun, hvw', hvD⟩ := hcond
   obtain ⟨-, huwK⟩ := hL.keepRun_nmem hrun hu hw huw
   obtain ⟨l1, n1, d1, l1', ok1, end1, huw', hw', hn', fr1⟩ :=
-    keepRunR_seg (δ := δ) hL i f u hrun f v lP hu nQ dQ lQ (ne_of_sub_nmem huw) hw
+    keepRunR_seg (δ := δ) hL i f u hrun f v lP hu nQ dQ lQ huw hw
   refine ProgressR.prepend l1 ok1 fr1 ?_
   rw [end1]
   obtain ⟨ok2, held2⟩ := handoverR (δ := δ) (A := A) (B := B) (K := K) i u v w' f f n1 lP d1
-    l1' hu huwK hv hw' (hL.dest f huw' hu hw') hn' (sub_nmem_comm hvw') (sub_nmem_comm hvD)
+    l1' hu huwK hv hw' (hL.dest f huwK hu hw') hn' (sub_nmem_comm hvw') (sub_nmem_comm hvD)
     (fun h => absurd h (bool_not_ne f))
   exact ⟨finalU i f u v w', ok2, by simp [finalU], frames_finalU i f u v w' huw', other i,
     Or.inl held2, Or.inl rfl⟩
@@ -589,7 +620,7 @@ lemma flying_stepR (hL : LengthsR A B K) (z : Fin 2) (a l x : ℝ) (k nZ nX : Co
   · -- the restart
     obtain ⟨ok1, end1⟩ := landR_ok (δ := δ) (A := A) z a l x k nZ nX dZ dX lX hxl'
     obtain ⟨l2, n2, d2, l2', ok2, end2, hxN', hbN', hn2, fr2⟩ :=
-      keepRunSelf_seg (δ := δ) hL z k x hrun nX dX lX hx nZ dZ l hxl' hl
+      keepRunSelf_seg (δ := δ) hL z k x hrun nX dX lX hx nZ dZ l hxl hl
     obtain ⟨ok3, end3⟩ := lookbw_self_ok (δ := δ) (A := A) z x lN k nX n2 dX lX d2 l2' hxN'
     rw [hn2, hr, show lN + (x - lN) * 1 = x by ring] at end3
     have hNx : lN - x ∉ K := sub_nmem_comm hxN
@@ -607,11 +638,10 @@ lemma flying_stepR (hL : LengthsR A B K) (z : Fin 2) (a l x : ℝ) (k nZ nX : Co
       exact live4
   -- read in flight
   have hxD := hL.cycle k hx hbN hxN hr
-  obtain ⟨p, hp1, hp2, hpx, g1, g2, g3⟩ := hL.exists_generic k hal ha hl hx (sub_nmem_comm hxl)
-    (sub_nmem_comm hxN) (sub_nmem_comm hxD)
+  obtain ⟨p, hp1, hp2, hp, hpx, g1, g2, g3⟩ := hL.pick k hal ha hl hx hl hbN
+    (hL.dest k hxN hx hbN) (sub_nmem_comm hxl) (sub_nmem_comm hxN) (sub_nmem_comm hxD)
   have hpx' : p ≠ x := ne_of_sub_nmem hpx
-  have hp : B p := hL.between ha hl hp1.le hp2.le
-  have hDb : B (x + (p - x) * lamU A k |p - x|) := hL.dest k hpx' hp hx
+  have hDb : B (x + (p - x) * lamU A k |p - x|) := hL.dest k hpx hp hx
   obtain ⟨ok, hend⟩ := read_ok (δ := δ) (A := A) z a l x p k nZ nX dZ dX lX hal hxl' hpx'
     hp1.le hp2.le
   have hmem : (z, Event.em) ∈ readSeg z k p x := by simp [readSeg]
@@ -698,15 +728,14 @@ lemma frames_escapeOffSeg (o : Fin 2) (κ : Colour) (u p q : ℝ) (hqp : q ≠ p
 /-- The escape, from any point of the walk where the walker has the colour the
 frozen robot writes. -/
 lemma escape_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP : ℝ)
-    (hu : B u) (hw : B w) (hwu : w - u ∉ K) {p q : ℝ} (nQ : Colour) (dQ lQ : ℝ)
-    (hp : B p) (hpu : p - u ∈ K) (hq1 : min w u < q) (hq2 : q < max w u) (hqp : q - p ∉ K)
-    (hk : ncU A (!f) |q - p| = !f) (hK : lamU A (!f) |q - p| ∈ K) :
+    (hu : B u) (_hw : B w) (hwu : w - u ∉ K) {p q : ℝ} (nQ : Colour) (dQ lQ : ℝ)
+    (hp : B p) (hpu : p - u ∈ K) (hq : B q) (hq1 : min w u < q) (hq2 : q < max w u)
+    (hqp : q - p ∉ K) (hk : ncU A (!f) |q - p| = !f) (hK : lamU A (!f) |q - p| ∈ K) :
     ProgressR δ A B K o (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨p, !f, .look, nQ, dQ, lQ⟩) := by
   have hwp : w - p ∉ K := by
     rw [show w - p = (w - u) + -(p - u) by ring]
     exact add_nmem hwu (K.neg_mem hpu)
   have hqp' : q ≠ p := ne_of_sub_nmem hqp
-  have hq : B q := hL.between hw hu hq1.le hq2.le
   have h0 := hL.keep_ne_zero hqp' hq hp hk
   have hDu : p + (q - p) * lamU A (!f) |q - p| - u ∉ K := by
     rw [show p + (q - p) * lamU A (!f) |q - p| - u = (q - p) * lamU A (!f) |q - p| + (p - u) by
@@ -717,7 +746,7 @@ lemma escape_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (l
   refine ⟨escapeOffSeg A o (!f) u p q, ok, by simp [escapeOffSeg],
     frames_escapeOffSeg o (!f) u p q hqp', other o, ?_, Or.inl rfl⟩
   rw [hend, hk, cfg2_swap o]
-  exact Or.inr ⟨p, _, u, !f, !f, !f, _, u, u, rfl, hp, hL.dest (!f) hqp' hq hp, hu,
+  exact Or.inr ⟨p, _, u, !f, !f, !f, _, u, u, rfl, hp, hL.dest (!f) hqp hq hp, hu,
     ne_add_mul hqp'.symm h0, sub_nmem_comm hDu⟩
 
 /-- A length of `K` read at an offset outside `K`, as a signed move. -/
@@ -732,7 +761,7 @@ flip in place or a move by a length of `K` keeps it at an offset of `K` from `u`
 the four exits of `WalkR` lead to a flight or a held form. -/
 lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP : ℝ)
     (hu : B u) (hw : B w) (hwu : w - u ∉ K) {p : ℝ} {c : Colour}
-    (hwalk : WalkR A B K f u w p c) :
+    (hwalk : WalkR A B B K f u w p c) :
     ∀ (nQ : Colour) (dQ lQ : ℝ), B p → p - u ∈ K →
       ProgressR δ A B K o (cfg2 o ⟨w, f, .ew, !f, u, lP⟩ ⟨p, c, .look, nQ, dQ, lQ⟩) := by
   have hwp_of : ∀ {p : ℝ}, p - u ∈ K → w - p ∉ K := fun {p} hp => by
@@ -753,7 +782,7 @@ lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP 
     refine ⟨flyOffSeg A o f w u p, ok, by simp [flyOffSeg], frames_flyOffSeg o f w u p hwp',
       other o, ?_, Or.inl rfl⟩
     rw [hend, hn, cfg2_swap o]
-    exact Or.inr ⟨p, _, u, !f, !f, !f, _, u, u, rfl, hp, hL.dest f hwp' hw hp, hu,
+    exact Or.inr ⟨p, _, u, !f, !f, !f, _, u, u, rfl, hp, hL.dest f hwp hw hp, hu,
       ne_add_mul hwp'.symm h0, sub_nmem_comm hDu⟩
   | launch p hK hk =>
     -- the walker moves by a fraction of `K`, keeping the frozen robot's new colour
@@ -770,7 +799,7 @@ lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP 
       rw [show u - (p + (w - p) * lamU A (!f) |w - p|) =
         (w - p) * (-lamU A (!f) |w - p|) + -(p - u) by ring]
       exact affine_nmem hwp (K.neg_mem hK) (neg_ne_zero.mpr h0) (K.neg_mem hpu)
-    exact held_plus_stepR hL o w u _ f (!f) lP _ _ hw hu (hL.dest (!f) hwp' hw hp)
+    exact held_plus_stepR hL o w u _ f (!f) lP _ _ hw hu (hL.dest (!f) hwp hw hp)
       (hL.cycle (!f) hw hp hwp h1) huD hwu'.symm
   | hold p c hK hn h0 h2 h1 hr =>
     -- the walker moves by a fraction of `K` in `(0, 2)` and ends with colour `f`:
@@ -782,7 +811,7 @@ lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP 
     rw [hn] at end1
     refine ProgressR.prepend _ ok1 (frames_cycleU _ _ _ _ hwp') ?_
     rw [end1]
-    have hD : B (p + (w - p) * lamU A c |w - p|) := hL.dest c hwp' hw hp
+    have hD : B (p + (w - p) * lamU A c |w - p|) := hL.dest c hwp hw hp
     have hwD : w - (p + (w - p) * lamU A c |w - p|) ∉ K := hL.cycle c hw hp hwp h1
     refine held_minus_stepR hL o w u _ f f lP _ _ hw hu hD hwD ?_
     set s := lamU A c |w - p|
@@ -814,11 +843,11 @@ lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP 
         (w - u) * ((1 - s) * T * R - 1) + ((m - (p - u) * (1 - s) * T) * R + m₂) by
         linear_combination he₂ + R * he]
       exact key _ (K.mul_mem (K.mul_mem h1s hT) hR) hk2 _ (K.add_mem (K.mul_mem hm' hR) hm₂)
-  | escape p q hq hqp hk hK =>
+  | escape p q hqB hq hqp hk hK =>
     -- the frozen robot takes off; the walker reads it in flight and takes off first
     intro nQ dQ lQ hp hpu
     obtain ⟨hq1, hq2⟩ := between_of_mul_neg hq
-    exact escape_stepR hL o u w f lP hu hw hwu nQ dQ lQ hp hpu hq1 hq2 hqp hk hK
+    exact escape_stepR hL o u w f lP hu hw hwu nQ dQ lQ hp hpu hqB hq1 hq2 hqp hk hK
   | step p c hcont _ ih =>
     intro nQ dQ lQ hp hpu
     have hwp := hwp_of hpu
@@ -830,7 +859,7 @@ lemma walk_stepR (hL : LengthsR A B K) (o : Fin 2) (u w : ℝ) (f : Colour) (lP 
     obtain ⟨ok1, end1⟩ := cycleU_ok (δ := δ) (A := A) o w u p f c nQ lP dQ lQ hwp' h1
     refine ProgressR.prepend _ ok1 (frames_cycleU _ _ _ _ hwp') ?_
     rw [end1]
-    refine ih _ _ _ (hL.dest c hwp' hw hp) ?_
+    refine ih _ _ _ (hL.dest c hwp hw hp) ?_
     rw [show p + (w - p) * lamU A c |w - p| - u = (p - u) + (w - p) * lamU A c |w - p| by ring]
     refine K.add_mem hpu ?_
     rcases hcont with h | ⟨-, h⟩
@@ -850,7 +879,7 @@ lemma held_sminus_stepR (hL : LengthsR A B K) (i : Fin 2) (u w : ℝ) (f nQ : Co
   obtain ⟨w', hrun⟩ := hL.keepRun f (ne_of_sub_nmem huw) hu hw
   obtain ⟨hbw', huwK⟩ := hL.keepRun_nmem hrun hu hw huw
   obtain ⟨l1, n1, d1, l1', ok1, end1, huw', hw', hn', fr1⟩ :=
-    keepRunR_seg (δ := δ) hL i f u hrun f u lP hu nQ dQ lQ (ne_of_sub_nmem huw) hw
+    keepRunR_seg (δ := δ) hL i f u hrun f u lP hu nQ dQ lQ huw hw
   refine ProgressR.prepend l1 ok1 fr1 ?_
   rw [end1]
   by_cases h1 : lamU A f |u - w'| = 1
@@ -867,7 +896,7 @@ lemma held_sminus_stepR (hL : LengthsR A B K) (i : Fin 2) (u w : ℝ) (f nQ : Co
       (hL.walk f hu hw' ha hb huwK hab hn' h1 hna hla) (!f) u u hu
       (by rw [sub_self]; exact K.zero_mem)
   obtain ⟨ok2, held2⟩ := handoverR (δ := δ) (A := A) (B := B) (K := K) i u u w' f f n1 lP d1
-    l1' hu huwK hu hw' (hL.dest f huw' hu hw') hn' (sub_nmem_comm huwK)
+    l1' hu huwK hu hw' (hL.dest f huwK hu hw') hn' (sub_nmem_comm huwK)
     (sub_nmem_comm (hL.cycle f hu hw' huwK h1)) (fun h => absurd h (bool_not_ne f))
   exact ⟨finalU i f u u w', ok2, by simp [finalU], frames_finalU i f u u w' huw', other i,
     Or.inl held2, Or.inl rfl⟩
@@ -877,7 +906,7 @@ lemma held_s_stepR (hL : LengthsR A B K) (i : Fin 2) (u w : ℝ) (f nQ : Colour)
     (hrec : ∃ a b, B a ∧ B b ∧ a - b ∉ K ∧ ncU A f |a - b| = !f ∧ lamU A f |a - b| = 0) :
     ProgressR δ A B K i (cfg2 i ⟨u, f, .ew, !f, u, lP⟩ ⟨w, !f, .look, nQ, dQ, lQ⟩) := by
   have huw' : u ≠ w := ne_of_sub_nmem huw
-  have hDb := hL.dest (!f) huw' hu hw
+  have hDb := hL.dest (!f) huw hu hw
   by_cases hk : ncU A (!f) |u - w| = !f
   · -- it keeps its colour and takes off; the frozen robot lands where it stands
     have h0 := hL.keep_ne_zero huw' hu hw hk
@@ -968,7 +997,7 @@ lemma start_liveR (hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (hb
   have hd0K : d - 0 ∉ K := by rwa [sub_zero]
   have h0dK : 0 - d ∉ K := sub_nmem_comm hd0K
   have hbD : B (d * lamU A κ d) := by
-    have h := hL.dest κ hd.ne' hbd hb0
+    have h := hL.dest κ hd0K hbd hb0
     rwa [hx, show (0 : ℝ) + (d - 0) * lamU A κ d = d * lamU A κ d by ring] at h
   obtain ⟨ok, hend⟩ := look_bw_ok (δ := δ) (A := A) κ κ κ 0 d 0 0 d d h0d
   rw [hx] at hend
@@ -1033,8 +1062,8 @@ lemma start_liveR (hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (hb
   · exact absurd h' hd.ne'
   · exact h'
 
-lemma start_halveR (hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (hb0 : B 0)
-    (hbd : B d) (hdK : d ∉ K) (h1 : ncU A κ d = !κ ∧ lamU A κ d = 1 / 2)
+lemma start_halveR (_hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (_hb0 : B 0)
+    (hbd : B d) (hbm : B (d / 2)) (hb3 : B (3 * d / 4)) (hdK : d ∉ K) (h1 : ncU A κ d = !κ ∧ lamU A κ d = 1 / 2)
     (h2 : ncU A (!κ) (d / 2) = !(!κ) ∧ lamU A (!κ) (d / 2) = 1 / 2)
     (h3 : ncU A κ (d / 4) = !κ ∧ lamU A κ (d / 4) = 1 / 2) :
     ∃ pre : Seg, SegOK δ A (startAt κ d) pre ∧ (∀ e ∈ pre, UnitFrame (fun _ => 1) e) ∧
@@ -1043,8 +1072,6 @@ lemma start_halveR (hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (h
   have hst : startAt κ d = cfg2 1 ⟨d, κ, .look, κ, d, d⟩ ⟨0, κ, .look, κ, 0, 0⟩ :=
     cfg2_swap 0 _ _
   have hdm : d ≠ d / 2 := by intro h; linarith
-  have hbm : B (d / 2) := hL.between hb0 hbd (by rw [min_eq_left hd.le]; linarith)
-    (by rw [max_eq_right hd.le]; linarith)
   have hy : |d - d / 2| = d / 2 := by
     rw [show d - d / 2 = d / 2 by ring, abs_of_pos (by linarith)]
   obtain ⟨okF, endF⟩ := form_ok (δ := δ) (A := A) 1 d 0 κ κ κ d d 0 0 hd.ne'
@@ -1061,8 +1088,6 @@ lemma start_halveR (hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (h
     intro q hq y hy'
     rw [hy']
     exact rat_mul_nmem hdK q hq
-  have hb3 : B (3 * d / 4) := hL.between hb0 hbd (by rw [min_eq_left hd.le]; linarith)
-    (by rw [max_eq_right hd.le]; linarith)
   have hd4 : |d - 3 * d / 4| = d / 4 := by
     rw [show d - 3 * d / 4 = d / 4 by ring, abs_of_pos (by linarith)]
   refine ⟨formSeg A 1 κ d 0 ++ cycleU A (other 1) (!κ) d (d / 2), ?_,
@@ -1081,39 +1106,58 @@ lemma start_halveR (hL : LengthsR A B K) (κ : Colour) {d : ℝ} (hd : 0 < d) (h
 
 /-! ## The theorems -/
 
-theorem no_rendezvous_of_lengthsR (hX : 0 < X) (h0 : B 0) (hXB : B X) (hL : LengthsR A B K) :
+/-- The adversary from a start: some distance outside `K` between points of `B`,
+which is closed under halving and the like. -/
+theorem no_rendezvous_of_lengthsR' (h0 : B 0) (hstart : ∃ d, 0 < d ∧ d ∉ K ∧ B d)
+    (hscale : ∀ d, B d → B (d / 2) ∧ B (d / 4) ∧ B (3 * d / 4)) (hL : LengthsR A B K) :
     ¬ SolvesRendezvousUnitOne δ A := by
-  have hB : ∀ d, 0 ≤ d → d ≤ X → B d := fun d h1 h2 =>
-    hL.between h0 hXB (by rw [min_eq_left hX.le]; exact h1) (by rw [max_eq_right hX.le]; exact h2)
-  obtain ⟨d0, hd0, hd0K⟩ : ∃ d, d ∈ Set.Ioo 0 X ∧ d ∉ K := by
-    by_contra h
-    push_neg at h
-    have hc := hL.count.mono (fun d hd => h d hd)
-    rw [Cardinal.Real.Ioo_countable_iff] at hc
-    linarith
+  obtain ⟨d0, hd0', hd0K, hbd0⟩ := hstart
   have run : ∀ (κ : Colour) (d : ℝ), 0 < d → ∀ pre : Seg, SegOK δ A (startAt κ d) pre →
       (∀ e ∈ pre, UnitFrame (fun _ => 1) e) →
       (∃ i, LiveR A B K i (segEnd A (startAt κ d) pre)) → ¬ SolvesRendezvousUnitOne δ A :=
     fun κ d hd pre ok fr live =>
       not_unitOne_of_steps_pre (fun c => ∃ i, LiveR A B K i c) _ (initial_startAt κ hd) pre ok
         fr live (live_stepsR hL)
-  by_cases hS : ∃ d κ, 0 < d ∧ d ≤ X ∧ d ∉ K ∧ ¬ (ncU A κ d = !κ ∧ lamU A κ d = 1 / 2)
-  · obtain ⟨d, κ, hd, hdX, hdK, hnh⟩ := hS
-    obtain ⟨pre, ok, fr, live⟩ := start_liveR (δ := δ) hL κ hd h0 (hB d hd.le hdX) hdK hnh
+  by_cases hS : ∃ d κ, 0 < d ∧ B d ∧ d ∉ K ∧ ¬ (ncU A κ d = !κ ∧ lamU A κ d = 1 / 2)
+  · obtain ⟨d, κ, hd, hbd, hdK, hnh⟩ := hS
+    obtain ⟨pre, ok, fr, live⟩ := start_liveR (δ := δ) hL κ hd h0 hbd hdK hnh
     exact run κ d hd pre ok fr live
   · push_neg at hS
-    have hd0' : 0 < d0 := hd0.1
     have h2 : d0 / 2 ∉ K := by
       have := rat_mul_nmem hd0K (1 / 2) (by norm_num)
       rwa [show ((1 / 2 : ℚ) : ℝ) * d0 = d0 / 2 by push_cast; ring] at this
     have h4 : d0 / 4 ∉ K := by
       have := rat_mul_nmem hd0K (1 / 4) (by norm_num)
       rwa [show ((1 / 4 : ℚ) : ℝ) * d0 = d0 / 4 by push_cast; ring] at this
-    obtain ⟨pre, ok, fr, live⟩ := start_halveR (δ := δ) hL false hd0' h0
-      (hB d0 hd0'.le hd0.2.le) hd0K (hS d0 false hd0' hd0.2.le hd0K)
-      (hS (d0 / 2) (!false) (by linarith) (by linarith [hd0.2]) h2)
-      (hS (d0 / 4) false (by linarith) (by linarith [hd0.2]) h4)
+    obtain ⟨hb2, hb4, hb34⟩ := hscale d0 hbd0
+    obtain ⟨pre, ok, fr, live⟩ := start_halveR (δ := δ) hL false hd0' h0 hbd0 hb2 hb34 hd0K
+      (hS d0 false hd0' hbd0 hd0K) (hS (d0 / 2) (!false) (by linarith) hb2 h2)
+      (hS (d0 / 4) false (by linarith) hb4 h4)
     exact run false d0 hd0' pre ok fr live
+
+/-- The same with a convex set of positions containing `[0, X]`. -/
+theorem no_rendezvous_of_lengthsR (hX : 0 < X) (h0 : B 0) (hXB : B X)
+    (hbet : ∀ {a b p : ℝ}, B a → B b → min a b ≤ p → p ≤ max a b → B p)
+    (hL : LengthsR A B K) : ¬ SolvesRendezvousUnitOne δ A := by
+  have hB : ∀ d, 0 ≤ d → d ≤ X → B d := fun d h1 h2 =>
+    hbet h0 hXB (by rw [min_eq_left hX.le]; exact h1) (by rw [max_eq_right hX.le]; exact h2)
+  obtain ⟨d0, hd0, hd0K⟩ : ∃ d, d ∈ Set.Ioo 0 X ∧ d ∉ K := by
+    by_contra h
+    push_neg at h
+    have hc := hL.count.mono (fun d hd => h d hd)
+    rw [Cardinal.Real.Ioo_countable_iff] at hc
+    linarith
+  refine no_rendezvous_of_lengthsR' h0 ⟨d0, hd0.1, hd0K, hB d0 hd0.1.le hd0.2.le⟩ ?_ hL
+  intro d hd
+  rcases le_total 0 d with h | h
+  · have hb : ∀ q, 0 ≤ q → q ≤ d → B q := fun q h1 h2 =>
+      hbet h0 hd (by rw [min_eq_left h]; exact h1) (by rw [max_eq_right h]; exact h2)
+    exact ⟨hb _ (by linarith) (by linarith), hb _ (by linarith) (by linarith),
+      hb _ (by linarith) (by linarith)⟩
+  · have hb : ∀ q, d ≤ q → q ≤ 0 → B q := fun q h1 h2 =>
+      hbet h0 hd (by rw [min_eq_right h]; exact h1) (by rw [max_eq_left h]; exact h2)
+    exact ⟨hb _ (by linarith) (by linarith), hb _ (by linarith) (by linarith),
+      hb _ (by linarith) (by linarith)⟩
 
 /-! ## Entries from a countable field -/
 
@@ -1204,18 +1248,24 @@ theorem no_rendezvous_of_field_stepoff_near (hX : 0 < X) (hK : (K : Set ℝ).Cou
   have he : ∀ κ {a b : ℝ}, Box X a → Box X b → a - b ∉ K →
       lamU A κ |a - b| ∈ K ∨ |a - b| * lamU A κ |a - b| ∈ K :=
     fun κ _ _ ha hb h => hent κ _ (pos_dist (ne_of_sub_nmem h)) (ha.dist hb) (habs h)
-  refine no_rendezvous_of_lengthsR (B := Box X) (K := K) hX ⟨le_rfl, hX.le⟩ ⟨hX.le, le_rfl⟩
-    ⟨fun {_ _ _} ha hb h1 h2 => Box.of_between ha hb h1 h2,
-      fun κ {_ _} huw hu' hw => hw.combo hu' (hu κ huw hu' hw).1 (hu κ huw hu' hw).2,
-      hK, fun κ ℓ hℓ => ?_,
+  have hlev : ∀ (κ : Colour) (ℓ : ℝ), ℓ ∉ K →
+      {x | ∃ a b, a ≠ b ∧ Box X a ∧ Box X b ∧ |a - b| = x ∧ x * lamU A κ x = ℓ}.Countable := by
+    intro κ ℓ hℓ
+    refine (level_of_entryR hK hℓ (P := fun x => 0 < x ∧ x ≤ X)
+      (fun x hx hxK => hent κ x hx.1 hx.2 hxK)).mono ?_
+    rintro x ⟨a, b, hab, ha, hb, rfl, h⟩
+    exact ⟨⟨pos_dist hab, ha.dist hb⟩, h⟩
+  have hbet : ∀ {a b p : ℝ}, Box X a → Box X b → min a b ≤ p → p ≤ max a b → Box X p :=
+    fun ha hb h1 h2 => Box.of_between ha hb h1 h2
+  refine no_rendezvous_of_lengthsR (B := Box X) (K := K) hX ⟨le_rfl, hX.le⟩ ⟨hX.le, le_rfl⟩ hbet
+    ⟨pick_of_between hbet hK hlev,
+      fun κ {_ _} huw hu' hw => hw.combo hu' (hu κ (ne_of_sub_nmem huw) hu' hw).1
+        (hu κ (ne_of_sub_nmem huw) hu' hw).2,
+      hK, hlev,
       fun κ {_ _} ha hb h h1 => res_of_entryR h (he κ ha hb h) h1,
       fun κ {_ _} ha hb h => sym_of_entryR h (he κ ha hb h), he,
       fun κ {a b c d} ha hb hc hd hab hcd hn hr hn' hs => ?_,
       fun κ {_ _} hab _ _ => (reach_noSR_of_solves hsolve (pos_dist hab)).1 κ⟩ hsolve
-  · refine (level_of_entryR hK hℓ (P := fun x => 0 < x ∧ x ≤ X)
-      (fun x hx hxK => hent κ x hx.1 hx.2 hxK)).mono ?_
-    rintro x ⟨a, b, hab, ha, hb, rfl, h⟩
-    exact ⟨⟨pos_dist hab, ha.dist hb⟩, h⟩
   · have hab' := ne_of_sub_nmem hab
     have hK' := hstep κ _ _ (pos_dist hab') (ha.dist hb) (habs hab)
       (pos_dist (ne_of_sub_nmem hcd)) (hc.dist hd) (habs hcd) hn hr hn' hs
@@ -1247,29 +1297,36 @@ theorem no_rendezvous_of_field_walk (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hwalk : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      WalkR A (fun _ => True) K κ 0 x 0 (!κ)) :
+      WalkR A (fun _ => True) (fun _ => True) K κ 0 x 0 (!κ)) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
   have he : ∀ κ {a b : ℝ}, a - b ∉ K →
       lamU A κ |a - b| ∈ K ∨ |a - b| * lamU A κ |a - b| ∈ K :=
     fun κ _ _ h => hent κ _ (pos_dist (ne_of_sub_nmem h)) (abs_sub_nmem h)
-  refine no_rendezvous_of_lengthsR (B := fun _ => True) (K := K) (X := 1) one_pos trivial trivial
-    ⟨fun {_ _ _} _ _ _ _ => trivial, fun _ {_ _} _ _ _ => trivial, hK, fun κ ℓ hℓ => ?_,
+  have hlev : ∀ (κ : Colour) (ℓ : ℝ), ℓ ∉ K →
+      {x | ∃ a b, a ≠ b ∧ True ∧ True ∧ |a - b| = x ∧ x * lamU A κ x = ℓ}.Countable := by
+    intro κ ℓ hℓ
+    refine (level_of_entryR hK hℓ (P := fun x => 0 < x) (fun x hx hxK => hent κ x hx hxK)).mono ?_
+    rintro x ⟨a, b, hab, -, -, rfl, h⟩
+    exact ⟨pos_dist hab, h⟩
+  have hbet : ∀ {a b p : ℝ}, True → True → min a b ≤ p → p ≤ max a b → True :=
+    fun _ _ _ _ => trivial
+  exact no_rendezvous_of_lengthsR (B := fun _ => True) (K := K) (X := 1) one_pos trivial trivial
+    hbet
+    ⟨pick_of_between hbet hK hlev, fun _ {_ _} _ _ _ => trivial, hK, hlev,
       fun κ {_ _} _ _ h h1 => res_of_entryR h (he κ h) h1,
       fun κ {_ _} _ _ h => sym_of_entryR h (he κ h), fun κ {_ _} _ _ h => he κ h,
       fun κ {a b c d} _ _ _ _ hab hcd hn hr hn' hs =>
         (hwalk κ _ _ (pos_dist (ne_of_sub_nmem hab)) (abs_sub_nmem hab)
-          (pos_dist (ne_of_sub_nmem hcd)) (abs_sub_nmem hcd) hn hr hn' hs).of_dist rfl,
+          (pos_dist (ne_of_sub_nmem hcd)) (abs_sub_nmem hcd) hn hr hn' hs).of_dist rfl
+          (fun _ _ => ⟨trivial, trivial⟩),
       fun κ {_ _} hab _ _ => (reach_noSR_of_solves hsolve (pos_dist hab)).1 κ⟩ hsolve
-  refine (level_of_entryR hK hℓ (P := fun x => 0 < x) (fun x hx hxK => hent κ x hx hxK)).mono ?_
-  rintro x ⟨a, b, hab, -, -, rfl, h⟩
-  exact ⟨pos_dist hab, h⟩
 
 theorem no_rendezvous_fixedUnit_of_field_walk (hK : (K : Set ℝ).Countable)
     (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
     (hwalk : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
-      WalkR A (fun _ => True) K κ 0 x 0 (!κ)) :
+      WalkR A (fun _ => True) (fun _ => True) K κ 0 x 0 (!κ)) :
     ¬ SolvesRendezvousFixedUnit δ A :=
   fun h => no_rendezvous_of_field_walk hK hent hwalk h.unitOne
 
@@ -1304,7 +1361,7 @@ theorem no_rendezvous_of_field_escape (hK : (K : Set ℝ).Countable)
     exact ⟨h0, h2, (stepoff_ne_of_solves hsolve hx hr).2,
       fun {a b} _ _ hab => hr2 _ (pos_dist (ne_of_sub_nmem hab)) (abs_sub_nmem hab)⟩
   · have hz : |z - 0| = z := by rw [sub_zero, abs_of_pos hz0]
-    refine WalkR.escape 0 z ?_ (by rwa [sub_zero]) (by rw [hz]; exact hk) (by rw [hz]; exact hl)
+    refine WalkR.escape 0 z trivial ?_ (by rwa [sub_zero]) (by rw [hz]; exact hk) (by rw [hz]; exact hl)
     rw [sub_zero]
     exact mul_neg_of_neg_of_pos (by linarith) hz0
 
