@@ -78,7 +78,9 @@ fraction `1` allowed, unless some colour, on flipping, both stays at one distanc
 outside `K` and heads for the other robot at another;
 `RegularLights.no_rendezvous_of_field_stepoff` allows such a colour too, as long
 as the other colour steps off by a fraction of `K` wherever it heads for the
-other robot. `RegularLights.no_rendezvous_of_lattice` (in
+other robot, and `RegularLights.no_rendezvous_of_field_walk` as long as the
+robot of the other colour, which may first flip in place or move by lengths of
+`K`, ends this **walk** at one of three exits. `RegularLights.no_rendezvous_of_lattice` (in
 `RegularLights/Lattice.lean`) uses the opposite adversary, which measures only
 the distances `d / 2 ^ n`: an algorithm fails if, at those distances, colour
 `!κ` always flips and halves and colour `κ` always flips and stays or reaches,
@@ -253,7 +255,7 @@ frames").
 | `LatticeHalve.lean` | The same when the second colour may also halve, never at two consecutive distances `d / 2 ^ n`; fifteen rounds and their decision tree, **generated** by `proof/lattice_gen.py` (do not edit by hand). |
 | `LatticeCycles.lean` | Four patterns of period 3 at the distances `d / 2 ^ n`, both colours mixing `Stay`, `ToHalf` and `ToOther`; one round each, **generated** by `proof/lattice_cycles.py` (do not edit by hand). |
 | `LatticeCycles4.lean` | The same for 36 patterns of period 4 (6 169 lines, about a minute to build); **generated** by `proof/lattice_cycles.py --period 4` (do not edit by hand). |
-| `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the other colour does not step off by a fraction; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the step-off is `od_leave` modulo `K`. |
+| `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
 | `OrientedZones.lean` | Fixed frames: algorithms whose same-colour moves never reach the other robot. |
 | `OrientedRelay.lean` | Fixed frames: the relay where every reading flips and moves, and what a three-move solution would have to look like. |
@@ -641,7 +643,8 @@ the frozen robot takes off next. If it flips to `κ`, its keep-run towards the
 frozen robot multiplies the offset by factors of `K` of absolute value at most
 `1`, up to elements of `K` (`LengthsR.move_factor`, `LengthsR.keepRun_factor`),
 the step-off by `1 - s` with `|1 - s| < 1`, so it never comes back to the point
-modulo `K`: `od_leave` of `Fractions.lean`, modulo `K`. Corollaries:
+modulo `K`: `od_leave` of `Fractions.lean`, modulo `K`. In Lean this step-off is
+the walk of one step (`walkR_of_stepOff`, below). Corollaries:
 `no_rendezvous_of_field_stepoff_near` (fractions in `[0, 1]` up to `X`; the
 step-off then only needs `s ∈ K`), `no_rendezvous_of_rational_stepoff`,
 `no_rendezvous_of_quantized_stepoff` (the other colour takes no quantized step
@@ -651,6 +654,35 @@ point can only step off by a fixed length (or, at every distance, flips
 without the range conditions). `proof/reach_check.py` runs the adversary on the
 octave tables that only these two theorems refute and checks `HeldR` and
 `FlyingK` exactly, the step-offs included.
+
+```lean
+theorem no_rendezvous_of_field_walk (hK : (K : Set ℝ).Countable)
+    (hent : ∀ κ x, 0 < x → x ∉ K → lamU A κ x ∈ K ∨ x * lamU A κ x ∈ K)
+    (hwalk : ∀ κ x y, 0 < x → x ∉ K → 0 < y → y ∉ K →
+      ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y = 0 →
+      WalkR A (fun _ => True) K κ x 0 (!κ)) :
+    ¬ SolvesRendezvousUnitOne δ A
+```
+
+Theorem 30(3) of the note: a step-off by lengths of `K`, through a walk. After the handover, the
+robot `A` that reached is frozen at `w`, writing `!κ` and owing a move onto `u`,
+where the other robot `M` stands with colour `!κ`. The adversary keeps `A`
+frozen while `M` reads it (it shows both colours) and **walks**: a flip in place
+or a move by a length of `K` keeps `M` in `u + K`, so `A` must not land yet. The
+inductive `WalkR A B K f w p c` (frozen robot at `w`, leaving `f`; walker at `p`
+with colour `c`) says that the walk ends at one of three exits, each a move by a
+fraction of `K`, which takes `M` out of `u + K`: `fly` (colour `f` flips by a
+fraction other than `0`: `M` takes off, then `A` lands, so they never stand
+together, `flyOffSeg`), `launch` (colour `!f` keeps: `M` moves, then `A` takes
+off, `held_plus_stepR`), `hold` (`M` ends with colour `f` after a fraction in
+`(0, 2)` other than `1`, `f`'s fractions in `[0, 2]`: a held form, by the factor
+argument above, `held_minus_stepR`). `walk_stepR` is the induction on `WalkR`;
+`WalkR.of_dist` moves the walk from `x` to any two robots at distance `x`. The
+exit left out is `!f` flipping and heading for `A` (they would cross with
+different colours); walks that never end are left out too, and are what a
+theorem with steps of shrinking fixed length still needs.
+`no_rendezvous_fixedUnit_of_field_walk` is the fixed-unit form;
+`no_rendezvous_of_field_stepoff` is now its corollary.
 
 ### The dyadic lattice (`Lattice.lean`)
 

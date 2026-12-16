@@ -48,7 +48,12 @@ off by a fraction of the field (in `(0, 2)` if it flips, the first colour's
 fractions then lying in `[0, 2]`; it is never `0` or `1`, since otherwise each
 colour would stay or reach at that distance): the robot standing on the point
 where the first one will land leaves it at an offset outside the field and does
-not come back to it modulo the field. Theorem 31
+not come back to it modulo the field. More generally
+(`RegularLights.no_rendezvous_of_field_walk`, case 3), that robot may first flip
+in place or move by lengths of the field while the first one is kept frozen, as
+long as this walk ends with a fraction of the field at one of three kinds of
+entries; what is left is a walk in which it flips with the frozen robot's new
+colour and heads for it, or one that never ends. Theorem 31
 (`RegularLights.no_rendezvous_of_lattice`) uses the opposite adversary, which
 measures only the distances `d / 2^n`: an algorithm fails if, at those
 distances, one colour always flips and halves and the other always flips and
@@ -64,7 +69,7 @@ step of fixed length has, or, at some distance, a move away from the other
 robot or past it by at least the distance; and, if its moves come from a
 countable field, a colour that, on flipping, stays at uncountably many
 distances and heads exactly for the other robot at uncountably many others,
-where the other colour does not always step off by a fraction. A search on
+where the walk of the other colour does not always end well. A search on
 quantized versions of such moves (`../proof/quantized_search.py`) refutes every
 table with up to four distance bands, and the theorems alone now refute them
 all; the lattice adversary of Theorem 31 refutes every such table with up to nine

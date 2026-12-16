@@ -144,8 +144,8 @@ Without the proviso the statement on which the proof rests is false. Another
 adversary, also checked in Lean, refutes every algorithm whose fractions other
 than $1$, or whose lengths of move, lie in a countable field such as
 $\mathbb{Q}$, whatever their range: steps of fixed length fail with fixed
-frames too. With \ToOther{} added, the same holds under the condition of the
-fixed-unit case, plus two where the robot that steps off flips: it does not
+frames too. With \ToOther{} added, the same holds under the step-off condition
+of the fixed-unit case, plus two where the robot that steps off flips: it does not
 head for the frozen robot, and, if it moves, no entry that keeps the colour
 heads for the other robot. For other moves, with rules that read both the side and the
 distance, the question is open.
@@ -208,7 +208,8 @@ the same with \ToOther, unless a colour, on flipping, both stays and heads for
   the other robot
   & impossible & \checkmark & Thm.~\ref{thm:reach} \\
 the same with such a colour, if there the other colour steps off by a
-  fraction of $K$
+  fraction of $K$, or by lengths of $K$ and then a fraction (a walk that ends
+  well)
   & impossible & \checkmark & Thm.~\ref{thm:stepoff} \\
 at the distances $d/2^n$, one colour flips and halves and the other flips and
   stays, reaches, or halves but not twice in a row; or four patterns of
@@ -226,7 +227,7 @@ the same with $10$ bands or more
   & open & -- & Sec.~\ref{sec:lattice} \\
 arbitrary algorithms; the simplest left out have a colour that, on flipping,
   stays at some distances and heads for the other robot at others, where the
-  other colour steps off by a fixed length
+  other colour steps off by a fixed length and its walk does not end well
   & open & -- & Sec.~\ref{sec:beyond} \\
 \midrule
 \multicolumn{4}{@{}l}{\itshape Fixed orientation, unit chosen at every Look (Definition~\ref{def:orient})} \\
@@ -254,7 +255,7 @@ the same with traps
 fractions other than $1$, or displacements, in a countable field $K$ such as
   $\mathbb{Q}$, any range; includes steps of fixed length
   & impossible & \checkmark & Thm.~\ref{thm:ofield} \\
-the same with \ToOther, under the condition of Thm.~\ref{thm:stepoff}; if
+the same with \ToOther, under the step-off condition of Thm.~\ref{thm:stepoff}(2); if
   the robot that steps off flips, it does not head for the frozen robot, and if
   it moves, no entry that keeps its colour heads for the other robot
   & impossible & \checkmark & Thm.~\ref{thm:oreach} \\
@@ -350,7 +351,8 @@ $\mathbb{Q}$, whatever the range of the fractions
 (Theorem~\ref{thm:field}), and even with \ToOther, as long as no colour, on
 flipping, both stays at some distance and heads for the other robot at another
 (Theorem~\ref{thm:reach}), or, where such a colour heads for the other robot,
-the other colour steps off by a fraction of the field
+the other colour steps off by a fraction of the field, or by lengths of the
+field followed by a fraction, as long as this walk ends well
 (Theorem~\ref{thm:stepoff}). A different adversary, which measures only the
 distances $d / 2^n$, refutes an algorithm in which, at those distances, one
 colour always flips and halves and the other always flips and stays, reaches,
@@ -363,8 +365,8 @@ distances, as a step of fixed length does, or, at some distance, move away
 from the other robot or past it by at least the distance; and, if its moves
 come from a countable field, it would need a colour that, on flipping, stays
 at uncountably many distances and heads exactly for the other robot at
-uncountably many others, where the other colour does not always step off by a
-fraction. Lean theorems refute every table with up to four distance bands that
+uncountably many others, where the walk of the other colour does not always
+end well. Lean theorems refute every table with up to four distance bands that
 has such a colour and quantized steps of fixed length
 (Section~\ref{sec:octave}), and the adversary of Theorem~\ref{thm:lattice}
 refutes every such table with up to nine bands by computation
@@ -399,8 +401,8 @@ code; without that case the kernel proves that such a solution needs a trap
 over unchanged: with fixed frames too, an algorithm fails when its fractions
 other than $1$, or its lengths of move, lie in a countable field, whatever
 their range, which covers steps of fixed length (Theorem~\ref{thm:ofield}),
-and, with \ToOther{} added, under the conditions of the fixed-unit case,
-with two more where the robot that steps off flips
+and, with \ToOther{} added, under the step-off conditions of the fixed-unit
+case, with two more where the robot that steps off flips
 (Theorem~\ref{thm:oreach}). For other moves the question is open, and Remark~\ref{rem:funnel} shows where
 the game stops.
 
@@ -1017,7 +1019,7 @@ file & content & lines \\
 \texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:threeMoves} & $510$ \\
 \texttt{Fractions.lean} & Theorem~\ref{thm:countable} & $1097$ \\
 \texttt{Lengths.lean} & Theorem~\ref{thm:field} & $784$ \\
-\texttt{LengthsReach.lean} & Theorems~\ref{thm:reach} and~\ref{thm:stepoff} & $1183$ \\
+\texttt{LengthsReach.lean} & Theorems~\ref{thm:reach} and~\ref{thm:stepoff} & $1381$ \\
 \texttt{Lattice.lean} & Theorem~\ref{thm:lattice}(1) & $424$ \\
 \texttt{LatticeHalve.lean} & Theorem~\ref{thm:lattice}(2), generated by \texttt{proof/lattice\_gen.py} & $1421$ \\
 \texttt{LatticeCycles.lean} & Theorem~\ref{thm:lattice}(3), generated by \texttt{proof/lattice\_cycles.py} & $721$ \\
@@ -1174,13 +1176,14 @@ range of the fractions (Theorem~\ref{thm:field}); this covers steps of fixed
 length. With \ToOther{} added, it still fails unless one colour, on flipping,
 both stays at some distances and heads for the other robot at others
 (Theorem~\ref{thm:reach}), and even then if, wherever that colour heads for the
-other robot, the other colour steps off by a fraction of the field
-(Theorem~\ref{thm:stepoff}). An adversary that measures only the distances
+other robot, the other colour steps off by a fraction of the field, or walks by
+lengths of the field to a suitable fraction (Theorem~\ref{thm:stepoff}). An adversary that measures only the distances
 $d/2^n$ handles some of the remaining cases, those where at these distances one
 colour always flips and halves and the other always flips and stays, reaches,
 or halves but never at two consecutive ones (Theorem~\ref{thm:lattice}). For other moves we prove the same under several
 hypotheses (Section~\ref{sec:beyond}). The general case, such a colour together
-with a step-off of fixed length for instance, is open.
+with a step-off of fixed length whose walk does not end well for instance, is
+open.
 
 \subsection{The model}
 
@@ -1945,10 +1948,33 @@ Theorem~\ref{thm:reach}. Suppose that one of the following holds.
   for the other robot, the fraction $s = \lambda_{\ov\kappa}(x)$ lies in $K$;
   if moreover $(\ov\kappa, x)$ flips, then $0 < s < 2$ and every fraction
   $\lambda_\kappa(z)$ that lies in $K$ at a generic $z$ lies in $[0, 2]$.
+\item At every generic $x$, $\lambda_\kappa(x) \in K$ or $g_\kappa(x) \in K$;
+  and, for each colour $\kappa$ with an entry that flips and stays at a
+  generic distance, at every generic $x$ where $(\kappa, x)$ flips and heads
+  for the other robot, the walk of $\ov\kappa$ from $x$ ends well.
 \end{enumerate}
 Then, for every $\delta$, $A$ does not solve rendezvous with a common known
 unit, and so not with fixed units either.
 \end{theorem}
+
+The \emph{walk} of $\ov\kappa$ from $x$ in case~3 is read off a robot frozen
+at the point $x$ while it leaves colour $\kappa$, which therefore shows both
+colours. A robot $P$ starts at $0$ with colour $\ov\kappa$. At a point $p$,
+with colour $c$, it reads the entry $(c, |x - p|)$, of fraction $\lambda$. If
+that entry flips and stays, or moves $P$ by a length of $K$ ($\lambda \notin
+K$), then $P$ takes the colour that the entry gives and goes on from $p + (x -
+p)\lambda$. Otherwise $\lambda \in K$, and the walk stops there. It \emph{ends
+well} if it stops, at an entry of one of these kinds:
+\begin{itemize}
+\item[(a)] an entry of $\kappa$ that flips, with $\lambda \neq 0$;
+\item[(b)] an entry of $\ov\kappa$ that keeps;
+\item[(c)] an entry after which $P$ has colour $\kappa$, with $0 < \lambda < 2$
+  and $\lambda \neq 1$, every fraction $\lambda_\kappa(z)$ that lies in $K$ at a
+  generic $z$ lying in $[0, 2]$.
+\end{itemize}
+The points of a walk lie in $K$, so its distances $|x - p|$ are all generic.
+The stops it excludes are an entry of $\ov\kappa$ that flips and heads for the
+frozen robot, and an entry of kind (c) without the conditions on $\lambda$.
 
 The condition bears only on a colour $\kappa$ that, on flipping, both stays and
 heads for the other robot, and only on the entries of the other colour at the
@@ -1962,7 +1988,10 @@ stay or reach at $x$, which Corollary~\ref{thm:fixed}(3) excludes. For the
 quantized moves of Section~\ref{sec:octave}, whose only rational fractions are
 $0$, $\frac12$ and $1$, the condition reads: wherever a colour that flips with
 \Stay{} somewhere flips with \ToOther, the other colour takes no quantized step;
-by Corollary~\ref{thm:fixed}(3) it then heads for the midpoint.
+by Corollary~\ref{thm:fixed}(3) it then heads for the midpoint. In case~2
+the walk stops at once, since $s \in K$, at an entry of kind (b) if it keeps
+and (c) if it flips; so case~3 contains case~2, and also lets the other colour
+step off by lengths of $K$, as long as its walk ends well.
 
 \begin{proof}
 The adversary is that of Theorem~\ref{thm:reach}, with one more step, in the
@@ -1991,18 +2020,35 @@ $w''$ of the keep-run towards $w'$, and the destination $D''$ from there, have
 offsets $(w' - u)t + m$ with $t, m \in K$ and $|t| < 1$. Then $u - w''$ and
 $u - D''$, of the form $(w' - u)(t - 1) + m$ with $t \neq 1$, are generic.
 
+In case~3 the robot on $u$ walks instead. The adversary keeps the robot at
+$w'$ frozen while the other one reads it from the points $p$ of the walk of
+$\ov f$ from $x$, placed with $u$ at $0$ and $w'$ at $x$. A flip in place, or a
+move by a length of $K$, keeps $p$ in $u + K$, so the frozen robot must not land
+yet. Since the walk ends well, the robot finally moves by a fraction $\lambda
+\in K$ with $\lambda \neq 0$, from $p$ to $D = p + (w' - p)\lambda$, and $D - u =
+(p - u) + (w' - p)\lambda$ is generic. At (a), the robot Looks and takes off for
+$D$, and then the frozen robot completes its move to $u$. A robot in flight is
+not settled at its position, so the two are not gathered, even if $p = u$; both
+now have colour $\ov f$, and the configuration is a flight. At (b), the robot
+completes its move, with the colour that the frozen robot is writing, and the
+frozen robot takes off: the held form again, as after a step-off that keeps. At
+(c), it has colour $f$, and the argument above applies with $w' - D = (w' -
+u)(1 - \lambda) + m$, $m \in K$, in place of $(w' - u)(1 - s)$.
+
 In case~1 all fractions lie in $[0, 1]$, so the conditions on the range hold.
 The rest of the proof is that of Theorem~\ref{thm:reach}.
 \end{proof}
 
 What the theorem leaves out is a colour that, on flipping, stays at some
-distances and heads for the other robot at others, where the other colour
-steps off by a length of $K$ (or, in case~2, flips without the conditions on
-the range). Staying or heading for the other robot there is excluded by
-Corollary~\ref{thm:fixed}(3), as noted above. With a step-off by a length the
-gap falls into $K$, and the adversaries that choose distances outside $K$ have
-nothing left to choose. The next section does the opposite: it
-measures distances on a lattice only.
+distances and heads for the other robot at others, where the walk of the other
+colour does not end well: at some point that robot flips with the colour the
+frozen robot is writing and heads for it, so that the two would cross with
+different colours; or it stops at an entry of kind (c) without the conditions
+on the range; or it never stops. The adversary cannot let the frozen robot land
+during a walk, since the gap would then fall into $K$, and the adversaries that
+choose distances outside $K$ would have nothing left to choose; and it cannot
+keep it frozen for ever in a fair execution. The next section does the
+opposite: it measures distances on a lattice only.
 
 \subsection{The dyadic lattice}\label{sec:lattice}
 
@@ -2076,8 +2122,9 @@ by \ToOther{} or $Q$, the algorithm fails
 may also move by \ToHalf{} or $q$, though not at two consecutive powers of $2$
 (\texttt{no\_rendezvous\_of\_lattice\_halve\_quantized}). At the other distances
 these steps have fixed length, and when colour $\kappa$ both stays and reaches,
-the step-off of Theorem~\ref{thm:stepoff} is by a length of $\mathbb{Q}$: this is
-the case that theorem leaves out. In the same way, a colour that keeps its
+the step-off of Theorem~\ref{thm:stepoff} is by a length of $\mathbb{Q}$: cases~1
+and~2 of that theorem leave it out, and case~3 covers it only where the walk
+ends well. In the same way, a colour that keeps its
 colour with the step $q$ in some band keeps and halves at every power of $2$ of
 that band, so Lemma~\ref{lem:chain} refutes it.
 
@@ -2207,8 +2254,8 @@ distances where hypotheses hold, and moves outside $[0, 2)$ can bring a robot
 back, alone, to the destination of a frozen one. Theorems~\ref{thm:field},
 \ref{thm:reach} and~\ref{thm:stepoff} remove both obstacles when the fractions
 and lengths come from a countable field, unless a colour, on flipping, both
-stays and heads for the other robot, at distances where the other colour does
-not step off by a fraction. We have the following partial results, which
+stays and heads for the other robot, at distances where the walk of the other
+colour does not end well. We have the following partial results, which
 assume no countability. Say that colour $\kappa$ \emph{flips up to $x$} if every entry
 $(\kappa, y)$ with $0 < y \le x$ flips.
 
@@ -2304,8 +2351,8 @@ a common known unit would have all of the following:
 \item for every countable subfield $K$ of $\mathbb{R}$, an entry at a
   distance outside $K$ whose fraction and length are not in $K$, or a colour
   that, on flipping, stays at one distance outside $K$ and heads for the other
-  robot at another, $x$, where the other colour does not step off as
-  Theorem~\ref{thm:stepoff} requires. If all its fractions and lengths lie in
+  robot at another, $x$, where the walk of the other colour does not end well
+  (Theorem~\ref{thm:stepoff}(3)). If all its fractions and lengths lie in
   one countable field, as when they are rational, this means a colour that, on
   flipping, stays at uncountably many distances and heads exactly for the
   other robot at uncountably many others; with fractions in $[0, 1]$, the
@@ -2323,9 +2370,10 @@ and~\ref{thm:stepoff} get round it with a start distance outside a countable
 field, except when a robot heads exactly for a frozen robot that stays and
 that robot can only step off by a fixed length (staying, or heading for the
 other robot, is excluded by Corollary~\ref{thm:fixed}(3), since the first robot
-reaches at that distance). So the simplest algorithms not covered have a colour that, on
-flipping, stays at some distances and heads for the other robot at others,
-where the other colour moves by a fixed length. Section~\ref{sec:octave}
+reaches at that distance), and its walk does not end well. So the simplest
+algorithms not covered have a colour that, on flipping, stays at some distances
+and heads for the other robot at others, where the other colour moves by a
+fixed length and its walk does not end well. Section~\ref{sec:octave}
 reports a search on a scale-invariant form of such algorithms, with steps of
 length $2^{\lfloor \log_2 x \rfloor}$ or half of it. With up to four bands,
 every table is now refuted by a theorem, the last ones by
@@ -2387,6 +2435,7 @@ Theorem~\ref{thm:reach}(2) & \texttt{no\_rendezvous\_of\_field\_reach} \\
 \quad quantized moves & \texttt{no\_rendezvous\_of\_quantized\_reach} \\
 Theorem~\ref{thm:stepoff}(1) & \texttt{no\_rendezvous\_of\_field\_stepoff\_near} \\
 Theorem~\ref{thm:stepoff}(2) & \texttt{no\_rendezvous\_of\_field\_stepoff} \\
+Theorem~\ref{thm:stepoff}(3) & \texttt{no\_rendezvous\_of\_field\_walk} \\
 \quad rational & \texttt{no\_rendezvous\_of\_rational\_stepoff} \\
 \quad quantized moves & \texttt{no\_rendezvous\_of\_quantized\_stepoff} \\
 Theorem~\ref{thm:lattice}(1) & \texttt{no\_rendezvous\_of\_lattice} \\
@@ -2465,14 +2514,19 @@ record of a colour that flips in place; the restart is in
 \texttt{flying\_stepR}, with the keep-run next to an idle robot
 (\texttt{keepRunSelf\_seg}) and the crossing up to the flight
 (\texttt{crossPre}); the frozen robot's take-off becomes a flight
-(\texttt{held\_plus\_stepR}); the step-off is \texttt{od\_leaveR}, called from
-\texttt{held\_sminus\_stepR}, with the factors modulo $K$ in
-\texttt{LengthsR.move\_factor} and \texttt{LengthsR.keepRun\_factor}. The
-hypotheses are \texttt{LengthsR}, with \texttt{stepoff} (the predicate
-\texttt{StepOff}) for the colour condition; Theorem~\ref{thm:reach} is the case
-where the premise of \texttt{stepoff} never holds. That a step-off is neither $0$
-nor $1$ comes from Corollary~\ref{thm:fixed}(3), as
-\texttt{stepoff\_ne\_of\_solves}. \texttt{Lattice.lean}
+(\texttt{held\_plus\_stepR}). The walk is the inductive predicate
+\texttt{WalkR}, whose constructors \texttt{fly}, \texttt{launch} and
+\texttt{hold} are the stops (a)--(c) and \texttt{step} the steps that go on;
+\texttt{walk\_stepR}, called from \texttt{held\_sminus\_stepR}, is the
+induction on it, with the take-off before the landing in \texttt{flyOffSeg} and
+the factors modulo $K$ in \texttt{LengthsR.move\_factor} and
+\texttt{LengthsR.keepRun\_factor}. The hypotheses are \texttt{LengthsR}, with
+\texttt{walk} for the colour condition; \texttt{WalkR.of\_dist} moves the walk
+from $x$ to any two robots at distance $x$. A step-off by a fraction is a walk
+of one step (\texttt{walkR\_of\_stepOff}), which gives cases~1 and~2, and
+Theorem~\ref{thm:reach} is the case where the premise of \texttt{walk} never
+holds. That a step-off is neither $0$ nor $1$ comes from
+Corollary~\ref{thm:fixed}(3), as \texttt{stepoff\_ne\_of\_solves}. \texttt{Lattice.lean}
 proves Theorem~\ref{thm:lattice}: its four rounds are \texttt{roundA} to
 \texttt{roundD}, each checked event by event with the positions
 \texttt{pt a b t} $= a + (b - a)t$, and its invariant is \texttt{LatIdle}.
@@ -2480,7 +2534,7 @@ proves Theorem~\ref{thm:lattice}: its four rounds are \texttt{roundA} to
 generated by \texttt{proof/\allowbreak lattice\_\allowbreak gen.py} from the
 search that found them, and Lean checks it like the rest.
 \texttt{LatticeCycles.lean}, generated by \texttt{proof/\allowbreak lattice\_\allowbreak cycles.py},
-proves case~3, one theorem per pattern (\texttt{no\_rendezvous\_of\_lattice\_period3\_SHH\_HSO},
+proves case~3, one theorem per pattern (\texttt{no\_\allowbreak rendezvous\_\allowbreak of\_\allowbreak lattice\_\allowbreak period3\_\allowbreak SHH\_\allowbreak HSO},
 \texttt{\_SHH\_HOS}, \texttt{\_SOH\_HHO}, \texttt{\_SHO\_HOH}, named by the moves of $\kappa$ and
 $\ov\kappa$ at $n \equiv 0, 1, 2$), with the invariant \texttt{LatIdle3}.
 \texttt{LatticeCycles4.lean}, generated by the same script with
@@ -4328,7 +4382,7 @@ Then, for every $\delta$, $A$ does not solve rendezvous with mirror frames, and
 so not with fixed frames either.
 \end{theorem}
 
-This is Theorem~\ref{thm:stepoff} with the side read as well, plus a
+This is Theorem~\ref{thm:stepoff}(1) and~(2) with the side read as well, plus a
 hypothesis on the entries of $\kappa$ that keep, needed only where the robot
 that steps off flips and moves. Corollary~\ref{thm:fixed}(3) is not available
 here, but a step-off that flips in place needs no hypothesis (step~(vi) of the
@@ -4452,8 +4506,8 @@ checked, one case of it as compiled code, to the fractions in $[0, 1]$ whose
 displacements take each nonzero value countably often.
 Theorem~\ref{thm:ofield} answers it, with no computation, for the fractions
 other than $1$ and the displacements that lie in a countable field, whatever
-their range, and Theorem~\ref{thm:oreach} adds \ToOther{} under the conditions
-of the fixed-unit case, with two more where the robot that steps off flips: it
+their range, and Theorem~\ref{thm:oreach} adds \ToOther{} under the step-off
+conditions of the fixed-unit case, with two more where the robot that steps off flips: it
 does not head for the frozen robot, and, if it moves, no entry that keeps heads
 for the other robot. For
 other moves, with rules that read both the side
@@ -5152,7 +5206,7 @@ only give the adversary more.
   length of move at countably many distances (Theorem~\ref{thm:countable}),
   for moves by fractions or lengths from a countable field, with \ToOther{}
   unless a colour, on flipping, both stays and heads for the other robot,
-  where the other colour does not step off by a fraction
+  where the walk of the other colour does not end well
   (Theorems~\ref{thm:field}, \ref{thm:reach} and~\ref{thm:stepoff}), for
   algorithms that, at the distances $d/2^n$, flip and halve in one colour and
   flip and stay, reach, or halve but not twice in a row, in the other, or that
