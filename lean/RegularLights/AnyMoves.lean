@@ -19,14 +19,19 @@ moves, unless some colour `c` has all of the following:
   uncountably many distances;
 * for some `r > 0`, countably many distances aside, wherever the other colour keeps
   itself at a distance below `r`, it moves by a length that it takes, while it keeps
-  itself, at uncountably many distances.
+  itself, at uncountably many distances;
+* on some interval of distances, countably many aside, the other colour moves by a
+  length that it takes, with the same next colour, at uncountably many distances.
 
 So an algorithm fails when its entries that change the colour move by fractions of the
 way from a countable set, or by lengths from a finite set, whatever its entries that
 keep the colour (`no_rendezvous_of_fractions_or_lengths`); when each colour, in every
 interval `(0, r)`, keeps itself and moves at uncountably many distances, by fractions
-from a countable set (`no_rendezvous_of_keep_fractions`); and when it always changes
-its colour on reading its own colour (`no_rendezvous_of_always_flips`).
+from a countable set (`no_rendezvous_of_keep_fractions`); when each colour takes each
+length of move other than `0` at countably many distances only and moves, in every
+interval, at uncountably many distances, whatever its fractions
+(`no_rendezvous_of_countable_lengths_any`); and when it always changes its colour on
+reading its own colour (`no_rendezvous_of_always_flips`).
 
 ## The forms
 
@@ -54,12 +59,14 @@ blind to the flight (`run_exit`). The run sees the flight of the frozen robot at
 good distance when it reads it there, with the colour of the flight: if it keeps the
 colour, it flies off (`s2_keep_at`); if it flips, it freezes on its way, and the other
 robot lands next to it with its old colour and runs there by lengths of `K`
-(`s2_flip_at`). The remaining case is `Dead`. For a colour that always flips it is
-never reached for good: the idle robot moves before the other one takes off, by
-lengths of `K` (`walk_K`), or to the midpoint (`snare_start`). And an astray run
-repeats a length when the other colour moves by finitely many lengths, each at
-uncountably many distances, while it flips (`Astray.repeats`); the algorithm then
-fails (`no_rendezvous_of_repeat`).
+(`s2_flip_at`). A run that is astray comes back to its start (`repeat_of_return`), or
+has its first colour again at another offset, where it reads the flight at every
+distance of an interval (`exists_dist_interval`). The remaining case is `Dead`. For a
+colour that always flips it is never reached for good: the idle robot moves before
+the other one takes off, by lengths of `K` (`walk_K`), or to the midpoint
+(`snare_start`). And an astray run repeats a length when the other colour moves by
+finitely many lengths, each at uncountably many distances, while it flips
+(`Astray.repeats`); the algorithm then fails (`no_rendezvous_of_repeat`).
 -/
 
 namespace RegularLights
@@ -1258,7 +1265,46 @@ lemma halts_of_solves (h : SolvesRendezvousUnitOne δ A) {x : ℝ} (hx : 0 < x) 
   by_contra hn
   exact no_rendezvous_of_endless_simple_run hx hn h
 
-/-- **Arbitrary moves.** Suppose that each colour `c` satisfies one of five
+/-- The distances from a point at offset `o` to the points between the offsets `0` and
+`β` fill an interval. -/
+lemma exists_dist_interval {o β : ℝ} (hβ : β ≠ 0) :
+    ∃ p q, 0 ≤ p ∧ p < q ∧ ∀ e, p < e → e < q → ∃ t ∈ Set.uIcc 0 β, |o - t| = e := by
+  have hc : ∀ a b : ℝ, ContinuousOn (fun t => |o - t|) (Set.uIcc a b) :=
+    fun a b => (continuous_const.sub continuous_id).abs.continuousOn
+  by_cases h : |o - 0| = |o - β|
+  · have ho : o = β / 2 := by
+      rw [sub_zero, abs_eq_abs] at h
+      rcases h with h | h
+      · exact absurd (by linarith : β = 0) hβ
+      · linarith
+    have hsub : Set.uIcc 0 (β / 2) ⊆ Set.uIcc 0 β := by
+      refine Set.uIcc_subset_uIcc Set.left_mem_uIcc ?_
+      rw [Set.mem_uIcc]
+      rcases lt_or_gt_of_ne hβ with h' | h'
+      · right; constructor <;> linarith
+      · left; constructor <;> linarith
+    refine ⟨0, |o - 0|, le_refl _, ?_, fun e he1 he2 => ?_⟩
+    · rw [sub_zero, ho]
+      exact abs_pos.2 fun h' => hβ (by linarith)
+    · obtain ⟨t, ht, hte⟩ := intermediate_value_uIcc (hc 0 (β / 2))
+        (show e ∈ Set.uIcc (|o - 0|) (|o - β / 2|) by
+          rw [ho, sub_self, abs_zero, Set.mem_uIcc]
+          right
+          exact ⟨he1.le, by rw [← ho]; exact he2.le⟩)
+      exact ⟨t, hsub ht, hte⟩
+  · refine ⟨min |o - 0| |o - β|, max |o - 0| |o - β|, le_min (abs_nonneg _) (abs_nonneg _),
+      min_lt_max.2 h, fun e he1 he2 => ?_⟩
+    obtain ⟨t, ht, hte⟩ := intermediate_value_uIcc (hc 0 β)
+      (show e ∈ Set.uIcc (|o - 0|) (|o - β|) by
+        rw [Set.mem_uIcc]
+        rcases le_total |o - 0| |o - β| with h' | h'
+        · rw [min_eq_left h'] at he1; rw [max_eq_right h'] at he2
+          left; exact ⟨he1.le, he2.le⟩
+        · rw [min_eq_right h'] at he1; rw [max_eq_left h'] at he2
+          right; exact ⟨he1.le, he2.le⟩)
+    exact ⟨t, ht, hte⟩
+
+/-- **Arbitrary moves.** Suppose that each colour `c` satisfies one of six
 conditions: there is no interval of distances on which, countably many distances
 aside, `c` flips in place; or there are countably many distances only where the snare
 of `c` is set and the run of the other colour from where it closes never ends; or,
@@ -1267,7 +1313,9 @@ wherever `c` flips in place; or finitely many lengths only are those by which th
 other colour moves, while it flips, at uncountably many distances; or every interval
 of distances `(0, r)` holds uncountably many distances where the other colour keeps
 itself and moves by a length that it takes, while it keeps itself, at countably many
-distances only. Then the algorithm
+distances only; or every interval of distances holds uncountably many distances where
+the other colour moves by a length that it takes, with the same next colour, at
+countably many distances only. Then the algorithm
 does not solve rendezvous, even when both robots measure distances in one common unit
 that the algorithm knows. The fraction of the way and the next colour are arbitrary
 functions of the colour and the distance: a robot may stay, step by a fixed length,
@@ -1278,8 +1326,10 @@ theorem no_rendezvous_of_no_snare
       ({x | 0 < x ∧ ncU A c x = c}.Countable ∧
         {x | 0 < x ∧ InPlace A c x ∧ ncU A (!c) x = !c}.Countable) ∨
       {s | ¬ {x | 0 < x ∧ ncU A (!c) x = c ∧ len A (!c) x = s}.Countable}.Finite ∨
-      ∀ r, 0 < r → ¬ {e | 0 < e ∧ e < r ∧ ncU A (!c) e = !c ∧
-        {y | 0 < y ∧ ncU A (!c) y = !c ∧ len A (!c) y = len A (!c) e}.Countable}.Countable) :
+      (∀ r, 0 < r → ¬ {e | 0 < e ∧ e < r ∧ ncU A (!c) e = !c ∧
+        {y | 0 < y ∧ ncU A (!c) y = !c ∧ len A (!c) y = len A (!c) e}.Countable}.Countable) ∨
+      ∀ p q, 0 ≤ p → p < q → ¬ {e | p < e ∧ e < q ∧
+        {y | 0 < y ∧ ncU A (!c) y = ncU A (!c) e ∧ len A (!c) y = len A (!c) e}.Countable}.Countable) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
   -- the lengths of move, and the distances of a length taken at countably many of them
@@ -1297,7 +1347,7 @@ theorem no_rendezvous_of_no_snare
   have hS : ∀ c, ∃ S : Set ℝ, S.Countable ∧ ∀ K : Subfield ℝ, (K : Set ℝ).Countable → S ⊆ K →
       (∀ s ∈ K, Φ s ⊆ K) → Tame A K c ∨ Flips A K c := by
     intro c
-    rcases h c with h | h | ⟨h1, h2⟩ | h | h
+    rcases h c with h | h | ⟨h1, h2⟩ | h | h | h
     · exact ⟨∅, Set.countable_empty, fun K _ _ _ => Or.inl fun hp => absurd hp h⟩
     · exact ⟨_, h, fun K _ hK _ => Or.inl fun _ x hx hxK ht =>
         hxK (hK ⟨hx, ht.1, fun n => (ht.2.2.1 n).1⟩)⟩
@@ -1341,6 +1391,38 @@ theorem no_rendezvous_of_no_snare
       · exact heK (hcl _ hl (Or.inr (Set.mem_iUnion.2 ⟨!c, Set.mem_iUnion.2 ⟨!c, hec, he0, hek, rfl⟩⟩)))
       · rw [hek] at hf
         exact bool_not_ne (!c) hf.symm
+    · -- the run comes back to its start, or sees the flight at a later phase
+      refine ⟨∅, Set.countable_empty, fun K hKc _ hcl => Or.inl fun _ x hx hxK ht => ?_⟩
+      obtain ⟨-, hhK, hast, hbl⟩ := ht
+      set β := x * lamU A (!c) x
+      have hR : ∀ c x, 0 < x → Reach A c x := fun c x hx => (reach_noSR_of_solves hsolve hx).1 c
+      have hE : SoloEndless A (β, !c) := fun n => (hast n).1
+      obtain ⟨n, hn1, hnc⟩ : ∃ n, 1 ≤ n ∧ (soloRun A (β, !c) n).2 = !c := by
+        obtain ⟨m, hm, -, hf⟩ := soloRun_flip hR hE 1
+        rcases Bool.eq_or_eq_not (soloRun A (β, !c) m).2 (!c) with h1 | h1
+        · exact ⟨m, hm, h1⟩
+        · refine ⟨m + 1, by omega, ?_⟩
+          rw [soloRun_succ]; unfold soloStep
+          show ncU A (soloRun A (β, !c) m).2 |(soloRun A (β, !c) m).1| = !c
+          rw [hf, h1, Bool.not_not]
+      by_cases hnb : (soloRun A (β, !c) n).1 = β
+      · obtain ⟨κ, s, hs⟩ := repeat_of_return hR hE hn1 (Prod.ext hnb hnc)
+        exact no_rendezvous_of_repeat hE hs hsolve
+      obtain ⟨p, q, hp, hpq, hI⟩ :=
+        exists_dist_interval (o := (soloRun A (β, !c) n).1) (nmem_ne_zero hhK)
+      obtain ⟨e, ⟨hep, heq, hec⟩, heK⟩ : ∃ e ∈ {e | p < e ∧ e < q ∧ {y | 0 < y ∧
+          ncU A (!c) y = ncU A (!c) e ∧ len A (!c) y = len A (!c) e}.Countable}, e ∉ K := by
+        by_contra hno
+        push_neg at hno
+        exact h p q hp hpq (hKc.mono hno)
+      obtain ⟨t, ht, hte⟩ := hI e hep heq
+      have he0 : 0 < e := lt_of_le_of_lt hp hep
+      have := hbl n hnc t ht (by rw [hte]; exact heK)
+      rw [hte] at this
+      rcases this with hl | ⟨h', -⟩
+      · exact heK (hcl _ hl (Or.inr (Set.mem_iUnion.2 ⟨!c, Set.mem_iUnion.2
+          ⟨ncU A (!c) e, hec, he0, rfl, rfl⟩⟩)))
+      · exact hnb h'
   choose S hSc hSs using hS
   obtain ⟨K, hK, hBK, hclo⟩ := exists_closed hΦc
     ((exc_countable A).union (Set.countable_iUnion hSc))
@@ -1389,8 +1471,8 @@ theorem no_rendezvous_of_keep_fractions {F : Set ℝ} (hF : F.Countable)
     (h : ∀ c x, 0 < x → ncU A c x = c → lamU A c x ≠ 0 → lamU A c x ∈ F)
     (hu : ∀ c r, 0 < r → ¬ {x | 0 < x ∧ x < r ∧ ncU A c x = c ∧ lamU A c x ≠ 0}.Countable) :
     ¬ SolvesRendezvousUnitOne δ A := by
-  refine no_rendezvous_of_no_snare fun c => Or.inr (Or.inr (Or.inr (Or.inr fun r hr hc =>
-    hu (!c) r hr (hc.mono ?_))))
+  refine no_rendezvous_of_no_snare fun c => Or.inr (Or.inr (Or.inr (Or.inr (Or.inl fun r hr hc =>
+    hu (!c) r hr (hc.mono ?_)))))
   rintro x ⟨hx, hxr, hk, hl0⟩
   refine ⟨hx, hxr, hk, (hF.image fun l => len A (!c) x / l).mono ?_⟩
   rintro y ⟨hy, hky, hly⟩
@@ -1401,6 +1483,25 @@ theorem no_rendezvous_of_keep_fractions {F : Set ℝ} (hF : F.Countable)
   refine ⟨_, h (!c) y hy hky hy0, ?_⟩
   show len A (!c) x / lamU A (!c) y = y
   rw [← hly']; field_simp
+
+/-- **Countably repeated lengths, any fractions.** Suppose that each colour takes each
+length of move other than `0` at countably many distances only, and that it moves, in
+every interval of distances, at uncountably many distances. Then the algorithm does not
+solve rendezvous, whatever its fractions: it may move away from the other robot or past
+it, by any amount. -/
+theorem no_rendezvous_of_countable_lengths_any
+    (hlevel : ∀ κ (ℓ : ℝ), ℓ ≠ 0 → {x | 0 < x ∧ x * lamU A κ x = ℓ}.Countable)
+    (hmove : ∀ κ p q, 0 ≤ p → p < q → ¬ {x | p < x ∧ x < q ∧ lamU A κ x ≠ 0}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A := by
+  refine no_rendezvous_of_no_snare fun c => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    fun p q hp hpq hc => hmove (!c) p q hp hpq (hc.mono ?_)))))
+  rintro x ⟨hpx, hxq, hl0⟩
+  have hx : 0 < x := lt_of_le_of_lt hp hpx
+  have hlen : ∀ y, 0 < y → len A (!c) y = y * lamU A (!c) y := fun y hy => by
+    unfold len; rw [abs_of_pos hy]
+  refine ⟨hpx, hxq, (hlevel (!c) (x * lamU A (!c) x) (mul_ne_zero hx.ne' hl0)).mono ?_⟩
+  rintro y ⟨hy, -, hly⟩
+  exact ⟨hy, by rw [← hlen y hy, hly, hlen x hx]⟩
 
 /-- **No keeps.** An algorithm that always changes its colour on reading its own
 colour, at all distances but countably many, does not solve rendezvous, whatever its

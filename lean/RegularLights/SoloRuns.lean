@@ -15,6 +15,8 @@ next to it. `soloRun` gives its offset and its colour after each cycle.
   frozen at such a phase, while the other one runs along the same orbit.
 * `Astray.repeats`: a run that is astray (`Astray`) repeats a length, when its colour
   moves by finitely many lengths of `K` while it flips at the distances outside `K`.
+  An endless run that comes back to its start repeats a length too
+  (`repeat_of_return`).
 * `no_rendezvous_of_swap`: the swap game (`Swap`, `SwapStep`). The running robot may
   stop at any entry of its run that changes its colour, unless it stands there on the
   destination of the frozen robot: it Looks, and the frozen robot completes its move.
@@ -186,6 +188,24 @@ lemma Astray.repeats (hR : ∀ c x, 0 < x → Reach A c x) {c : Colour} {β : �
   refine ⟨s, fun N => ?_⟩
   obtain ⟨k, hk, hNk⟩ := (Set.infinite_coe_iff.1 hs).exists_gt N
   exact ⟨f k, hNk.le.trans (hf1 k), hf2 k, hf3 k, congrArg Subtype.val hk⟩
+
+/-- A run that comes back to its start is periodic. -/
+lemma soloRun_periodic {p : ℝ × Colour} {n : ℕ} (h : soloRun A p n = p) (k m : ℕ) :
+    soloRun A p (m + n * k) = soloRun A p m := by
+  have hp : Function.IsPeriodicPt (soloStep A) n p := h
+  unfold soloRun
+  rw [Function.iterate_add_apply, (hp.mul_const k).eq]
+
+/-- An endless run that comes back to its start repeats a length. -/
+lemma repeat_of_return (hR : ∀ c x, 0 < x → Reach A c x) {p : ℝ × Colour} (hE : SoloEndless A p)
+    {n : ℕ} (hn : 1 ≤ n) (h : soloRun A p n = p) :
+    ∃ κ s, ∀ N, ∃ j, N ≤ j ∧ Beat A p κ s j := by
+  obtain ⟨m, -, -, hf⟩ := soloRun_flip hR hE 0
+  refine ⟨(soloRun A p m).2, len A (soloRun A p m).2 (soloRun A p m).1,
+    fun N => ⟨m + n * N, by nlinarith, ?_⟩⟩
+  unfold Beat
+  rw [soloRun_periodic h]
+  exact ⟨rfl, hf, rfl⟩
 
 /-! ## The swap game -/
 
