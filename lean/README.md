@@ -131,8 +131,9 @@ theorem no_rendezvous_of_continuous_lengths
 All five theorems are cases of
 `RegularLights.no_rendezvous_of_no_snare`, which says what a solution would need: a
 colour `c` that flips in place on a whole interval of distances; at uncountably many
-distances, its *snare* (in the simplest case, `c` flips in place at `x`, the other colour
-flips and halves at `x`, and `c` flips and reaches at `x / 2`), after which one robot,
+distances, with uncountably many lengths, its *snare* (in the simplest case, `c` flips in
+place at `x`, the other colour flips and halves at `x`, and `c` flips and reaches at
+`x / 2`), after which one robot,
 alone next to the other one frozen, moves for ever without reaching it (an endless *solo
 run*); keeps, of `c`, or of the other colour where `c` flips in place; and, at entries of
 the other colour that change the colour, infinitely many lengths of move, each at
@@ -988,9 +989,11 @@ colour `c` satisfies one of six conditions.
 
 1. `¬ Plateau A c`: there is no interval in which `c` flips in place at all distances but
    countably many.
-2. `{x | 0 < x ∧ Snare A c x ∧ SoloEndless A (x * lamU A (!c) x, !c)}` is countable: the
-   snare of `c` is set at countably many distances only where the solo run of the other
-   colour, from the point where the snare closes, never ends.
+2. `(fun x => x * lamU A (!c) x) '' {x | 0 < x ∧ Snare A c x ∧ SoloEndless A (x * lamU A (!c) x, !c)}`
+   is countable: at the distances where the snare of `c` is set and the solo run of the
+   other colour, from the point where the snare closes, never ends, that point is at
+   countably many offsets only (the length `h` by which the other colour moves there).
+   Then these offsets lie in `K`, and a bad snare needs `h ∉ K`.
 3. Countably many distances aside, `c` flips, and the other colour flips too where `c`
    flips in place.
 4. Finitely many lengths only are each taken at uncountably many distances by entries of
@@ -1076,8 +1079,8 @@ distances of the field only.
 
 For algorithms with other moves the question is open in general: a solution
 would need fractions outside `[0, 1]` at arbitrarily small distances
-(`Convex.lean`); a colour that flips in place on an interval, whose snare is set at
-uncountably many distances with an endless solo run after it, and keeps, while the other
+(`Convex.lean`); a colour that flips in place on an interval, whose snare is set, with
+an endless solo run after it, with uncountably many lengths `h`, and keeps, while the other
 colour, at the entries that change the colour, moves by infinitely many lengths, each at
 uncountably many distances, and keeps of the other colour close to `0` by countably
 many lengths, and moves of the other colour on some interval by countably many lengths
@@ -1100,7 +1103,7 @@ distance in `(0, x]`.
 | `no_rendezvous_of_no_halve_flip` (`FixedUnit.lean`) | no entry both flips and heads for the midpoint |
 | `no_rendezvous_of_endless_keep_run` | from some distance, a robot alone keeps its colour for ever |
 | `no_rendezvous_of_convex_near` (`Convex.lean`) | up to some `X`, every same-colour move has `0 ≤ λ ≤ 1` |
-| `no_rendezvous_of_no_snare` (`AnyMoves.lean`) | for each colour: no interval where it flips in place at almost every distance; or its snare is set, with an endless solo run after it, at countably many distances; or it almost always flips, and so does the other colour where it flips in place; or the other colour, when it flips, takes finitely many lengths at uncountably many distances; or in every interval `(0, r)` the other colour, where it keeps itself, takes uncountably many lengths; or in every interval `(p, q)` the other colour takes uncountably many lengths |
+| `no_rendezvous_of_no_snare` (`AnyMoves.lean`) | for each colour: no interval where it flips in place at almost every distance; or its snare, where an endless solo run follows it, closes at countably many offsets `h`; or it almost always flips, and so does the other colour where it flips in place; or the other colour, when it flips, takes finitely many lengths at uncountably many distances; or in every interval `(0, r)` the other colour, where it keeps itself, takes uncountably many lengths; or in every interval `(p, q)` the other colour takes uncountably many lengths |
 | `no_rendezvous_of_fractions_or_lengths` (`AnyMoves.lean`) | every entry that changes the colour moves by a fraction from a countable set or by a length from a finite set; the other entries are arbitrary |
 | `no_rendezvous_of_keep_fractions` (`AnyMoves.lean`) | each colour keeps itself and moves at uncountably many distances in every interval `(0, r)`, and where it keeps itself it moves by a fraction from a countable set, or stays |
 | `no_rendezvous_of_countable_lengths_any` (`AnyMoves.lean`) | each colour takes each length other than `0` at countably many distances and moves at uncountably many distances of every interval; any fractions |

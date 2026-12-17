@@ -43,7 +43,7 @@ every algorithm in which the length of move of each colour is a continuous funct
 the distance, constant on no interval (`RegularLights.no_rendezvous_of_continuous_lengths`). More
 generally a solution would need a colour that flips in place on an interval of
 distances, a precise combination of three moves around it (a *snare*) at uncountably
-many distances, each followed by an endless solo run, entries that keep their colour,
+many distances, with uncountably many lengths, each followed by an endless solo run, entries that keep their colour,
 at entries that change the colour, infinitely many lengths of move, each at uncountably
 many distances, and, close to `0`, at entries that keep the colour, countably many lengths
 of move only, and, on some interval of distances, countably many lengths of move only

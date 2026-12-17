@@ -119,8 +119,9 @@ or by lengths taken from a finite set, whatever the entries that keep it, or if 
 colour, at arbitrarily small distances, keeps itself and moves by fractions taken from a
 countable set, or if the length of each move is a continuous function of the distance,
 constant on no range. More generally, a solution needs six things together: a colour that
-flips in place on a whole range of distances; around it, at uncountably many distances,
-a precise combination of three moves that we call a \emph{snare}, after which one robot
+flips in place on a whole range of distances; around it, at uncountably many distances
+and with uncountably many lengths, a precise combination of three moves that we call a
+\emph{snare}, after which one robot
 moves for ever alone next to the other without reaching it; entries that keep their
 colour; at entries that change the colour, infinitely many lengths of move, each at
 uncountably many distances; at small distances, entries of the other colour that keep
@@ -233,7 +234,7 @@ quantized tables (steps $2^{\lfloor \log_2 x \rfloor}$ and half of it), any
   number of bands
   & impossible & \checkmark & Thms.~\ref{thm:lattice}, \ref{thm:zones}(1) \\
 any moves, if every entry flips, if no colour flips in place on an interval,
-  if snares followed by endless solo runs are countably many, if the entries
+  if snares followed by endless solo runs use countably many lengths, if the entries
   that flip use countably many fractions or finitely many lengths, if keeps
   near $0$ do, or if lengths vary continuously
   & impossible & \checkmark & Thm.~\ref{thm:zones}(3) \\
@@ -384,7 +385,8 @@ distance, constant on no interval (Theorem~\ref{thm:zones}(3)). So does every
 table with finitely many distance bands, each with a constant fraction or a constant
 length. For arbitrary algorithms with fixed units the question is open. A solution would
 have to move, at arbitrarily small distances, away from the other robot or past it; to
-set a \emph{snare}, defined in Section~\ref{sec:beyond}, at uncountably many distances,
+set a \emph{snare}, defined in Section~\ref{sec:beyond}, at uncountably many distances
+and with uncountably many lengths,
 each followed by a \emph{solo run} that never ends; to use, at entries that change
 the colour, infinitely many lengths of move, each at uncountably many distances;
 close to $0$, to keep a colour by countably many lengths of move only; and, on some
@@ -1049,7 +1051,7 @@ file & content & lines \\
 \texttt{Convex.lean} & Theorem~\ref{thm:zones}(1) & $543$ \\
 \texttt{AnyMovesBase.lean} & the same, case~(3): the field, the choice of a read point & $739$ \\
 \texttt{SoloRuns.lean} & the same: solo runs, repeated lengths, the swap game & $389$ \\
-\texttt{AnyMoves.lean} & Theorem~\ref{thm:zones}(3) & $1605$ \\
+\texttt{AnyMoves.lean} & Theorem~\ref{thm:zones}(3) & $1608$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
@@ -1101,7 +1103,7 @@ like the other files.
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines, and
 \texttt{NoFlight.lean} proves Theorem~\ref{thm:main}$'$. The next
-nineteen prove the results of Section~\ref{sec:fixed}, in $19\,250$ lines, and the
+nineteen prove the results of Section~\ref{sec:fixed}, in $19\,253$ lines, and the
 next twenty-five those of Section~\ref{sec:oriented}: $25\,865$ lines, of
 which $12\,469$ are generated proof trees, and the two files of bytes.
 \texttt{ClassL.lean} derives Corollary~\ref{cor:framefree} from
@@ -2388,9 +2390,9 @@ Let $A$ be a two-colour algorithm. Suppose that one of the following holds.
   \begin{enumerate}
   \item there is no interval in which $\kappa$ flips in place at all distances but
     countably many;
-  \item there are countably many distances $x$ only at which the snare of $\kappa$ is
-    set and the solo run of $\ov\kappa$ from offset $h = x\,\lambda_{\ov\kappa}(x)$
-    never ends;
+  \item at the distances $x$ at which the snare of $\kappa$ is set and the solo run of
+    $\ov\kappa$ from offset $h = x\,\lambda_{\ov\kappa}(x)$ never ends, the offsets $h$
+    take countably many values only;
   \item at all distances but countably many, $\kappa$ flips, and $\ov\kappa$ flips
     too if $\kappa$ flips in place there;
   \item there are finitely many lengths $\ell$ only such that the entries
@@ -2646,7 +2648,7 @@ which the interval may start at a given rational are covered by countably many
 such intervals, but for one point. A countable set of numbers lies in a countable field, and it can be enlarged to
 contain $g_\kappa(x)$ for every $x$ in it, again and again. So there is a countable
 subfield $K$ of $\mathbb{R}$ that contains all these numbers, the countably many
-exceptional distances of the hypotheses~(b) and~(c), and, for each of its elements $x >
+exceptional distances of~(c), the countably many offsets $h$ of~(b), and, for each of its elements $x >
 0$ and both colours, $g_\kappa(x)$, and also the distances $y$ at which $(\kappa, y)$ flips
 with $g_\kappa(y) = x$, if they are countably many, and those at which it keeps with
 $g_\kappa(y) = x$, if they are. Call a number \emph{generic} if it is not in $K$.
@@ -2690,8 +2692,10 @@ distance $e = |o - t|$ where $g_{\ov\kappa}(e)$ is generic, unless $o = \beta$ a
 $(\ov\kappa, e)$ flips; these points form the way of a robot that leaves the offset $0$
 for $\beta$. Call the snare of $\kappa$ \emph{bad} at $x$ if it is set there, $h$ is
 generic, and the solo run of $\ov\kappa$ from $h$ is astray and blind to the flight. A
-colour that satisfies~(b) has no bad snare at a generic distance, since the exceptional
-distances of~(b) lie in $K$. Nor has a colour that satisfies~(e): the distances from $h$
+colour that satisfies~(b) has no bad snare, since the offsets $h$ of~(b) lie in $K$;
+countably many snare distances give countably many offsets, and so does a countable set
+of points $x - h$ where the keep-run starts, since that run, and so its end $h$, depends
+on its start only. Nor has a colour that satisfies~(e): the distances from $h$
 to the points between $0$ and $h$ fill $(0, |h|]$, and the keeps of $\ov\kappa$ there
 take uncountably many lengths; as $K$ is countable, one of these lengths is generic, and
 it is taken at a generic distance $e$. Nor has a colour that
@@ -2989,8 +2993,8 @@ a common known unit would have all of the following:
   $x \le X$: at arbitrarily small distances, a robot that reads its own colour
   moves away from the other robot, or past it (Theorem~\ref{thm:zones}(1));
 \item a colour $\kappa$ that, on some interval, flips in place at all distances but
-  countably many, and whose snare is set at uncountably many distances, each time with
-  a solo run of $\ov\kappa$ after it that never ends; besides, $\kappa$ is kept at
+  countably many, and whose snare is set at uncountably many distances, with uncountably
+  many offsets $h$, each time with a solo run of $\ov\kappa$ after it that never ends; besides, $\kappa$ is kept at
   uncountably many distances, or $\ov\kappa$ is kept at uncountably many of the
   distances where $\kappa$ flips in place; and the entries of $\ov\kappa$ that flip
   take infinitely many lengths, each at uncountably many distances, and so uncountably
@@ -3241,8 +3245,9 @@ claim is \texttt{Prog}. Parts (i)--(iv) of the proof are \texttt{prog\_lt},
 \begin{lstlisting}[language={}]
 theorem no_rendezvous_of_no_snare
     (h : ∀ c, ¬ Plateau A c ∨
-      {x | 0 < x ∧ Snare A c x ∧
-        SoloEndless A (x * lamU A (!c) x, !c)}.Countable ∨
+      ((fun x => x * lamU A (!c) x) '' {x | 0 < x ∧
+        Snare A c x ∧
+        SoloEndless A (x * lamU A (!c) x, !c)}).Countable ∨
       ({x | 0 < x ∧ ncU A c x = c}.Countable ∧
         {x | 0 < x ∧ InPlace A c x ∧ ncU A (!c) x = !c}.Countable) ∨
       {s | ¬ {x | 0 < x ∧ ncU A (!c) x = c ∧
@@ -6032,7 +6037,8 @@ only give the adversary more.
   quantized steps (Theorem~\ref{thm:lattice}), for any moves when a robot that reads
   its own colour always changes colour, when the entries that flip use countably many
   fractions or finitely many lengths, when keeps near $0$ use countably many fractions,
-  or when snares followed by endless solo runs are rare (Theorem~\ref{thm:zones}(3)), and under the other hypotheses of
+  or when snares followed by endless solo runs close at countably many offsets
+  (Theorem~\ref{thm:zones}(3)), and under the other hypotheses of
   Section~\ref{sec:beyond}; for arbitrary algorithms it is open. There the orientation is still chosen at every Look. For robots
   that keep their orientation (Section~\ref{sec:oriented}),
   every algorithm fails when its rule reads the side but not the distance,

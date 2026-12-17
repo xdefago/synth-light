@@ -8,8 +8,9 @@ moves, unless some colour `c` has all of the following:
 
 * on some interval of distances, countably many aside, `c` flips in place
   (`Plateau`);
-* its snare is set at uncountably many distances (`Snare`) where the run of the other
-  colour from the point where the snare closes never ends (`SoloEndless`). The snare:
+* its snare is set at distances (`Snare`) where the run of the other colour from the
+  point where the snare closes never ends (`SoloEndless`), and the other colour moves
+  there by uncountably many lengths, the offsets `h` where the snare closes. The snare:
   `c` flips in place at `x`, the other colour flips at `x` and leaves the robot at an
   offset `x - h`, and a run of colour `c` from there keeps the colour up to the offset
   `h`, where `c` flips and heads exactly for the other robot;
@@ -1319,8 +1320,9 @@ lemma exists_gen_of_image {f : ℝ → ℝ} {S : Set ℝ} (hK : (K : Set ℝ).Co
 
 /-- **Arbitrary moves.** Suppose that each colour `c` satisfies one of six
 conditions: there is no interval of distances on which, countably many distances
-aside, `c` flips in place; or there are countably many distances only where the snare
-of `c` is set and the run of the other colour from where it closes never ends; or,
+aside, `c` flips in place; or, at the distances where the snare of `c` is set and the
+run of the other colour from where it closes never ends, the other colour moves by
+countably many lengths only (the offsets where the snare closes); or,
 countably many distances aside, `c` flips everywhere, and the other colour flips too
 wherever `c` flips in place; or finitely many lengths only are those by which the
 other colour moves, while it flips, at uncountably many distances; or in every interval
@@ -1333,7 +1335,8 @@ functions of the colour and the distance: a robot may stay, step by a fixed leng
 reach the other robot, pass it, or move away. -/
 theorem no_rendezvous_of_no_snare
     (h : ∀ c, ¬ Plateau A c ∨
-      {x | 0 < x ∧ Snare A c x ∧ SoloEndless A (x * lamU A (!c) x, !c)}.Countable ∨
+      ((fun x => x * lamU A (!c) x) ''
+        {x | 0 < x ∧ Snare A c x ∧ SoloEndless A (x * lamU A (!c) x, !c)}).Countable ∨
       ({x | 0 < x ∧ ncU A c x = c}.Countable ∧
         {x | 0 < x ∧ InPlace A c x ∧ ncU A (!c) x = !c}.Countable) ∨
       {s | ¬ {x | 0 < x ∧ ncU A (!c) x = c ∧ len A (!c) x = s}.Countable}.Finite ∨
@@ -1358,8 +1361,8 @@ theorem no_rendezvous_of_no_snare
     intro c
     rcases h c with h | h | ⟨h1, h2⟩ | h | h | h
     · exact ⟨∅, Set.countable_empty, fun K _ _ _ => Or.inl fun hp => absurd hp h⟩
-    · exact ⟨_, h, fun K _ hK _ => Or.inl fun _ x hx hxK ht =>
-        hxK (hK ⟨hx, ht.1, fun n => (ht.2.2.1 n).1⟩)⟩
+    · exact ⟨_, h, fun K _ hK _ => Or.inl fun _ x hx _ ht =>
+        ht.2.1 (hK ⟨x, ⟨hx, ht.1, fun n => (ht.2.2.1 n).1⟩, rfl⟩)⟩
     · refine ⟨_, h1.union h2, fun K _ hK _ => Or.inr fun x hx hxK => ⟨?_, fun hin => ?_⟩⟩
       · exact bool_eq_not_of_ne fun hk => hxK (hK (Or.inl ⟨hx, hk⟩))
       · by_contra hk
@@ -1581,7 +1584,7 @@ theorem no_rendezvous_of_field_reach' (hK : (K : Set ℝ).Countable)
       ncU A κ x = !κ → lamU A κ x = 1 → ncU A κ y = !κ → lamU A κ y ≠ 0) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
-  refine no_rendezvous_of_no_snare (fun c => Or.inr (Or.inl (hK.mono ?_))) hsolve
+  refine no_rendezvous_of_no_snare (fun c => Or.inr (Or.inl ((hK.mono ?_).image _))) hsolve
   rintro x ⟨hx, ⟨hin, -, hr, h1⟩, -⟩
   by_contra hxK
   have hlam : lamU A (!c) x ≠ 0 := by
