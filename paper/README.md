@@ -33,12 +33,15 @@ own colour always changes colour (Theorem 32(3),
 `RegularLights.no_rendezvous_of_always_flips`), and so does every algorithm whose
 entries that change the colour move by a fraction of the way taken from a countable set,
 such as the rationals, or by a length taken from a finite set, whatever its other entries
-(`RegularLights.no_rendezvous_of_fractions_or_lengths`). More generally a solution would
-need a colour that flips in place on an interval of distances, a precise combination of
-three moves around it (a *snare*) at uncountably many distances, each followed by an
-endless solo run, entries that keep their colour, and, at entries that change the
-colour, infinitely many lengths of move, each at uncountably many distances
-(`RegularLights.no_rendezvous_of_no_snare`), and every play of a simple game, in which
+(`RegularLights.no_rendezvous_of_fractions_or_lengths`), and every algorithm in which
+each colour, at arbitrarily small distances, keeps itself and moves by a fraction of the
+way taken from a countable set (`RegularLights.no_rendezvous_of_keep_fractions`). More
+generally a solution would need a colour that flips in place on an interval of
+distances, a precise combination of three moves around it (a *snare*) at uncountably
+many distances, each followed by an endless solo run, entries that keep their colour,
+at entries that change the colour, infinitely many lengths of move, each at uncountably
+many distances, and, close to `0`, at entries that keep the colour, lengths of move each
+taken at uncountably many distances (`RegularLights.no_rendezvous_of_no_snare`), and every play of a simple game, in which
 one robot runs alone next to the other one frozen and they take turns, would have to end
 in such a snare (`RegularLights.no_rendezvous_of_swap`,
 `RegularLights.no_rendezvous_of_ping_pong`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`

@@ -27,8 +27,12 @@ Tools for the theorem of `AnyMoves.lean`, which makes no assumption on the moves
 * **Solo runs.** A robot runs next to a frozen robot that shows both colours
   (`soloStep`, `soloRun`). The run is astray (`Astray`) when it never reaches the frozen
   robot, and, wherever it has its first colour, it stands at a length of `K` from its
-  start and stays or moves by a length of `K`. A snare is bad (`BadSnare`) when the run
-  of the other colour from the point where it closes is astray.
+  start and stays or moves by a length of `K`. It is blind to the flight
+  (`FlightBlind`) when, wherever it has its first colour, it reads the flight of the
+  frozen robot at no distance outside `K` where that colour moves by a length outside
+  `K` (at its start, where it would land on the other robot, the colour may also flip
+  there). A snare is bad (`BadSnare`) when the run of the other colour from the point
+  where it closes is astray and blind to the flight.
 -/
 
 namespace RegularLights
@@ -499,10 +503,20 @@ def Astray (A : Algorithm) (K : Subfield ℝ) (c : Colour) (β : ℝ) : Prop :=
     β - (soloRun A (β, c) n).1 ∈ K ∧
       ((soloRun A (β, c) n).1 = β ∨ len A c (soloRun A (β, c) n).1 ∈ K))
 
+/-- The run of a robot of colour `c` that starts at offset `β` from a frozen robot is
+blind to the flight of that robot, from its place to the offset `β`: where the run
+has colour `c`, no point of the flight is at a distance outside `K` where `c` moves by
+a length outside `K`, unless the run stands at `β` and flips at that distance. -/
+def FlightBlind (A : Algorithm) (K : Subfield ℝ) (c : Colour) (β : ℝ) : Prop :=
+  ∀ n, (soloRun A (β, c) n).2 = c → ∀ t ∈ Set.uIcc 0 β, |(soloRun A (β, c) n).1 - t| ∉ K →
+    len A c |(soloRun A (β, c) n).1 - t| ∈ K ∨
+      ((soloRun A (β, c) n).1 = β ∧ ncU A c |(soloRun A (β, c) n).1 - t| = !c)
+
 /-- The snare of `c` is set at `x`, and the run of the other colour that starts where
-the snare closes is astray. -/
+the snare closes is astray and blind to the flight. -/
 def BadSnare (A : Algorithm) (K : Subfield ℝ) (c : Colour) (x : ℝ) : Prop :=
-  Snare A c x ∧ x * lamU A (!c) x ∉ K ∧ Astray A K (!c) (x * lamU A (!c) x)
+  Snare A c x ∧ x * lamU A (!c) x ∉ K ∧ Astray A K (!c) (x * lamU A (!c) x) ∧
+    FlightBlind A K (!c) (x * lamU A (!c) x)
 
 /-- If colour `c` flips in place on an interval, it has no bad snare outside `K`. -/
 def Tame (A : Algorithm) (K : Subfield ℝ) (c : Colour) : Prop :=

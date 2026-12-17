@@ -16,11 +16,16 @@ moves, unless some colour `c` has all of the following:
 * at uncountably many distances `c` is kept, or the other colour is kept where `c`
   flips in place;
 * the other colour, while it flips, moves by infinitely many lengths, each of them at
-  uncountably many distances.
+  uncountably many distances;
+* for some `r > 0`, countably many distances aside, wherever the other colour keeps
+  itself at a distance below `r`, it moves by a length that it takes, while it keeps
+  itself, at uncountably many distances.
 
 So an algorithm fails when its entries that change the colour move by fractions of the
 way from a countable set, or by lengths from a finite set, whatever its entries that
-keep the colour (`no_rendezvous_of_fractions_or_lengths`), and when it always changes
+keep the colour (`no_rendezvous_of_fractions_or_lengths`); when each colour, in every
+interval `(0, r)`, keeps itself and moves at uncountably many distances, by fractions
+from a countable set (`no_rendezvous_of_keep_fractions`); and when it always changes
 its colour on reading its own colour (`no_rendezvous_of_always_flips`).
 
 ## The forms
@@ -44,13 +49,17 @@ to avoid, unless it flips in place at all the distances that it can read but
 countably many. Then it flips in place, and the adversary uses the form `nul`, which
 needs that no bad snare is set at the distance of the landing point. When the snare
 closes, that is when a robot is about to land exactly on the frozen one, the other
-robot runs next to it, and the adversary gets a form unless this run is astray
-(`run_exit`). The remaining case is `Dead`. For a colour that always flips it is never
-reached for good: the idle robot moves before the other one takes off, by lengths of
-`K` (`walk_K`), or to the midpoint (`snare_start`). And an astray run repeats a length
-when the other colour moves by finitely many lengths, each at uncountably many
-distances, while it flips (`Astray.repeats`); the algorithm then fails
-(`no_rendezvous_of_repeat`).
+robot runs next to it, and the adversary gets a form unless this run is astray and
+blind to the flight (`run_exit`). The run sees the flight of the frozen robot at a
+good distance when it reads it there, with the colour of the flight: if it keeps the
+colour, it flies off (`s2_keep_at`); if it flips, it freezes on its way, and the other
+robot lands next to it with its old colour and runs there by lengths of `K`
+(`s2_flip_at`). The remaining case is `Dead`. For a colour that always flips it is
+never reached for good: the idle robot moves before the other one takes off, by
+lengths of `K` (`walk_K`), or to the midpoint (`snare_start`). And an astray run
+repeats a length when the other colour moves by finitely many lengths, each at
+uncountably many distances, while it flips (`Astray.repeats`); the algorithm then
+fails (`no_rendezvous_of_repeat`).
 -/
 
 namespace RegularLights
@@ -457,20 +466,71 @@ lemma off_nmem {w σ o τ m y : ℝ} (hσ : σ = 1 ∨ σ = -1) (hτ : τ = 1 �
     · simpa using K.neg_mem hy
   exact comb hs h 1 (-1) (by push_cast; ring)
 
+/-- The same for a point at offset `t` from the start of the flight, on its way: the
+distance `|o - t|` is outside `K`, and the entry there moves by a length outside `K`. -/
+lemma read_seg (hG : Gen A K) (c : Colour) {w σ o β t : ℝ} (hσ : σ = 1 ∨ σ = -1) (hβ : β ≠ 0)
+    (ht : t ∈ Set.uIcc 0 β) (he : |o - t| ∉ K) (hγ : len A c |o - t| ∉ K) :
+    ∃ p d τ m, p ≠ w + σ * o ∧ min w (w + σ * β) ≤ p ∧ p ≤ max w (w + σ * β) ∧
+      ncU A c |p - (w + σ * o)| = ncU A c |o - t| ∧ dst A c (w + σ * o) p = d ∧
+      (τ = 1 ∨ τ = -1) ∧ d = w + σ * o + τ * m ∧ m ∉ K := by
+  set x := w + σ * o with hx
+  set a := w + σ * t with ha
+  obtain ⟨τ, hτ, hax, -⟩ := exists_sig x a
+  have hxa : |x - a| = |o - t| := by
+    rw [hx, ha, show w + σ * o - (w + σ * t) = σ * (o - t) by ring, abs_mul]
+    rcases hσ with rfl | rfl <;> simp
+  rw [hxa] at hax
+  have hD : w + σ * β ≠ w := sig_ne_self hσ hβ
+  have hin : min w (w + σ * β) ≤ a ∧ a ≤ max w (w + σ * β) := by
+    rw [ha]
+    rcases le_total 0 β with h | h
+    · rw [Set.uIcc_of_le h] at ht
+      rcases hσ with rfl | rfl
+      · rw [min_eq_left (by linarith), max_eq_right (by linarith)]
+        constructor <;> linarith [ht.1, ht.2]
+      · rw [min_eq_right (by linarith), max_eq_left (by linarith)]
+        constructor <;> linarith [ht.1, ht.2]
+    · rw [Set.uIcc_of_ge h] at ht
+      rcases hσ with rfl | rfl
+      · rw [min_eq_right (by linarith), max_eq_left (by linarith)]
+        constructor <;> linarith [ht.1, ht.2]
+      · rw [min_eq_left (by linarith), max_eq_right (by linarith)]
+        constructor <;> linarith [ht.1, ht.2]
+  obtain ⟨b', hab, hb1, hb2⟩ : ∃ b', a ≠ b' ∧ min w (w + σ * β) ≤ b' ∧ b' ≤ max w (w + σ * β) := by
+    by_cases haw : a = w
+    · exact ⟨w + σ * β, fun h => hD (h.symm.trans haw), min_le_right _ _, le_max_right _ _⟩
+    · exact ⟨w, haw, min_le_left _ _, le_max_left _ _⟩
+  obtain ⟨p, m, g1, g2, g3, g4, -, g6, g7, -⟩ :=
+    pick hG c (x := x) (a := a) (b := b') hτ
+      (lt_of_le_of_ne (abs_nonneg _) (Ne.symm (nmem_ne_zero he))) he hax hab
+      (z₁ := 0) (z₂ := 0) (fun h => absurd h hγ)
+  exact ⟨p, _, τ, m, g1, le_trans (le_min hin.1 hb1) g2, le_trans g3 (max_le hin.2 hb2), g4, g6,
+    hτ, rfl, by simpa using g7⟩
+
+/-- Robot `i` reads the other robot in flight, keeps the colour, and heads for a
+point outside `K` modulo everything. -/
+lemma s2_keep_at (i : Fin 2) {b c : Colour} {w σ o β p d τ m : ℝ} (hσ : σ = 1 ∨ σ = -1)
+    (hβ : β ≠ 0) (hoβ : β - o ∈ K) (hT : Tame A K c) (g1 : p ≠ w + σ * o)
+    (g2 : min w (w + σ * β) ≤ p) (g3 : p ≤ max w (w + σ * β))
+    (g4 : ncU A c |p - (w + σ * o)| = c) (g5 : dst A c (w + σ * o) p = d) (hτ : τ = 1 ∨ τ = -1)
+    (hd : d = w + σ * o + τ * m) (hm : m ∉ K) :
+    Pr0 δ A K i (Cf i (.idle (w + σ * o) c) (.win w b c (w + σ * β))) := by
+  have hDw : w + σ * β ≠ w := sig_ne_self hσ hβ
+  have hdx : d ≠ w + σ * o := by rw [hd]; exact sig_ne_self hτ (nmem_ne_zero hm)
+  exact ⟨_, _, _, (st_off' i (P := .idle (w + σ * o) c) (Or.inr hDw)).trans
+    ((st_look i (Q := .fly w c _) ⟨rfl, g2, g3⟩ g1 (Or.inr hDw) g4 g5).trans
+    ((st_off i (Q := .fly w c _) (Or.inr hdx)).trans
+      (st_land' i (P := .fly (w + σ * o) c d) (Or.inr hdx)))),
+    .fly c hT hdx.symm (by rw [hd]; exact off_nmem hσ hτ hm hoβ),
+    Or.inr (Or.inr (Or.inr (Or.inr rfl)))⟩
+
 /-- The entry at `o` keeps the colour. -/
 lemma s2_keep (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ o β : ℝ} (hσ : σ = 1 ∨ σ = -1)
     (hβ : β ≠ 0) (ho : o ∉ K) (hoβ : β - o ∈ K) (hk : ncU A c |o| = c) (hγ : len A c o ∉ K) :
     Pr0 δ A K i (Cf i (.idle (w + σ * o) c) (.win w b c (w + σ * β))) := by
-  have hDw : w + σ * β ≠ w := sig_ne_self hσ hβ
   obtain ⟨p, d, τ, m, g1, g2, g3, g4, g5, hτ, hd, hm⟩ := read_start (w := w) hG c hσ hβ ho hγ
-  have hdx : d ≠ w + σ * o := by rw [hd]; exact sig_ne_self hτ (nmem_ne_zero hm)
-  exact ⟨_, _, _, (st_off' i (P := .idle (w + σ * o) c) (Or.inr hDw)).trans
-    ((st_look i (Q := .fly w c _) ⟨rfl, g2, g3⟩ g1 (Or.inr hDw) (g4.trans hk) g5).trans
-    ((st_off i (Q := .fly w c _) (Or.inr hdx)).trans
-      (st_land' i (P := .fly (w + σ * o) c d) (Or.inr hdx)))),
-    .fly c (hG.tame_of_keep (abs_pos.2 (nmem_ne_zero ho)) (abs_nmem ho) hk) hdx.symm
-      (by rw [hd]; exact off_nmem hσ hτ hm hoβ),
-    Or.inr (Or.inr (Or.inr (Or.inr rfl)))⟩
+  exact s2_keep_at i hσ hβ hoβ (hG.tame_of_keep (abs_pos.2 (nmem_ne_zero ho)) (abs_nmem ho) hk)
+    g1 g2 g3 (g4.trans hk) g5 hτ hd hm
 
 /-- A run between distances of `K` ends at an entry that flips. -/
 lemma run_in_K (hG : Gen A K) (c : Colour) {ρ : ℝ} (hρ : ρ ≠ 0) (hρK : ρ ∈ K) :
@@ -480,14 +540,17 @@ lemma run_in_K (hG : Gen A K) (c : Colour) {ρ : ℝ} (hρ : ρ ≠ 0) (hρK : �
   have hl := hG.clo c ρ' hK
   exact ⟨ρ', h1, h1.ne hρ, hK, hl, h2.resolve_right fun h => h hl⟩
 
-/-- The entry at `o ≠ β` flips. -/
-lemma s2_flip (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ o β : ℝ} (hb : b = !c)
-    (hσ : σ = 1 ∨ σ = -1) (hβ : β ≠ 0) (ho : o ∉ K) (hoβ : β - o ∈ K) (hne : β - o ≠ 0)
-    (hf : ncU A c |o| = !c) (hγ : len A c o ∉ K) :
+/-- Robot `i`, at an offset `o ≠ β` of `K` from the destination of the other robot,
+reads it in flight and flips: it freezes on its way to a point outside `K` modulo
+everything, while the other robot lands and runs next to it by lengths of `K`. -/
+lemma s2_flip_at (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ o β p d τ m : ℝ} (hb : b = !c)
+    (hσ : σ = 1 ∨ σ = -1) (hβ : β ≠ 0) (hoβ : β - o ∈ K) (hne : β - o ≠ 0) (g1 : p ≠ w + σ * o)
+    (g2 : min w (w + σ * β) ≤ p) (g3 : p ≤ max w (w + σ * β))
+    (g4 : ncU A c |p - (w + σ * o)| = !c) (g5 : dst A c (w + σ * o) p = d) (hτ : τ = 1 ∨ τ = -1)
+    (hd : d = w + σ * o + τ * m) (hm : m ∉ K) :
     Pr0 δ A K i (Cf i (.idle (w + σ * o) c) (.win w b c (w + σ * β))) := by
   have hDw : w + σ * β ≠ w := sig_ne_self hσ hβ
   have hcb : c = !b := by rw [hb, Bool.not_not]
-  obtain ⟨p, d, τ, m, g1, g2, g3, g4, g5, hτ, hd, hm⟩ := read_start (w := w) hG c hσ hβ ho hγ
   set x := w + σ * o with hx
   have hdx : d ≠ x := by rw [hd]; exact sig_ne_self hτ (nmem_ne_zero hm)
   have hy : w + σ * β = x + σ * (β - o) := by rw [hx]; ring
@@ -496,7 +559,7 @@ lemma s2_flip (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ o β : ℝ} (hb : 
   have pre : Go δ A (fun _ => False) (Cf i (.idle x c) (.win w b c (w + σ * β)))
       (Cf i (.win x c b d) (.win (x + σ * ρ) c b (x + σ * (ρ - len A c ρ)))) := by
     refine ((st_off' i (P := .idle x c) (Or.inr hDw)).trans
-      ((st_look i (Q := .fly w c _) ⟨rfl, g2, g3⟩ g1 (Or.inr hDw) (by rw [g4, hf, hb]) g5).trans
+      ((st_look i (Q := .fly w c _) ⟨rfl, g2, g3⟩ g1 (Or.inr hDw) (by rw [g4, hb]) g5).trans
       ((st_land' i (P := .win x c b d) (Or.inr hdx)).trans ?_))).mono
         (E := fun r => False ∨ False ∨ r = other i ∨ False) (fun _ h => h.elim)
     rw [hy]
@@ -522,6 +585,14 @@ lemma s2_flip (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ o β : ℝ} (hb : 
     rw [hd]
     apply sub_nmem_comm
     simpa using this
+
+/-- The entry at `o ≠ β` flips. -/
+lemma s2_flip (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ o β : ℝ} (hb : b = !c)
+    (hσ : σ = 1 ∨ σ = -1) (hβ : β ≠ 0) (ho : o ∉ K) (hoβ : β - o ∈ K) (hne : β - o ≠ 0)
+    (hf : ncU A c |o| = !c) (hγ : len A c o ∉ K) :
+    Pr0 δ A K i (Cf i (.idle (w + σ * o) c) (.win w b c (w + σ * β))) := by
+  obtain ⟨p, d, τ, m, g1, g2, g3, g4, g5, hτ, hd, hm⟩ := read_start (w := w) hG c hσ hβ ho hγ
+  exact s2_flip_at hG i hb hσ hβ hoβ hne g1 g2 g3 (g4.trans hf) g5 hτ hd hm
 
 /-- Robot `i` stands on the destination of the other one, its entry flips, and
 leads to an offset of `K`, not `0`, from the place of the other robot. -/
@@ -561,7 +632,8 @@ it, with both colours. When the run reaches the frozen robot, or leaves the clas
 its starting point, or moves by a length outside `K`, the adversary gets something. -/
 
 lemma run_exit (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ β : ℝ} (hb : b = !c)
-    (hσ : σ = 1 ∨ σ = -1) (hβ : β ∉ K) (h1 : lamU A c |β| ≠ 1) (h : ¬ Astray A K c β) :
+    (hσ : σ = 1 ∨ σ = -1) (hβ : β ∉ K) (h1 : lamU A c |β| ≠ 1)
+    (h : ¬ (Astray A K c β ∧ FlightBlind A K c β)) :
     Pr0 δ A K i (Cf i (.idle (w + σ * β) c) (.win w b c (w + σ * β))) := by
   have hβ0 := nmem_ne_zero hβ
   have hDw : w + σ * β ≠ w := sig_ne_self hσ hβ0
@@ -569,6 +641,33 @@ lemma run_exit (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ β : ℝ} (hb : b
   have hreads : ∀ κ, RS.reads (.win w b c (w + σ * β)) κ w := fun κ =>
     ⟨(Bool.eq_or_eq_not κ c).elim Or.inr fun h => Or.inl (h.trans hb.symm), rfl⟩
   have hfree : ∀ x, RS.free (.win w b c (w + σ * β)) x := fun _ => Or.inr hDw
+  have go : ∀ m, (∀ k, k ≤ m → (soloRun A (β, c) k).1 ≠ 0) →
+      Go δ A (fun _ => False) (Cf i (.idle (w + σ * β) c) (.win w b c (w + σ * β)))
+        (Cf i (.idle (w + σ * (soloRun A (β, c) m).1) (soloRun A (β, c) m).2)
+          (.win w b c (w + σ * β))) := by
+    intro m hm
+    have := soloRun_go (δ := δ) (A := A) i (t := w) hσ hreads (fun x _ => hfree x) (β, c) 0 m
+      (fun k hk => hm k (by omega))
+    rwa [soloRun_zero, zero_add] at this
+  by_cases ha : Astray A K c β
+  · -- the run is astray but sees the flight of the frozen robot at a good distance
+    have hbl : ¬ FlightBlind A K c β := fun h' => h ⟨ha, h'⟩
+    unfold FlightBlind at hbl
+    push_neg at hbl
+    obtain ⟨n, hn, t, ht, he, hγ, hfl⟩ := hbl
+    have hoβ := ((ha n).2 hn).1
+    refine Pr0.pre (go n fun k _ => (ha k).1) ?_
+    rw [hn]
+    set o := (soloRun A (β, c) n).1
+    obtain ⟨p, d, τ, m, g1, g2, g3, g4, g5, hτ, hd, hm⟩ := read_seg (w := w) hG c hσ hβ0 ht he hγ
+    by_cases hk : ncU A c |o - t| = c
+    · exact s2_keep_at i hσ hβ0 hoβ
+        (hG.tame_of_keep (lt_of_le_of_ne (abs_nonneg _) (Ne.symm (nmem_ne_zero he))) he hk)
+        g1 g2 g3 (g4.trans hk) g5 hτ hd hm
+    · have hf := bool_eq_not_of_ne hk
+      have hne : β - o ≠ 0 := fun h0 => hfl (by linarith) hf
+      exact s2_flip_at hG i hb hσ hβ0 hoβ hne g1 g2 g3 (g4.trans hf) g5 hτ hd hm
+  have h := ha
   unfold Astray at h
   push_neg at h
   classical
@@ -582,14 +681,6 @@ lemma run_exit (hG : Gen A K) (i : Fin 2) {b c : Colour} {w σ β : ℝ} (hb : b
     have := Nat.find_min h hk
     push_neg at this
     exact ⟨this.1, fun h' => ⟨(this.2 h').1, or_iff_not_imp_left.2 (this.2 h').2⟩⟩
-  have go : ∀ m, (∀ k, k ≤ m → (soloRun A (β, c) k).1 ≠ 0) →
-      Go δ A (fun _ => False) (Cf i (.idle (w + σ * β) c) (.win w b c (w + σ * β)))
-        (Cf i (.idle (w + σ * (soloRun A (β, c) m).1) (soloRun A (β, c) m).2)
-          (.win w b c (w + σ * β))) := by
-    intro m hm
-    have := soloRun_go (δ := δ) (A := A) i (t := w) hσ hreads (fun x _ => hfree x) (β, c) 0 m
-      (fun k hk => hm k (by omega))
-    rwa [soloRun_zero, zero_add] at this
   by_cases h0 : (soloRun A (β, c) n).1 = 0
   · -- the run reaches the frozen robot
     obtain ⟨m, hm⟩ : ∃ m, n = m + 1 := by
@@ -988,10 +1079,10 @@ lemma nul_step (hG : Gen A K) (i : Fin 2) (c : Colour) {u w : ℝ} (huw : u - w 
             have := r1.keepRun (by rw [hoe, hfo]; exact bool_not_ne c)
             rwa [hoe] at this
           · rw [hbdef, ← hβe]; exact hl1
-        have hna : ¬ Astray A K b β := by
+        have hna : ¬ (Astray A K b β ∧ FlightBlind A K b β) := by
           intro h'
-          refine hnt ⟨hS, ?_, ?_⟩ <;> rw [hbdef, ← hβe]
-          exacts [hβK, h']
+          refine hnt ⟨hS, ?_, ?_, ?_⟩ <;> rw [hbdef, ← hβe]
+          exacts [hβK, h'.1, h'.2]
         have hpu : u + σ * β ≠ u := sig_ne_self hσ hβ0
         have hgo := way1.trans ((st_look' i (P := .win u c b u) (p := u) (d := u) (n := b)
           ⟨Or.inl rfl, rfl⟩ hpu.symm (Or.inl hpu) (by rw [sig_abs hσ, hfo, hb])
@@ -1167,13 +1258,16 @@ lemma halts_of_solves (h : SolvesRendezvousUnitOne δ A) {x : ℝ} (hx : 0 < x) 
   by_contra hn
   exact no_rendezvous_of_endless_simple_run hx hn h
 
-/-- **Arbitrary moves.** Suppose that each colour `c` satisfies one of four
+/-- **Arbitrary moves.** Suppose that each colour `c` satisfies one of five
 conditions: there is no interval of distances on which, countably many distances
 aside, `c` flips in place; or there are countably many distances only where the snare
 of `c` is set and the run of the other colour from where it closes never ends; or,
 countably many distances aside, `c` flips everywhere, and the other colour flips too
 wherever `c` flips in place; or finitely many lengths only are those by which the
-other colour moves, while it flips, at uncountably many distances. Then the algorithm
+other colour moves, while it flips, at uncountably many distances; or every interval
+of distances `(0, r)` holds uncountably many distances where the other colour keeps
+itself and moves by a length that it takes, while it keeps itself, at countably many
+distances only. Then the algorithm
 does not solve rendezvous, even when both robots measure distances in one common unit
 that the algorithm knows. The fraction of the way and the next colour are arbitrary
 functions of the colour and the distance: a robot may stay, step by a fixed length,
@@ -1183,46 +1277,78 @@ theorem no_rendezvous_of_no_snare
       {x | 0 < x ∧ Snare A c x ∧ SoloEndless A (x * lamU A (!c) x, !c)}.Countable ∨
       ({x | 0 < x ∧ ncU A c x = c}.Countable ∧
         {x | 0 < x ∧ InPlace A c x ∧ ncU A (!c) x = !c}.Countable) ∨
-      {s | ¬ {x | 0 < x ∧ ncU A (!c) x = c ∧ len A (!c) x = s}.Countable}.Finite) :
+      {s | ¬ {x | 0 < x ∧ ncU A (!c) x = c ∧ len A (!c) x = s}.Countable}.Finite ∨
+      ∀ r, 0 < r → ¬ {e | 0 < e ∧ e < r ∧ ncU A (!c) e = !c ∧
+        {y | 0 < y ∧ ncU A (!c) y = !c ∧ len A (!c) y = len A (!c) e}.Countable}.Countable) :
     ¬ SolvesRendezvousUnitOne δ A := by
   intro hsolve
   -- the lengths of move, and the distances of a length taken at countably many of them
-  set D : Colour → ℝ → Set ℝ := fun κ s => {x | 0 < x ∧ ncU A κ x = !κ ∧ len A κ x = s} with hD
-  set Φ : ℝ → Set ℝ := fun s => (⋃ c, {len A c s}) ∪ ⋃ κ, {x | (D κ s).Countable ∧ x ∈ D κ s} with hΦ
+  set D : Colour → Colour → ℝ → Set ℝ :=
+    fun κ φ s => {x | 0 < x ∧ ncU A κ x = φ ∧ len A κ x = s} with hD
+  set Φ : ℝ → Set ℝ := fun s => (⋃ c, {len A c s}) ∪
+    ⋃ κ, ⋃ φ, {x | (D κ φ s).Countable ∧ x ∈ D κ φ s} with hΦ
   have hΦc : ∀ s, (Φ s).Countable := by
     intro s
     refine (Set.countable_iUnion fun c => Set.countable_singleton _).union
-      (Set.countable_iUnion fun κ => ?_)
-    by_cases hc : (D κ s).Countable
+      (Set.countable_iUnion fun κ => Set.countable_iUnion fun φ => ?_)
+    by_cases hc : (D κ φ s).Countable
     · exact hc.mono fun x hx => hx.2
     · exact Set.countable_empty.mono fun x hx => hc hx.1
-  have hS : ∀ c, ∃ S : Set ℝ, S.Countable ∧ ∀ K : Subfield ℝ, S ⊆ K → (∀ s ∈ K, Φ s ⊆ K) →
-      Tame A K c ∨ Flips A K c := by
+  have hS : ∀ c, ∃ S : Set ℝ, S.Countable ∧ ∀ K : Subfield ℝ, (K : Set ℝ).Countable → S ⊆ K →
+      (∀ s ∈ K, Φ s ⊆ K) → Tame A K c ∨ Flips A K c := by
     intro c
-    rcases h c with h | h | ⟨h1, h2⟩ | h
-    · exact ⟨∅, Set.countable_empty, fun K _ _ => Or.inl fun hp => absurd hp h⟩
-    · exact ⟨_, h, fun K hK _ => Or.inl fun _ x hx hxK ht =>
-        hxK (hK ⟨hx, ht.1, fun n => (ht.2.2 n).1⟩)⟩
-    · refine ⟨_, h1.union h2, fun K hK _ => Or.inr fun x hx hxK => ⟨?_, fun hin => ?_⟩⟩
+    rcases h c with h | h | ⟨h1, h2⟩ | h | h
+    · exact ⟨∅, Set.countable_empty, fun K _ _ _ => Or.inl fun hp => absurd hp h⟩
+    · exact ⟨_, h, fun K _ hK _ => Or.inl fun _ x hx hxK ht =>
+        hxK (hK ⟨hx, ht.1, fun n => (ht.2.2.1 n).1⟩)⟩
+    · refine ⟨_, h1.union h2, fun K _ hK _ => Or.inr fun x hx hxK => ⟨?_, fun hin => ?_⟩⟩
       · exact bool_eq_not_of_ne fun hk => hxK (hK (Or.inl ⟨hx, hk⟩))
       · by_contra hk
         exact hxK (hK (Or.inr ⟨hx, hin, (bool_eq_not_of_ne hk)⟩))
-    · refine ⟨∅, Set.countable_empty, fun K _ hcl => Or.inl fun _ x hx hxK ht => ?_⟩
-      obtain ⟨s, hs⟩ := ht.2.2.repeats (fun c x hx => (reach_noSR_of_solves hsolve hx).1 c) ht.2.1
+    · refine ⟨∅, Set.countable_empty, fun K _ _ hcl => Or.inl fun _ x hx hxK ht => ?_⟩
+      obtain ⟨s, hs⟩ := ht.2.2.1.repeats (fun c x hx => (reach_noSR_of_solves hsolve hx).1 c) ht.2.1
         (h.subset (by
           rintro s ⟨hsK, y, hy, hyK, hf, hl⟩ hc
           rw [Bool.not_not] at hf
-          refine hyK (hcl s hsK (Or.inr (Set.mem_iUnion.2 ⟨!c, ?_, hy, ?_, hl⟩)))
-          · simpa only [hD, Bool.not_not] using hc
-          · rw [Bool.not_not]; exact hf))
-      exact no_rendezvous_of_repeat (fun n => (ht.2.2 n).1) hs hsolve
+          refine hyK (hcl s hsK (Or.inr (Set.mem_iUnion.2 ⟨!c, Set.mem_iUnion.2 ⟨c, ?_, hy, hf, hl⟩⟩)))
+          simpa only [hD] using hc))
+      exact no_rendezvous_of_repeat (fun n => (ht.2.2.1 n).1) hs hsolve
+    · -- the run from where the snare closes sees the flight at a good distance
+      refine ⟨∅, Set.countable_empty, fun K hKc _ hcl => Or.inl fun _ x hx hxK ht => ?_⟩
+      obtain ⟨-, hhK, -, hbl⟩ := ht
+      set β := x * lamU A (!c) x
+      have hβ0 : 0 < |β| := abs_pos.2 (nmem_ne_zero hhK)
+      obtain ⟨e, ⟨he0, her, hek, hec⟩, heK⟩ : ∃ e ∈ {e | 0 < e ∧ e < |β| ∧ ncU A (!c) e = !c ∧
+          {y | 0 < y ∧ ncU A (!c) y = !c ∧ len A (!c) y = len A (!c) e}.Countable}, e ∉ K := by
+        by_contra hno
+        push_neg at hno
+        exact h |β| hβ0 (hKc.mono hno)
+      obtain ⟨t, ht, hte⟩ : ∃ t ∈ Set.uIcc 0 β, |β - t| = e := by
+        rcases le_or_gt 0 β with hp | hn
+        · refine ⟨β - e, ?_, by rw [sub_sub_cancel, abs_of_pos he0]⟩
+          rw [abs_of_nonneg hp] at her
+          rw [Set.uIcc_of_le hp]
+          constructor <;> linarith
+        · refine ⟨β + e, ?_, by rw [show β - (β + e) = -e by ring, abs_neg, abs_of_pos he0]⟩
+          rw [abs_of_neg hn] at her
+          rw [Set.uIcc_of_ge hn.le]
+          constructor <;> linarith
+      have := hbl 0 rfl t ht (by rw [soloRun_zero]; exact hte ▸ heK)
+      rw [soloRun_zero] at this
+      dsimp only at this
+      rw [hte] at this
+      rcases this with hl | ⟨-, hf⟩
+      · exact heK (hcl _ hl (Or.inr (Set.mem_iUnion.2 ⟨!c, Set.mem_iUnion.2 ⟨!c, hec, he0, hek, rfl⟩⟩)))
+      · rw [hek] at hf
+        exact bool_not_ne (!c) hf.symm
   choose S hSc hSs using hS
   obtain ⟨K, hK, hBK, hclo⟩ := exists_closed hΦc
     ((exc_countable A).union (Set.countable_iUnion hSc))
   exact no_rendezvous_of_gen (δ := δ) (K := K) ⟨hK, Set.subset_union_left.trans hBK,
     fun c o ho => hclo o ho (Or.inl (Set.mem_iUnion.2 ⟨c, rfl⟩)),
     fun c x hx => halts_of_solves hsolve hx c, fun x hx => (reach_noSR_of_solves hsolve hx).2,
-    fun c => hSs c K ((Set.subset_iUnion S c).trans (Set.subset_union_right.trans hBK)) hclo⟩ hsolve
+    fun c => hSs c K hK ((Set.subset_iUnion S c).trans (Set.subset_union_right.trans hBK))
+      hclo⟩ hsolve
 
 /-- **Finitely many repeated lengths.** An algorithm does not solve rendezvous when,
 for each colour, finitely many lengths only are taken, at entries that change the
@@ -1230,8 +1356,8 @@ colour, at uncountably many distances. -/
 theorem no_rendezvous_of_finite_lengths
     (h : ∀ c, {s | ¬ {x | 0 < x ∧ ncU A c x = !c ∧ len A c x = s}.Countable}.Finite) :
     ¬ SolvesRendezvousUnitOne δ A :=
-  no_rendezvous_of_no_snare fun c => Or.inr (Or.inr (Or.inr (by
-    have := h (!c); rwa [Bool.not_not] at this)))
+  no_rendezvous_of_no_snare fun c => Or.inr (Or.inr (Or.inr (Or.inl (by
+    have := h (!c); rwa [Bool.not_not] at this))))
 
 /-- **Countably many fractions and finitely many lengths.** Suppose that each entry that
 changes the colour moves by a fraction of the way taken from a countable set, or by a
@@ -1253,6 +1379,28 @@ theorem no_rendezvous_of_fractions_or_lengths {F L : Set ℝ} (hF : F.Countable)
   refine ⟨_, (h c x hx hf).resolve_right fun h' => hsL (hl' ▸ h'), ?_⟩
   show s / lamU A c x = x
   rw [← hl']; field_simp
+
+/-- **Keeps near gathering, by countably many fractions.** Suppose that each colour,
+in every interval of distances `(0, r)`, keeps its colour and moves at uncountably
+many distances, and that where it keeps its colour it moves by a fraction of the way
+taken from a countable set, or stays. Then the algorithm does not solve rendezvous,
+whatever it does elsewhere. -/
+theorem no_rendezvous_of_keep_fractions {F : Set ℝ} (hF : F.Countable)
+    (h : ∀ c x, 0 < x → ncU A c x = c → lamU A c x ≠ 0 → lamU A c x ∈ F)
+    (hu : ∀ c r, 0 < r → ¬ {x | 0 < x ∧ x < r ∧ ncU A c x = c ∧ lamU A c x ≠ 0}.Countable) :
+    ¬ SolvesRendezvousUnitOne δ A := by
+  refine no_rendezvous_of_no_snare fun c => Or.inr (Or.inr (Or.inr (Or.inr fun r hr hc =>
+    hu (!c) r hr (hc.mono ?_))))
+  rintro x ⟨hx, hxr, hk, hl0⟩
+  refine ⟨hx, hxr, hk, (hF.image fun l => len A (!c) x / l).mono ?_⟩
+  rintro y ⟨hy, hky, hly⟩
+  have hs : len A (!c) x ≠ 0 := by
+    unfold len; rw [abs_of_pos hx]; exact mul_ne_zero hx.ne' hl0
+  have hly' : y * lamU A (!c) y = len A (!c) x := by rw [← hly]; unfold len; rw [abs_of_pos hy]
+  have hy0 : lamU A (!c) y ≠ 0 := fun h0 => hs (by rw [← hly', h0, mul_zero])
+  refine ⟨_, h (!c) y hy hky hy0, ?_⟩
+  show len A (!c) x / lamU A (!c) y = y
+  rw [← hly']; field_simp
 
 /-- **No keeps.** An algorithm that always changes its colour on reading its own
 colour, at all distances but countably many, does not solve rendezvous, whatever its
