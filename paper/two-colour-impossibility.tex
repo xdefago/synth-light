@@ -111,11 +111,15 @@ provided no length of move is used at uncountably many distances; and, under
 conditions on when a robot heads exactly for the other one, fractions and lengths
 of any range taken from a countable field such as $\mathbb{Q}$. Whatever the
 moves, and whatever way they depend on the distance, an algorithm also fails if a
-robot that reads its own colour always changes colour. More generally, a solution needs
-three things together: a colour that flips in place on a whole range of distances;
-around it, at uncountably many distances, a precise combination of three moves that we
-call a \emph{snare}; and entries that keep their colour. For algorithms that have all
-three the question is open.
+robot that reads its own colour always changes colour, or if the entries that change the
+colour move by fractions of the way taken from a countable set, such as the rationals,
+or by lengths taken from a finite set, whatever the entries that keep it. More generally,
+a solution needs four things together: a colour that flips in place on a whole range of
+distances; around it, at uncountably many distances, a precise combination of three
+moves that we call a \emph{snare}, after which one robot moves for ever alone next to
+the other without reaching it; entries that keep their colour; and, at entries that
+change the colour, infinitely many lengths of move, each at uncountably many distances.
+For algorithms that have all four the question is open.
 
 If each robot also keeps its orientation, an algorithm can in addition use the
 side on which it sees the other robot. We prove, again in Lean, that this extra
@@ -221,10 +225,12 @@ further families with arbitrary moves: flip zones, in-flight livelock, \ldots
 quantized tables (steps $2^{\lfloor \log_2 x \rfloor}$ and half of it), any
   number of bands
   & impossible & \checkmark & Thms.~\ref{thm:lattice}, \ref{thm:zones}(1) \\
-any moves, if every entry flips, or if no colour flips in place on an interval,
-  or if snares are set at countably many distances only
+any moves, if every entry flips, if no colour flips in place on an interval,
+  if snares followed by endless solo runs are countably many, or if the entries
+  that flip use countably many fractions or finitely many lengths
   & impossible & \checkmark & Thm.~\ref{thm:zones}(3) \\
-arbitrary algorithms; a solution needs uncountably many snares and, at arbitrarily
+arbitrary algorithms; a solution needs uncountably many snares followed by endless
+  solo runs, infinitely many lengths at entries that flip, and, at arbitrarily
   small distances, a move away from the other robot or past it
   & open & -- & Sec.~\ref{sec:beyond} \\
 \midrule
@@ -358,10 +364,15 @@ and the other heading for the other robot, in turn (Theorem~\ref{thm:lattice}).
 With no assumption on the moves or on the way they depend on the distance, every
 algorithm fails in which a robot that reads its own colour always changes colour, and
 so does every algorithm with no colour that flips in place on an interval of
-distances (Theorem~\ref{thm:zones}(3)). For arbitrary algorithms with fixed units the
-question is open. A solution would have to move, at arbitrarily small distances, away
-from the other robot or past it, and to set a \emph{snare}, defined in
-Section~\ref{sec:beyond}, at uncountably many distances.
+distances, and every algorithm whose entries that change the colour move by fractions
+of the way taken from a countable set, such as the rationals, or by lengths taken from a
+finite set, whatever its other entries (Theorem~\ref{thm:zones}(3)). So does every
+table with finitely many distance bands, each with a constant fraction or a constant
+length. For arbitrary algorithms with fixed units the question is open. A solution would
+have to move, at arbitrarily small distances, away from the other robot or past it; to
+set a \emph{snare}, defined in Section~\ref{sec:beyond}, at uncountably many distances,
+each followed by a \emph{solo run} that never ends; and to use, at entries that change
+the colour, infinitely many lengths of move, each at uncountably many distances.
 
 \paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
 robot's orientation. The proof of Theorem~\ref{thm:threeMoves} lets the adversary
@@ -993,6 +1004,7 @@ every Look reads the other robot at its position.
 
 \begin{center}
 \small
+\renewcommand{\arraystretch}{0.98}
 \begin{tabular}{l>{\raggedright\arraybackslash}p{8.9cm}r}
 \toprule
 file & content & lines \\
@@ -1019,8 +1031,9 @@ file & content & lines \\
 \texttt{LatticeRelay.lean} & Section~\ref{sec:lattice}: walks and double relays & $536$ \\
 \texttt{LatticeAll.lean} & Theorem~\ref{thm:lattice} & $1004$ \\
 \texttt{Convex.lean} & Theorem~\ref{thm:zones}(1) & $543$ \\
-\texttt{AnyMovesBase.lean} & the same, case~(3): the field, the choice of a read point & $701$ \\
-\texttt{AnyMoves.lean} & Theorem~\ref{thm:zones}(3) & $1159$ \\
+\texttt{AnyMovesBase.lean} & the same, case~(3): the field, the choice of a read point & $725$ \\
+\texttt{SoloRuns.lean} & the same: solo runs, repeated lengths & $185$ \\
+\texttt{AnyMoves.lean} & Theorem~\ref{thm:zones}(3) & $1335$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
 \texttt{OrientedRelay.lean} & Theorem~\ref{thm:flipmove}, Proposition~\ref{prop:needs} & $399$ \\
@@ -2338,6 +2351,16 @@ brings it to the offset~$h$, where its entry flips and heads exactly for the oth
 robot. The simplest case is $h = x/2$: at $x$ the colour $\kappa$ flips in place and
 $\ov\kappa$ flips and halves, and at $x/2$ the colour $\kappa$ flips and reaches.
 
+\paragraph{Solo runs.} A robot frozen in its write window shows both colours, so a robot
+that Looks at it reads its own colour, whichever it is. Its cycles then form a \emph{solo
+run}: from the offset $o \neq 0$ from the frozen robot, with colour $\kappa$, it goes to
+the offset $o\,(1 - \lambda_\kappa(|o|))$, with colour $\nu_\kappa(|o|)$, and so on. The
+run \emph{ends} if it reaches the offset~$0$. When the snare of $\kappa$ is set at $x$
+and \emph{closes}, the robot at offset $h$ in the definition heads exactly for a robot
+frozen while it flips $\kappa$ in place. When the latter completes its cycle, it stands
+at offset $h$ from the robot now frozen, with colour $\ov\kappa$, and the run that
+matters is the solo run of $\ov\kappa$ from offset~$h$.
+
 \begin{theorem}[Moves between the two robots; flip zones; snares]\label{thm:zones}
 Let $A$ be a two-colour algorithm. Suppose that one of the following holds.
 \begin{enumerate}
@@ -2349,14 +2372,21 @@ Let $A$ be a two-colour algorithm. Suppose that one of the following holds.
   \begin{enumerate}
   \item there is no interval in which $\kappa$ flips in place at all distances but
     countably many;
-  \item the snare of $\kappa$ is set at countably many distances only;
+  \item there are countably many distances $x$ only at which the snare of $\kappa$ is
+    set and the solo run of $\ov\kappa$ from offset $h = x\,\lambda_{\ov\kappa}(x)$
+    never ends;
   \item at all distances but countably many, $\kappa$ flips, and $\ov\kappa$ flips
-    too if $\kappa$ flips in place there.
+    too if $\kappa$ flips in place there;
+  \item there are finitely many lengths $\ell$ only such that the entries
+    $(\ov\kappa, x)$ that flip have $x\,\lambda_{\ov\kappa}(x) = \ell$ at uncountably
+    many distances~$x$.
   \end{enumerate}
 \end{enumerate}
 Then, for every $\delta$, $A$ does not solve rendezvous with a common known
 unit, and so not with fixed units either. In particular $A$ does not if, at all
-distances but countably many, a robot that reads its own colour changes colour.
+distances but countably many, a robot that reads its own colour changes colour; nor if
+each entry that flips moves by a fraction $\lambda_\kappa(x)$ taken from a fixed
+countable set or by a length $x\,\lambda_\kappa(x)$ taken from a fixed finite set.
 \end{theorem}
 
 Case~1 says that a robot that reads its own colour at a distance of at most $X$
@@ -2369,8 +2399,18 @@ and~\ref{thm:stepoff}, and case~2 of Theorem~\ref{thm:lattice}.
 
 Case~3 puts no condition at all on the moves: a robot may stay, step by a fixed
 length, reach the other robot, pass it or move away from it, by a function of the
-distance as irregular as one likes. The last sentence of the theorem is the case where
-both colours satisfy~(c). Case~3 contains case~2 of Theorems~\ref{thm:field}
+distance as irregular as one likes. The last sentence of the theorem gives two cases:
+both colours satisfy~(c) in the first, and~(d) in the second. Indeed, with fractions
+from a countable set $F$, a length $\ell \neq 0$ is taken at the distances $\ell /
+\lambda$, $\lambda \in F$ only, which are countably many; so only $0$ and the lengths
+of the finite set can be taken at uncountably many distances. The entries that keep
+the colour are arbitrary, and so is the way in which the fraction or the length, and
+the next colour, depend on the distance. So case~3 contains every table with finitely
+many distance bands in which each band gives the entries that flip one fraction or one
+length; the entries that keep may vary at will. It contains the three moves at all
+distances with any next colours, which Theorem~\ref{thm:threeMoves} and case~1 cover
+too, and the sequence excluded from Theorem~\ref{thm:lattice}, when the entries that
+flip use countably many fractions at the other distances too. Case~3 contains case~2 of Theorems~\ref{thm:field}
 and~\ref{thm:reach}: there a snare is set at distances of $K$ only. Indeed, let the
 snare of $\kappa$ be set at a generic $x$. As $\kappa$ flips in place at $x$, it does not
 flip and reach at a generic distance, so $h \in K$, and the run goes from the generic
@@ -2570,8 +2610,9 @@ which the interval may start at a given rational are covered by countably many
 such intervals, but for one point. A countable set of numbers lies in a countable field, and it can be enlarged to
 contain $g_\kappa(x)$ for every $x$ in it, again and again. So there is a countable
 subfield $K$ of $\mathbb{R}$ that contains all these numbers, the countably many
-exceptional distances of the hypotheses~(b) and~(c), and $g_\kappa(x)$ for each of its
-elements $x > 0$ and both colours. Call a number \emph{generic} if it is not in $K$.
+exceptional distances of the hypotheses~(b) and~(c), and, for each of its elements $x >
+0$ and both colours, $g_\kappa(x)$, and also the distances $y$ at which $(\kappa, y)$ flips
+with $g_\kappa(y) = x$, if they are countably many. Call a number \emph{generic} if it is not in $K$.
 Then:
 \begin{itemize}
 \item[(i)] A robot at a distance of $K$ from the robot it reads moves by a length of $K$.
@@ -2588,19 +2629,50 @@ By~(ii), a robot that reads another one in flight near an end of its path, at a 
 distance $e$ from that end, does what it would do on reading it there, up to the length
 of its move if it moves, which the adversary chooses outside a few classes modulo $K$.
 
+\emph{Repeated lengths.} Suppose that some solo run never ends, and that at infinitely
+many of its steps $n$ it has the same colour $\kappa$, at an offset $o_n$ where $(\kappa,
+|o_n|)$ flips and takes the robot to $o_n - s$, for one and the same $s$. Then $A$ does
+not solve rendezvous. The adversary keeps this form: one robot is frozen in its window,
+about to change from $\kappa$ to $\ov\kappa$ and to leave for the point at offset $s$
+from it, in the frame where the other robot, idle with colour $\kappa$, is at offset
+$o_n$, for such an~$n$. To start, put both robots idle with colour $\kappa$ at distance
+$|o_n|$, and let one Look. From the form, the idle robot Looks and stops in its window,
+about to leave for the offset $o_n - s$; the frozen robot completes its move, to the
+offset $o_{n+1} = o_n - s$ from the robot now frozen, with colour $\ov\kappa$, which is
+step $n + 1$ of the run. It goes on along the run, reading its own colour, up to the
+next step of the kind above, without reaching the frozen robot. This is the form again,
+with the roles exchanged, after the robot that was frozen has completed a move. Two
+turns give a round, and Lemma~\ref{lem:rounds} concludes.
+
+\emph{Bad snares.} Call the solo run of $\ov\kappa$ from a generic offset $\beta$
+\emph{astray} if it never ends, and, at each of its steps at which it has colour
+$\ov\kappa$, it stands at an offset $o$ with $\beta - o \in K$, and $o = \beta$ or
+$g_{\ov\kappa}(|o|) \in K$. Call the snare of $\kappa$ \emph{bad} at $x$ if it is set
+there, $h$ is generic, and the solo run of $\ov\kappa$ from $h$ is astray. A colour that
+satisfies~(b) has no bad snare at a generic distance, since the exceptional distances
+of~(b) lie in $K$. Nor has a colour that satisfies~(d). Indeed, an astray run changes
+colour again and again, since keep-runs end, so it has colour $\ov\kappa$ at
+infinitely many steps at which its entry flips. If the offset is $\beta$ at two of them,
+the run is periodic and repeats a length. Otherwise the offset $o$ is generic, as $\beta$
+is, and the length $g_{\ov\kappa}(|o|)$ lies in $K$, so, by the choice of $K$, it is
+taken by flipping entries of $\ov\kappa$ at uncountably many distances: by~(d), it is
+one of finitely many. In both cases the run repeats a length, with its sign, and $A$
+fails.
+
 \emph{The forms.} The adversary comes back to one of three forms.
 \begin{itemize}
 \item \emph{Flight}: one robot flies from $s$ to $l \neq s$, with a colour $\kappa$ that
-  satisfies~(a) or~(b). The other is idle at $x$ with colour $\kappa$, and $x - l$ is
+  satisfies~(a), (b) or~(d). The other is idle at $x$ with colour $\kappa$, and $x - l$ is
   generic.
 \item \emph{Open window}: the same, but the robot is still in its write window at $s$,
   about to change from $\ov\kappa$ to $\kappa$, and $\kappa$ is any colour.
 \item \emph{Null}: one robot is frozen at $u$, in its write window, while it flips its
   colour $\kappa$ in place; the other is idle at $w$ with colour $\ov\kappa$; $|u - w|$
-  is generic, $\kappa$ flips in place at this distance, and its snare is not set there.
+  is generic, $\kappa$ flips in place at this distance, and its snare is not bad there.
   Moreover $\kappa$ satisfies~(c), or it does not satisfy~(a).
 \end{itemize}
-A colour kept at some generic distance does not satisfy~(c), so it satisfies~(a) or~(b).
+A colour kept at some generic distance does not satisfy~(c), so it satisfies~(a), (b)
+or~(d).
 The claim is that from each form the adversary reaches a form after the first robot,
 frozen or in flight, has completed a move; and if this robot is again the frozen or
 flying one, then the other robot has completed a move too. Applied twice, the claim gives
@@ -2628,12 +2700,12 @@ owes a move to another point.
   it can read but countably many $\kappa$ flips in place, then $\kappa$ does not
   satisfy~(a). The idle robot reads the flight near $l$ and stops in its window,
   flipping in place; the other lands, and flips in place too. This is the null form,
-  \emph{unless the snare of $\kappa$ is set at $e$}.
+  \emph{unless the snare of $\kappa$ is bad at $e$}.
 \end{itemize}
-Call this last case \emph{dead}. It does not occur for a colour that satisfies~(a)
-or~(b), as $e$ is generic. So the claim holds from a flight, and from an open
-window if $\kappa$ satisfies~(a) or~(b), or if the case is not dead, since the robot may
-first take off.
+Call this last case \emph{dead}. It does not occur for a colour that satisfies~(a),
+(b) or~(d), as $e$ is generic. So the claim holds from a flight, and from an open
+window if $\kappa$ satisfies~(a), (b) or~(d), or if the case is not dead, since the robot
+may first take off.
 
 \emph{From an open window, dead case.} Here $\kappa$ satisfies~(c). The snare set at $e$
 is then the simplest one: $e - h$ is generic, since otherwise~(i) gives $h \in K$, and so
@@ -2710,16 +2782,43 @@ from $w$, and to offset~$o$.
 \item \emph{$\kappa$ flips at $|o|$, and heads for a generic offset from the frozen
   robot.} Way~1; the robot at offset $o$ Looks, and the one at $u$ completes its
   cycle. If the entry moves, this is an open window with the roles exchanged. If it stays,
-  it is the null form, unless the snare of $\kappa$ is set at $|o|$. In that case $\kappa$
+  it is the null form, unless the snare of $\kappa$ is bad at $|o|$. In that case $\kappa$
   satisfies~(c), and way~2 leads to a snare start.
-\item \emph{$\kappa$ flips at $|o|$ and heads for an offset of $K$.} Way~2. If $o \neq h$,
-  cross, as above. If $o = h$, the robot at offset $h$ stands where the other one is
-  heading, and $\kappa$ does not reach at $|h|$, since otherwise the snare of $\kappa$
-  would be set at $e$. So it completes its cycle, and has colour $\ov\kappa$, at an
-  offset of $K$, not $0$, from the window at $w$. It completes cycles by lengths of
-  $K$, reading $\ov\kappa$, until its entry flips, and Looks once more. If this last entry
-  stays, it completes the cycle; if not, the other robot completes its move. In both cases
-  we have an open window with colour $\kappa$, since $h$ is generic.
+\item \emph{$\kappa$ flips at $|o|$ and heads for an offset of $K$.} If $o \neq h$, way~2,
+  and cross, as above. If $o = h$ and $\kappa$ does not reach at $|h|$, way~2: the robot at
+  offset $h$ stands where the other one is heading. It completes its cycle, and has colour
+  $\ov\kappa$, at an offset of $K$, not $0$, from the window at $w$. It completes cycles by
+  lengths of $K$, reading $\ov\kappa$, until its entry flips, and Looks once more. If this
+  last entry stays, it completes the cycle; if not, the other robot completes its move. In
+  both cases we have an open window with colour $\kappa$, since $h$ is generic. If $o = h$
+  and $\kappa$ reaches at $|h|$, the snare of $\kappa$ is set at $e$, and it is not bad
+  there, by the null form. Way~1: the robot at offset $h$ Looks, and stops in its window,
+  about to take the colour $\ov\kappa$ and to move exactly to $u$; the robot at $u$
+  completes its cycle in place, with colour $\ov\kappa$. The snare has closed, and the
+  next paragraph applies, with $\beta = h$: $\ov\kappa$ does not reach at $|h|$, since
+  $\kappa$ does (Corollary~\ref{thm:fixed}(3)).
+\end{itemize}
+
+\emph{The closing run.} Suppose that one robot is frozen in its window at $w$, about to
+change from $\kappa$ to $\ov\kappa$ and to move exactly onto the other robot, which is
+idle with colour $\ov\kappa$ at a generic offset $\beta$ from $w$; that $\ov\kappa$
+does not reach at $|\beta|$; and that the solo run of $\ov\kappa$ from $\beta$ is not
+astray. The idle robot completes the cycles of this run, up to the first step at which
+the definition of astray fails, at an offset~$o$.
+\begin{itemize}
+\item \emph{$o = 0$.} At the step before, the robot heads exactly for the frozen one.
+  Not with colour $\ov\kappa$: it would stand at $\beta$, where $\ov\kappa$ does not
+  reach, or at an offset of $\beta + K$ equal to its length of move, which lies in $K$,
+  so that $\beta \in K$.
+  So it has colour $\kappa$, and its entry flips, as it reaches. It Looks and stops in its
+  window, about to move exactly to $w$; the frozen robot completes its move, to the
+  offset $\beta$ where the run started: an open window, with the roles exchanged, since
+  $\beta$ is generic.
+\item \emph{Colour $\ov\kappa$, $\beta - o$ generic.} An open window.
+\item \emph{Colour $\ov\kappa$, $\beta - o \in K$, $o \neq \beta$, $g_{\ov\kappa}(|o|)$
+  generic.} If the entry keeps, the frozen robot takes off, and the other reads it near
+  $w$, keeps, and heads for a point at a generic offset from where it stands; the first
+  lands: a flight. If it flips, cross, as above.
 \end{itemize}
 
 \emph{The start.} Put both robots idle with a common colour $b$ at a generic distance
@@ -2742,7 +2841,11 @@ to gain from reading the other one in flight, and where it cannot wait either: i
 place wherever it reads, and if it changes colour the other colour sends it to the
 midpoint, from which it reaches. For a colour that always flips the adversary frees the
 robot by moving it before the other one takes off. If the colour can also be kept, this
-way out may close, and we know no other.
+way out may close. Another one remains: when the snare closes, the robot left behind runs
+alone next to the frozen one, and the adversary escapes unless this run never ends, never
+leaves the class of its start modulo $K$ with its first colour, and moves there by lengths
+of $K$ only; and then the run repeats a length unless the other colour, on flipping, takes
+infinitely many lengths, each at uncountably many distances. We know no third way.
 
 Two more results carry the last two adversaries of
 Section~\ref{sec:adversaries} over to distance-indexed entries.
@@ -2792,9 +2895,12 @@ a common known unit would have all of the following:
   $x \le X$: at arbitrarily small distances, a robot that reads its own colour
   moves away from the other robot, or past it (Theorem~\ref{thm:zones}(1));
 \item a colour $\kappa$ that, on some interval, flips in place at all distances but
-  countably many, and whose snare is set at uncountably many distances; and besides,
-  $\kappa$ is kept at uncountably many distances, or $\ov\kappa$ is kept at uncountably
-  many of the distances where $\kappa$ flips in place (Theorem~\ref{thm:zones}(3));
+  countably many, and whose snare is set at uncountably many distances, each time with
+  a solo run of $\ov\kappa$ after it that never ends; besides, $\kappa$ is kept at
+  uncountably many distances, or $\ov\kappa$ is kept at uncountably many of the
+  distances where $\kappa$ flips in place; and the entries of $\ov\kappa$ that flip
+  take infinitely many lengths, each at uncountably many distances, and so uncountably
+  many fractions (Theorem~\ref{thm:zones}(3));
 \item a halve-and-flip entry, and no endless simple run;
 \item same-colour entries that depend on the distance;
 \item a colour $\kappa$ that flips up to some $x$, such that $(\kappa, x)$
@@ -2824,9 +2930,9 @@ the frozen one is heading, reaches, and cannot escape. So the idle robot goes ba
 and forth, and the frozen one cannot complete its move: for these passages the
 state is lost without being blocked. With fractions in $[0, 1]$ a robot that steps off moves closer to
 the frozen one for good. The adversary of case~3 avoids these states by its choice of
-generic points, and all that stops it is the dead case: a snare, and a colour that can
-be kept. An adversary for arbitrary moves has to deal with it, and we do not know whether
-it always can. Moreover distances can grow when moves leave $[0, 1]$, so that hypotheses
+generic points, and all that stops it is the dead case: a snare followed by an endless
+solo run that never repeats a length, and a colour that can be kept. An adversary for
+arbitrary moves has to deal with it, and we do not know whether it always can. Moreover distances can grow when moves leave $[0, 1]$, so that hypotheses
 near $0$ are no longer enough.
 
 A second variant keeps each robot's \emph{orientation} as well as its unit.
@@ -2897,6 +3003,9 @@ Theorem~\ref{thm:zones}(2) & \texttt{no\_rendezvous\_of\_flip\_zones} \\
 Theorem~\ref{thm:zones}(3) & \texttt{no\_rendezvous\_of\_no\_snare} \\
 \quad both colours always flip & \texttt{no\_rendezvous\_of\_always\_flips} \\
 \quad with fixed units & \texttt{no\_fixedUnit\_of\_always\_flips} \\
+\quad countable fractions, finite lengths & \texttt{no\_rendezvous\_of\_fractions\_or\_lengths} \\
+\quad condition~(d) for both colours & \texttt{no\_rendezvous\_of\_finite\_lengths} \\
+\quad repeated lengths & \texttt{no\_rendezvous\_of\_repeat} \\
 \quad Theorem~\ref{thm:reach}(2) again & \texttt{no\_rendezvous\_of\_field\_reach'} \\
 Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
  & \texttt{no\_rendezvous\_of\_flip\_partway} \\
@@ -3022,9 +3131,19 @@ claim is \texttt{Prog}. Parts (i)--(iv) of the proof are \texttt{prog\_lt},
 \texttt{start\_good}. \texttt{AnyMoves.lean} proves Theorem~\ref{thm:zones}(3):
 \begin{lstlisting}[language={}]
 theorem no_rendezvous_of_no_snare
-    (h : ∀ c, ¬ Plateau A c ∨ {x | 0 < x ∧ Snare A c x}.Countable ∨
+    (h : ∀ c, ¬ Plateau A c ∨
+      {x | 0 < x ∧ Snare A c x ∧
+        SoloEndless A (x * lamU A (!c) x, !c)}.Countable ∨
       ({x | 0 < x ∧ ncU A c x = c}.Countable ∧
-        {x | 0 < x ∧ InPlace A c x ∧ ncU A (!c) x = !c}.Countable)) :
+        {x | 0 < x ∧ InPlace A c x ∧ ncU A (!c) x = !c}.Countable) ∨
+      {s | ¬ {x | 0 < x ∧ ncU A (!c) x = c ∧
+        len A (!c) x = s}.Countable}.Finite) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem no_rendezvous_of_fractions_or_lengths {F L : Set ℝ}
+    (hF : F.Countable) (hL : L.Finite)
+    (h : ∀ c x, 0 < x → ncU A c x = !c →
+      lamU A c x ∈ F ∨ x * lamU A c x ∈ L) :
     ¬ SolvesRendezvousUnitOne δ A
 
 theorem no_rendezvous_of_always_flips
@@ -3032,15 +3151,21 @@ theorem no_rendezvous_of_always_flips
     ¬ SolvesRendezvousUnitOne δ A
 \end{lstlisting}
 Here \texttt{InPlace} says that a colour flips in place at a distance, \texttt{Plateau}
-that it does at almost all distances of an interval, and \texttt{Snare} that its snare is
-set. In \texttt{AnyMovesBase.lean}, \texttt{exc} is the set of poor distances and lengths,
-\texttt{exists\_closed} gives the field, and (ii) is \texttt{exists\_near}, used through
+that it does at almost all distances of an interval, \texttt{Snare} that its snare is
+set, \texttt{len A c o} is the signed length $o\,\lambda_c(|o|)$, and
+\texttt{SoloEndless} says that a solo run, \texttt{soloRun}, never ends.
+In \texttt{AnyMovesBase.lean}, \texttt{exc} is the set of poor distances and lengths,
+\texttt{exists\_closed} gives the field, closed under any map with countable values,
+\texttt{Astray} and \texttt{BadSnare} are the astray runs and the bad snares, and (ii) is \texttt{exists\_near}, used through
 \texttt{pick}; \texttt{Gen} collects the facts on $K$, and \texttt{KRun} is the run by
 lengths of $K$. The forms are \texttt{Lv}, with \texttt{fly}, \texttt{opn} and \texttt{nul};
 the claim is \texttt{lv\_step}, from \texttt{fly\_core}, \texttt{opn\_step} and
 \texttt{nul\_step}. The dead case is \texttt{Dead}, its walk \texttt{walk\_K}, the snare
-start \texttt{snare\_start}, the crossing \texttt{s2\_flip}, and the start
-\texttt{start\_step}. The
+start \texttt{snare\_start}, the crossing \texttt{s2\_flip}, the closing run
+\texttt{run\_exit}, and the start \texttt{start\_step}. \texttt{SoloRuns.lean} plays
+a solo run (\texttt{soloRun\_go}) and proves the repeated lengths,
+\texttt{no\_rendezvous\_of\_repeat}, and that an astray run repeats a length under~(d),
+\texttt{Astray.repeats}. The
 rational case of the field theorems states genericity with Mathlib's
 \texttt{Irrational}:
 \begin{lstlisting}[language={}]
@@ -5765,8 +5890,9 @@ only give the adversary more.
   algorithms that use the three moves at the distances $d/2^n$, unless there one
   colour ends up halving and the other reaching, in turn, and for every table of
   quantized steps (Theorem~\ref{thm:lattice}), for any moves when a robot that reads
-  its own colour always changes colour, or when snares are rare
-  (Theorem~\ref{thm:zones}(3)), and under the other hypotheses of
+  its own colour always changes colour, when the entries that flip use countably many
+  fractions or finitely many lengths, or when snares followed by endless solo runs are
+  rare (Theorem~\ref{thm:zones}(3)), and under the other hypotheses of
   Section~\ref{sec:beyond}; for arbitrary algorithms it is open. There the orientation is still chosen at every Look. For robots
   that keep their orientation (Section~\ref{sec:oriented}),
   every algorithm fails when its rule reads the side but not the distance,
@@ -5859,6 +5985,7 @@ echo 'import RegularLights
 #print axioms RegularLights.no_rendezvous_of_convex_near
 #print axioms RegularLights.no_rendezvous_of_flip_zones
 #print axioms RegularLights.no_rendezvous_of_no_snare
+#print axioms RegularLights.no_rendezvous_of_fractions_or_lengths
 #print axioms RegularLights.no_rendezvous_of_always_flips
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone

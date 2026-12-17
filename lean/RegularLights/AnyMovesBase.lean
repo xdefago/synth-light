@@ -24,6 +24,11 @@ Tools for the theorem of `AnyMoves.lean`, which makes no assumption on the moves
   Q` a configuration, and `st_look`, `st_off`, `st_land`, `st_cyc` the steps.
 * **The snare** (`Snare`), the hypotheses on `K` (`Gen`), and the keep-runs whose steps
   have their length in `K` (`KRun`).
+* **Solo runs.** A robot runs next to a frozen robot that shows both colours
+  (`soloStep`, `soloRun`). The run is astray (`Astray`) when it never reaches the frozen
+  robot, and, wherever it has its first colour, it stands at a length of `K` from its
+  start and stays or moves by a length of `K`. A snare is bad (`BadSnare`) when the run
+  of the other colour from the point where it closes is astray.
 -/
 
 namespace RegularLights
@@ -86,10 +91,10 @@ lemma len_abs_or (c : Colour) (o : ℝ) : len A c |o| = len A c o ∨ len A c |o
   · left; rw [h]
   · right; rw [h, len_neg]
 
-/-- Countable subfields growing under the moves. -/
-def grow (A : Algorithm) (B₀ : Set ℝ) : ℕ → Subfield ℝ
+/-- Countable subfields growing under the map `Φ`. -/
+def grow (Φ : ℝ → Set ℝ) (B₀ : Set ℝ) : ℕ → Subfield ℝ
   | 0 => Subfield.closure B₀
-  | n + 1 => Subfield.closure ((grow A B₀ n : Set ℝ) ∪ ⋃ c, len A c '' (grow A B₀ n : Set ℝ))
+  | n + 1 => Subfield.closure ((grow Φ B₀ n : Set ℝ) ∪ ⋃ x ∈ (grow Φ B₀ n : Set ℝ), Φ x)
 
 lemma closure_countable {s : Set ℝ} (hs : s.Countable) :
     ((Subfield.closure s : Subfield ℝ) : Set ℝ).Countable := by
@@ -98,32 +103,28 @@ lemma closure_countable {s : Set ℝ} (hs : s.Countable) :
       (max_le (Cardinal.le_aleph0_iff_set_countable.2 hs) le_rfl)
   exact Cardinal.le_aleph0_iff_set_countable.1 h
 
-lemma grow_countable {B₀ : Set ℝ} (hB : B₀.Countable) (n : ℕ) :
-    (grow A B₀ n : Set ℝ).Countable := by
+lemma grow_countable {Φ : ℝ → Set ℝ} (hΦ : ∀ x, (Φ x).Countable) {B₀ : Set ℝ} (hB : B₀.Countable)
+    (n : ℕ) : (grow Φ B₀ n : Set ℝ).Countable := by
   induction n with
   | zero => exact closure_countable hB
-  | succ n ih =>
-    exact closure_countable (ih.union (Set.countable_iUnion fun c => ih.image _))
+  | succ n ih => exact closure_countable (ih.union (ih.biUnion fun x _ => hΦ x))
 
-/-- A countable set lies in a countable subfield closed under the moves. -/
-lemma exists_closed (A : Algorithm) {B₀ : Set ℝ} (hB : B₀.Countable) :
-    ∃ K : Subfield ℝ, (K : Set ℝ).Countable ∧ B₀ ⊆ K ∧ ∀ c o, o ∈ K → len A c o ∈ K := by
-  have hmono : Monotone (grow A B₀) := monotone_nat_of_le_succ fun n x hx =>
+/-- A countable set lies in a countable subfield that contains `Φ x` for each of its
+elements `x`, when `Φ` takes countable values. -/
+lemma exists_closed {Φ : ℝ → Set ℝ} (hΦ : ∀ x, (Φ x).Countable) {B₀ : Set ℝ} (hB : B₀.Countable) :
+    ∃ K : Subfield ℝ, (K : Set ℝ).Countable ∧ B₀ ⊆ K ∧ ∀ x ∈ K, Φ x ⊆ K := by
+  have hmono : Monotone (grow Φ B₀) := monotone_nat_of_le_succ fun n x hx =>
     Subfield.subset_closure (Or.inl hx)
-  have hcoe : ((⨆ n, grow A B₀ n : Subfield ℝ) : Set ℝ) = ⋃ n, (grow A B₀ n : Set ℝ) :=
+  have hcoe : ((⨆ n, grow Φ B₀ n : Subfield ℝ) : Set ℝ) = ⋃ n, (grow Φ B₀ n : Set ℝ) :=
     Subfield.coe_iSup_of_directed hmono.directed_le
-  refine ⟨⨆ n, grow A B₀ n, ?_, ?_, ?_⟩
-  · rw [hcoe]; exact Set.countable_iUnion (grow_countable hB)
+  refine ⟨⨆ n, grow Φ B₀ n, ?_, ?_, ?_⟩
+  · rw [hcoe]; exact Set.countable_iUnion (grow_countable hΦ hB)
   · rw [hcoe]; exact fun x hx => Set.mem_iUnion.2 ⟨0, Subfield.subset_closure hx⟩
-  · intro c o ho
-    have ho' : o ∈ ((⨆ n, grow A B₀ n : Subfield ℝ) : Set ℝ) := ho
-    rw [hcoe] at ho'
-    obtain ⟨n, hn⟩ := Set.mem_iUnion.1 ho'
-    have : len A c o ∈ ((⨆ n, grow A B₀ n : Subfield ℝ) : Set ℝ) := by
-      rw [hcoe]
-      exact Set.mem_iUnion.2 ⟨n + 1, Subfield.subset_closure
-        (Or.inr (Set.mem_iUnion.2 ⟨c, o, hn, rfl⟩))⟩
-    exact this
+  · intro x hx y hy
+    have hx' : x ∈ ((⨆ n, grow Φ B₀ n : Subfield ℝ) : Set ℝ) := hx
+    rw [hcoe] at hx' ⊢
+    obtain ⟨n, hn⟩ := Set.mem_iUnion.1 hx'
+    exact Set.mem_iUnion.2 ⟨n + 1, Subfield.subset_closure (Or.inr (Set.mem_biUnion hn hy))⟩
 
 /-! ## Choosing a distance -/
 
@@ -480,9 +481,32 @@ def Plateau (A : Algorithm) (c : Colour) : Prop :=
 def Flips (A : Algorithm) (K : Subfield ℝ) (c : Colour) : Prop :=
   ∀ x, 0 < x → x ∉ K → ncU A c x = !c ∧ (InPlace A c x → ncU A (!c) x = c)
 
-/-- If colour `c` flips in place on an interval, its snare is never set outside `K`. -/
+/-- One cycle of a robot next to a frozen robot that shows both colours: from the
+offset and the colour before the cycle to those after it. -/
+def soloStep (A : Algorithm) (p : ℝ × Colour) : ℝ × Colour := (p.1 - len A p.2 p.1, ncU A p.2 |p.1|)
+
+/-- The offset and the colour after `n` cycles. -/
+def soloRun (A : Algorithm) (p : ℝ × Colour) (n : ℕ) : ℝ × Colour := (soloStep A)^[n] p
+
+/-- The run never reaches the frozen robot. -/
+def SoloEndless (A : Algorithm) (p : ℝ × Colour) : Prop := ∀ n, (soloRun A p n).1 ≠ 0
+
+/-- The run of a robot of colour `c` that starts at offset `β` from a frozen robot is
+astray: it never reaches the frozen robot, and where it has colour `c` it stands at a
+length of `K` from its starting point, and is there or moves by a length of `K`. -/
+def Astray (A : Algorithm) (K : Subfield ℝ) (c : Colour) (β : ℝ) : Prop :=
+  ∀ n, (soloRun A (β, c) n).1 ≠ 0 ∧ ((soloRun A (β, c) n).2 = c →
+    β - (soloRun A (β, c) n).1 ∈ K ∧
+      ((soloRun A (β, c) n).1 = β ∨ len A c (soloRun A (β, c) n).1 ∈ K))
+
+/-- The snare of `c` is set at `x`, and the run of the other colour that starts where
+the snare closes is astray. -/
+def BadSnare (A : Algorithm) (K : Subfield ℝ) (c : Colour) (x : ℝ) : Prop :=
+  Snare A c x ∧ x * lamU A (!c) x ∉ K ∧ Astray A K (!c) (x * lamU A (!c) x)
+
+/-- If colour `c` flips in place on an interval, it has no bad snare outside `K`. -/
 def Tame (A : Algorithm) (K : Subfield ℝ) (c : Colour) : Prop :=
-  Plateau A c → ∀ x, 0 < x → x ∉ K → ¬ Snare A c x
+  Plateau A c → ∀ x, 0 < x → x ∉ K → ¬ BadSnare A K c x
 
 /-- What the adversary uses of a countable subfield `K`. -/
 structure Gen (A : Algorithm) (K : Subfield ℝ) : Prop where

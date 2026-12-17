@@ -30,10 +30,15 @@ distance (Theorem 32(1), `RegularLights.no_rendezvous_of_convex_near`;
 at arbitrarily small distances, away from the other robot or past it. And with no
 assumption at all on the moves, every algorithm fails in which a robot that reads its
 own colour always changes colour (Theorem 32(3),
-`RegularLights.no_rendezvous_of_always_flips`). More generally a solution would need a
-colour that flips in place on an interval of distances, a precise combination of three
-moves around it (a *snare*) at uncountably many distances, and entries that keep their
-colour (`RegularLights.no_rendezvous_of_no_snare`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
+`RegularLights.no_rendezvous_of_always_flips`), and so does every algorithm whose
+entries that change the colour move by a fraction of the way taken from a countable set,
+such as the rationals, or by a length taken from a finite set, whatever its other entries
+(`RegularLights.no_rendezvous_of_fractions_or_lengths`). More generally a solution would
+need a colour that flips in place on an interval of distances, a precise combination of
+three moves around it (a *snare*) at uncountably many distances, each followed by an
+endless solo run, entries that keep their colour, and, at entries that change the
+colour, infinitely many lengths of move, each at uncountably many distances
+(`RegularLights.no_rendezvous_of_no_snare`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
 (`RegularLights.no_rendezvous_threeMoves`) came first. The other theorems say more about moves outside `[0, 1]`, or about
 algorithms restricted at few distances only. Every algorithm
 whose same-colour moves are fractions of the way towards the other robot fails,

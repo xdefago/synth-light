@@ -34,6 +34,7 @@ import RegularLights.LatticeRelay
 import RegularLights.LatticeAll
 import RegularLights.Convex
 import RegularLights.AnyMovesBase
+import RegularLights.SoloRuns
 import RegularLights.AnyMoves
 import RegularLights.FlightGame
 import RegularLights.FlightGameCheck
