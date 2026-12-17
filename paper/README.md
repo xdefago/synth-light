@@ -50,7 +50,15 @@ of move only, and, on some interval of distances, countably many lengths of move
 (`RegularLights.no_rendezvous_of_no_snare`), and every play of a simple game, in which
 one robot runs alone next to the other one frozen and they take turns, would have to end
 in such a snare (`RegularLights.no_rendezvous_of_swap`,
-`RegularLights.no_rendezvous_of_ping_pong`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
+`RegularLights.no_rendezvous_of_ping_pong`); whether one exists is open. The adversary
+cannot win once the robots stand at exact distances (Section 9, paragraph "Exact
+distances"): on a lattice, with regular lights, reads in flight anywhere on the path and
+rigid moves, a search (`../proof/exact_cegis.cpp`, each table checked again by
+`../proof/exact_verify.py`) finds two-colour tables that solve rendezvous from the
+initial distances 2, 4 and 6, and from 2 and 4 even when every read at a distance that
+is not an integer changes nothing. So a proof has to act before the robots reach such distances, or through
+the reads in flight at generic distances: if both colours lose there no table survives,
+and if only one does, tables survive in the shape that the open case allows. The case of the moves `Stay`/`ToHalf`/`ToOther`
 (`RegularLights.no_rendezvous_threeMoves`) came first. The other theorems say more about moves outside `[0, 1]`, or about
 algorithms restricted at few distances only. Every algorithm
 whose same-colour moves are fractions of the way towards the other robot fails,

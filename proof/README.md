@@ -462,6 +462,17 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   rigid adversary that reads no robot in flight. Theorem 2 of `HAND_PROOF.md`
   reads only the robots' own colours, so it refutes every algorithm of case 4,
   `1112` included; `lean/RegularLights/NoFlight.lean` proves this.
+* **`exact_cegis.cpp`**, **`exact_verify.py`** — exact distances (paper, Section 9,
+  paragraph "Exact distances"). Two-colour tables on a lattice: an entry at each integer
+  distance and one value on each open interval between two integers, rigid moves of whole
+  lengths, regular lights, Looks in flight anywhere on the path. The search (C++, with z3
+  on the `PATH`) lets z3 propose a table, refutes it by explicit-state exploration, and
+  turns the entries the refutation reads into a constraint. It finds tables that solve
+  rendezvous from the initial distances 2 / 2, 4 / 2, 4, 6, also when every read at a
+  non-integer distance stays and keeps the colour; none when a read of the reader's own
+  colour at a non-integer distance is an *escape* (a win for the adversary) for both
+  colours. `exact_verify.py`, written from the paper's definitions with exact fractions
+  and no code in common, re-checks every table found.
 * `atomic_search.py` — the still-open question: atomic lights, atomic moves,
   non-rigid motion. Mixed starts close with no cycle; same-colour starts run
   past the cap.
@@ -488,6 +499,10 @@ python3 noflight_partial.py       # a periodic refutation with one partial move
 python3 noflight_verify.py        # its independent replay
 python3 noflight_grid.py          # case 4: only 1112 needs the partial move (~5 min)
 python3 hand_proof_check.py       # everything in HAND_PROOF.md, ~9 s
+c++ -O2 -std=c++17 -o exact_cegis exact_cegis.cpp
+./exact_cegis 6 step=2 out=t6.txt         # exact distances: a table for starts 2, 4, 6 (~20 s)
+python3 exact_verify.py t6.txt 6 2,4,6    # its independent check
+./exact_cegis 6 step=2 ignore esc=0,0 esc=1,1   # escapes for both colours: no table
 ```
 
 ## The cycle, symbolically
