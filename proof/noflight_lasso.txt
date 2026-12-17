@@ -1,0 +1,129 @@
+# apart-rule-set 1112: (W,W) ToOther/B (W,B) Stay/W (B,W) ToOther/B (B,B) ToHalf/W
+# written by noflight_partial.py, replayed by noflight_verify.py
+# start: robot 0 at pos with colour, robot 1 at pos with colour, both idle
+start 0 B 1 B
+# the loop starts after 82 events
+prefix 82
+# robot event [colour read | landing point]
+0 look B
+0 bw
+1 look B
+0 ew
+0 bm 1/2
+0 em
+1 bw
+0 look W
+0 bw
+0 ew
+0 bm 5/6
+0 em
+0 look B
+0 bw
+0 ew
+0 bm 11/12
+1 ew
+1 bm 1/2
+1 em
+1 look W
+0 em
+0 look W
+0 bw
+1 bw
+1 ew
+1 bm 5/6
+1 em
+1 look B
+1 bw
+1 ew
+1 bm 7/8
+1 em
+1 look W
+0 ew
+0 bm 1/2
+0 em
+1 bw
+0 look B
+0 bw
+0 ew
+0 bm 11/16
+0 em
+0 look W
+0 bw
+1 ew
+1 bm 11/12
+1 em
+1 look B
+1 bw
+1 ew
+1 bm 77/96
+1 em
+1 look W
+0 ew
+0 bm 7/8
+0 em
+1 bw
+0 look B
+0 bw
+0 ew
+0 bm 161/192
+0 em
+0 look W
+0 bw
+1 ew
+1 bm 11/16
+1 em
+1 look B
+1 bw
+1 ew
+1 bm 293/384
+1 em
+1 look W
+0 ew
+0 bm 77/96
+0 em
+1 bw
+0 look B
+0 bw
+0 ew
+0 bm 601/768
+0 em
+0 look W
+0 bw
+0 ew
+0 bm 293/384
+1 ew
+1 bm 161/192
+1 em
+1 look B
+0 em
+0 look B
+0 bw
+0 ew
+0 bm 205/256
+0 em
+1 bw
+0 look W
+0 bw
+1 ew
+1 bm 415/512
+1 em
+1 look W
+0 ew
+0 bm 161/192
+0 em
+1 bw
+0 look B
+0 bw
+1 ew
+1 bm 205/256
+1 em
+1 look B
+0 ew
+1 bw
+1 ew
+1 bm 1259/1536
+1 em
+0 bm 2533/3072
+1 look W
+0 em
+1 bw

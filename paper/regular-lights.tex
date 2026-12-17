@@ -1,0 +1,2067 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.7cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+ 
+\theoremstyle{definition}
+\newtheorem{observation}{Observation}
+\newtheorem{remark}{Remark}
+
+\lstdefinestyle{pml}{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape\color{gray},
+  morekeywords={inline,if,fi,skip,else,define,ifndef,endif},
+  showstringspaces=false,
+  columns=fullflexible,
+  frame=single,
+  framesep=4pt,
+  xleftmargin=6pt,
+  breaklines=true,
+}
+\lstdefinestyle{sh}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  frame=none,
+  xleftmargin=6pt,
+  breaklines=true,
+}
+\lstset{style=pml}
+
+\newcommand{\White}{\textsc{w}}
+\newcommand{\Red}{\textsc{r}}
+\newcommand{\Yellow}{\textsc{y}}
+\newcommand{\Black}{\textsc{b}}
+\newcommand{\Stay}{\textsf{Stay}}
+\newcommand{\ToHalf}{\textsf{ToHalf}}
+\newcommand{\ToOther}{\textsf{ToOther}}
+\newcommand{\Async}{\textup{\textsc{async}}}
+\newcommand{\Look}{\textsf{Look}}
+\newcommand{\BW}{\textsf{BeginWrite}}
+\newcommand{\EW}{\textsf{EndWrite}}
+\newcommand{\BM}{\textsf{BeginMove}}
+\newcommand{\EM}{\textsf{EndMove}}
+\newcommand{\Ssync}{\textup{\textsc{ssync}}}
+\newcommand{\Fsync}{\textup{\textsc{fsync}}}
+
+\title{\bfseries Synthesising rendezvous algorithms for robots\\with regular lights}
+\author{Research note}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+D\'efago, Heriban, Tixeuil and Wada~\cite{DHTW23} introduced \emph{safe} and
+\emph{regular} lights for mobile robots, by analogy with Lamport's register
+consistency conditions~\cite{Lamport86}, and gave a four-colour rendezvous
+algorithm (\textsf{Reg4}) that tolerates regular lights in \Async{}. They left
+open whether fewer than four colours suffice. We answer this question
+affirmatively: \textbf{three colours suffice}, and we exhibit such an algorithm.
+
+We arrive at it by reading the structure off \textsf{Reg4} --- a cycle of
+colour phases, one of which is a meeting phase, advanced by agreement between the
+robots --- and abstracting it into a design rule, the \emph{cyclic phase rule},
+whose one departure from \textsf{Reg4} is to permit a colour change on the rule
+where a robot moves onto the other. That single extra freedom turns out to be
+what lets the transient fourth colour of \textsf{Reg4} be dispensed with. We then
+test the rule the only way that settles it: by searching all $387\,420\,489$
+three-colour full-light algorithms of class $\mathcal{L}$ exhaustively, assuming
+nothing. This is made feasible by a dedicated decision procedure that decides one
+algorithm in tens of microseconds rather than the tens of seconds \textsc{Spin}
+needs, and that was validated against \textsc{Spin} itself. The search returns
+exactly seven solutions up to colour renaming, all of them obeying the rule and
+all re-verified with \textsc{Spin}; the rule shrinks the candidate space by a
+factor of $19\,683$ while losing none of them, and makes four- and five-colour
+searches tractable, yielding a further $39\,762$ four-colour algorithms, $580$
+of which only the repaired checker of Section~\ref{sec:defect} certifies. A
+notable corollary is that Viglietta's
+\emph{retain rule}, a standard filter in this area, is incompatible with regular
+lights: it excludes every known regular-light algorithm, including \textsf{Reg4}
+and \textsf{Reg6}.
+
+We then close the other side. Beside the conservative abstraction we run its
+dual, an under-approximation that exhibits explicit infinite executions and so
+proves algorithms \emph{wrong}; together they classify every two-colour
+algorithm and every three-colour algorithm of class $\mathcal{L}$. At two
+colours all $1\,679\,616$ are refuted with regular and with safe lights, and
+exactly $324$ are certified with atomic ones. At three colours the seven
+class-$\mathcal{L}$ solutions above are \emph{all} there are, each of the
+remaining $387\,420\,447$ algorithms of that class carrying an explicit
+counter-example. So three colours is optimal for regular lights, and no
+three-colour class-$\mathcal{L}$ algorithm tolerates safe lights. At four
+colours and at five, the same procedure refutes every algorithm the first three
+clauses of the cyclic phase rule admit --- all $136\,048\,896$
+colour-permutation classes at four and all $10\,896\,201\,253\,125$ at five,
+again with safe lights.
+
+Safe lights are therefore ruled out wherever we have looked, and what is left is
+what we did not enter: the rule reaches $1.8\times10^{-8}$ of the four-colour
+class-$\mathcal{L}$ space and $5.2\times10^{-15}$ of the five-colour one, the
+three-colour result is over class $\mathcal{L}$ rather than the distance-aware
+space, and six colours are untouched. We say precisely what those restrictions
+are, since a result about a design rule is not a result about a palette. For
+class $\mathcal{L}$ the companion note has since removed them by a proof: no
+algorithm of that class tolerates safe lights, whatever its number of colours.
+The one
+exception is a small structural theorem
+(Observation~\ref{obs:frozen}) whose counter-example is a static execution and so
+is realisable in the plane outright; it explains why three colours is a special
+case for the design rule.
+\end{abstract}
+
+\section{Introduction}
+
+Two anonymous, oblivious, disoriented robots operating in the Euclidean plane
+cannot deterministically solve rendezvous in \Ssync{}~\cite{SY99}, let alone in
+\Async{}. Endowing each robot with a \emph{light}~\cite{DFPSY16} --- a
+finitely-valued, externally visible state --- circumvents the impossibility, and
+a line of work has established the minimal number of colours needed under
+various synchrony assumptions. Viglietta~\cite{Vig13} gave three- and two-colour
+algorithms, and Heriban, D\'efago and Tixeuil~\cite{HDT18} showed that two
+colours suffice in \Async{} and are optimal.
+
+All of this work assumes that lights are \emph{atomic}: a colour change is
+instantaneous. D\'efago et al.~\cite{DHTW23} observed that a physical light is
+better modelled as a register with weaker consistency, and defined:
+
+\begin{itemize}
+\item a \emph{regular} light, where a Look occurring during a colour change
+returns either the old or the new colour (so the new--old inversion phenomenon
+may occur), and
+\item a \emph{safe} light, where such a Look may return any colour of the
+palette.
+\end{itemize}
+
+They found that no previously published algorithm tolerates even regular lights,
+constructed a six-colour algorithm (\textsf{Reg6}) and then a four-colour one
+(\textsf{Reg4}) that do, and closed with two open questions:
+
+\begin{enumerate}
+\item Does there exist an \Async{} rendezvous protocol that tolerates safe
+lights?
+\item Does there exist an \Async{} rendezvous protocol that tolerates regular
+lights yet uses fewer than four colours?
+\end{enumerate}
+
+This note answers question~2, settles question~1 negatively for three-colour
+class-$\mathcal{L}$ algorithms and for the cyclic phase rule at four and five
+colours, and reports partial evidence on it elsewhere. Since then the companion
+note has settled question~1 negatively for the whole of class $\mathcal{L}$, at
+every palette size, by a proof formalised in Lean (its section on safe lights);
+Section~\ref{sec:negative} says what that leaves.
+
+\paragraph{Plan, and contributions.}
+The note follows the order in which the material is best read rather than the
+order in which it was found. Section~\ref{sec:checker} describes the decision
+procedure that makes any of it possible: a re-implementation of the verification
+model that decides one algorithm in tens of microseconds instead of the tens of
+seconds \textsc{Spin} needs, validated against \textsc{Spin} itself.
+Section~\ref{sec:anatomy} then reads the structure off \textsf{Reg4};
+Section~\ref{sec:rule} abstracts it into the \textbf{cyclic phase rule};
+Section~\ref{sec:tests} tests the rule against an exhaustive search of the
+three-colour model that assumes nothing, and runs the campaigns the rule makes
+possible at four and five colours; and Section~\ref{sec:algo} presents the
+algorithms that come out. Running through all of it is a second decision
+procedure, dual to the first (Section~\ref{sec:dual}): where the first certifies
+algorithms, the dual refutes them by exhibiting explicit infinite executions, so
+that between them they settle rather than merely filter. The substantive results
+are
+
+\begin{enumerate}
+\item \textbf{a three-colour algorithm} for \Async{} with regular lights, which
+answers question~2 above, together with the complete three-colour solution set
+--- exactly seven algorithms up to colour renaming, $42$ in all, and complete in
+the strong sense that every other three-colour class-$\mathcal{L}$ algorithm is
+refuted, not merely left uncertified;
+\item \textbf{the cyclic phase rule}, which keeps every one of those $42$ while
+cutting the space by a factor of $19\,683$, and which is \emph{incompatible with
+Viglietta's retain rule}: not one of the $157\,464$ three-colour algorithms
+obeying the retain rule is certified, and every regular-light algorithm known to
+us violates it;
+\item \textbf{a structural theorem} (Observation~\ref{obs:frozen}) on why three
+colours is a special case, and $39\,762$ certified four-colour algorithms
+(Sections~\ref{sec:fourcolour} and~\ref{sec:defect});
+\item \textbf{four complete classifications} (Section~\ref{sec:classified}):
+three colours is optimal for regular lights, since all $1\,679\,616$ two-colour
+algorithms are refuted; no three-colour class-$\mathcal{L}$ algorithm tolerates
+safe lights, since all $387\,420\,489$ of them are; and no algorithm of the
+cyclic phase rule does either at four or at five colours, since all
+$136\,048\,896$ and all $10\,896\,201\,253\,125$ classes of it are;
+\item \textbf{a precise account of what is still open} --- which is everything
+outside the cyclic phase rule above three colours, the distance-aware spaces,
+and six colours and beyond (Section~\ref{sec:negative}); for safe lights the
+companion note has since closed all of class $\mathcal{L}$.
+\end{enumerate}
+
+\section{The verification model}
+\label{sec:model}
+
+We work in the model of~\cite{DHTW23}, whose \textsc{Promela} formalisation we
+took as the reference semantics. We recall it briefly, with one correction and
+one restriction that Section~\ref{sec:defect} explains and that the reader
+should carry through everything below: the \textsc{Promela} formalisation
+contains the first of the two defects recorded there, and the checker as it now
+stands models \emph{rigid} motion.
+
+\paragraph{Configurations.}
+A configuration records the \emph{position class} of the pair of robots ---
+\textsf{SAME}, \textsf{NEAR} or \textsf{FAR} --- and, for each robot, its colour,
+the colour it is about to write, the phase of its Look--Compute--Move cycle, and
+its pending move. Theorem~5 of~\cite{DHTW23} justifies collapsing all non-zero
+distances into finitely many classes.
+
+\paragraph{Cycles and moves.}
+A robot's cycle is the sequence of atomic events
+\textsf{Look}, \textsf{BeginCompute}, \textsf{EndCompute}, \textsf{BeginMove},
+\textsf{EndMove}; the scheduler activates one event of one robot at a time. The
+algorithm is evaluated at the \textsf{Look}; the new colour becomes visible at
+\textsf{EndCompute} and the move takes effect at \textsf{EndMove}. The three
+admissible moves are \Stay{}, \ToHalf{} (target the midpoint) and \ToOther{}
+(target the other robot). Motion is \emph{rigid}: a robot's \textsf{EndMove}
+places it on the point its \textsf{Compute} chose. A \Look{} taken while the
+other robot is in flight reads a point strictly inside the segment it is
+traversing, so the target computed from it need be none of the three named
+points, and \textsf{MISS} records that. Earlier versions of this note described
+motion as non-rigid, with such a move downgraded to \textsf{MISS} and landing at
+\textsf{NEAR}; Section~\ref{sec:defect} says why the checker was restated as
+rigid and what that costs. One consequence belongs here: the corrected
+asynchronous abstraction carries the two position classes \textsf{SAME} and
+\textsf{NEAR} only, \textsf{FAR} surviving in the \Fsync{} and \Ssync{}
+pre-filters, where a round boundary leaves no robot in flight. The refutations
+of Section~\ref{sec:dual} were rigid already.
+
+\paragraph{Lights.}
+The observed colour of the other robot is its current colour, unless that robot
+is between \textsf{BeginCompute} and \textsf{EndCompute}, in which case the
+light's consistency applies: atomic lights return the old colour, regular lights
+return the old or the new colour non-deterministically, and safe lights return
+an arbitrary colour.
+
+\paragraph{Initial configurations and property.}
+Algorithms are \emph{completely self-stabilising}: both initial colours are
+chosen independently and arbitrarily, and the initial position class is
+arbitrary. The property verified is
+\[
+\Diamond\,\Box\,(\mathit{position} = \textsf{SAME}),
+\]
+under the fairness assumption that both robots are activated infinitely often.
+
+\paragraph{Algorithm space.}
+An algorithm of class $\mathcal{L}$ in the full-light model with $n$ colours is a
+function
+\[
+(\text{my colour},\ \text{other's colour}) \;\longmapsto\;
+(\text{new colour},\ \text{move}),
+\]
+that is, $n^2$ guards with $3n$ actions each, hence $(3n)^{n^2}$ algorithms; for
+$n=3$ this is $9^9 = 387\,420\,489$. Outside class $\mathcal{L}$ the guard also
+observes whether the robots are co-located, doubling the number of guards.
+
+\subsection{What a verdict means}
+\label{sec:semidecidable}
+
+The verification model is a \emph{conservative abstraction} of the continuous
+model: it grants the adversary every behaviour the real one has, and some it has
+not. Consequently the technique is one-sided:
+
+\begin{itemize}
+\item a \textup{\textsc{pass}} is a proof that the algorithm solves rendezvous;
+\item a \textup{\textsc{fail}} only exhibits a counter-example \emph{in the
+model}, which may or may not be realisable in the Euclidean plane.
+\end{itemize}
+
+An exhaustive search that \emph{finds} algorithms therefore yields theorems; one
+that finds nothing yields only the statement that the technique certifies
+nothing in that space.
+
+\paragraph{The dual procedure.} The remedy for a one-sided technique is a second
+one that is one-sided the other way. Alongside the abstraction above we use an
+\emph{under}-approximation, which grants the adversary only behaviours the real
+one certainly has: positions are exact rationals, every transition it takes is a
+legal transition of the continuous model, and what it exhibits is an explicit
+infinite execution rather than a cycle in an abstraction. For that procedure:
+
+\begin{itemize}
+\item a \textup{\textsc{livelock}} is a proof that the algorithm does
+\emph{not} solve rendezvous;
+\item its silence means nothing at all.
+\end{itemize}
+
+Both procedures are sound in one direction and silent in the other, and their
+sound directions are opposite. Running them together sorts every algorithm of a
+model into three classes:
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\textsc{yes} & the abstraction certifies it\\
+\textsc{no} & the dual refutes it\\
+\textsc{undecided} & neither spoke
+\end{tabular}
+\end{center}
+Both silences are empty: a \textsc{fail} is not a no, and the dual's silence is
+not a yes. \textsc{yes} and \textsc{no} must be disjoint, since an algorithm in
+both would mean one of the two procedures is unsound.
+
+Two cautions about \textsc{undecided}. It is not a property of the problem the
+way the other two classes are --- it is whatever survives the search budgets, so
+it must always be quoted together with them. And when it is \emph{empty} the
+model is completely classified, and then both directions are theorems: each
+algorithm either provably solves rendezvous or provably does not.
+Section~\ref{sec:dual} describes the dual procedure and
+Section~\ref{sec:classified} reports the models that are now classified in this
+sense.
+
+\section{A fast decision procedure}
+\label{sec:checker}
+
+Running \textsc{Spin}~\cite{Holzmann97} on one three-colour algorithm takes on
+the order of tens of seconds, so exhausting $3.9\times 10^{8}$ algorithms that way is out of
+reach. We therefore re-implemented the model directly
+(\texttt{src/bin/fast\_check.rs}), which decides one algorithm in tens of
+microseconds.
+
+\subsection{State space and transitions}
+
+Robot $i$'s local state is the quadruple (phase, colour, next colour, pending
+move), packed into the integer
+$((\mathit{phase}\cdot n + \mathit{colour})\cdot n + \mathit{next})\cdot 4 +
+\mathit{pending}$, and a configuration is
+$(\mathit{position}, r_A, r_B)$. The flags \texttt{is\_computing} and
+\texttt{is\_moving} of the \textsc{Promela} model are derivable from the phase
+and pending move, so they need not be stored. For $n=3$ this gives at most
+$3\cdot 180^2 = 97\,200$ configurations. A \textsf{Look} contributes one
+successor per colour the light may return; every other event contributes exactly
+one. Configurations satisfying \textsf{GATHERED} --- position \textsf{SAME} with
+both pending moves \Stay{} --- are terminal, mirroring the \textsc{Promela}
+schedulers, and are absorbing in the model.
+
+\subsection{Fair-cycle detection}
+ 
+Label each transition by the robot it activates. Then the algorithm is incorrect
+iff the reachable transition graph contains a strongly connected component that
+holds
+
+\begin{enumerate}
+\item an $A$-labelled edge, and
+\item a $B$-labelled edge, and
+\item a configuration whose position is not \textsf{SAME}.
+\end{enumerate}
+
+Within a strongly connected component a closed walk can visit all three
+witnesses, so this is exactly the existence of a fair execution violating
+$\Diamond\Box(\mathit{position}=\textsf{SAME})$. We detect it with Tarjan's
+algorithm~\cite{Tarjan72} run on the fly from the initial configurations.
+
+\begin{remark}
+The \textsc{Promela} model encodes fairness by bounding the number of
+\emph{consecutive} activations of one robot by
+$\mathsf{FAIR\_LIMIT} = 1 + 2\cdot\mathit{phases}\cdot\mathit{colours}$, so that
+any cycle in its state graph necessarily activates both robots. The
+component-based criterion above assumes unbounded fairness, which gives the
+adversary at least as much power. Hence our procedure never accepts an algorithm
+that \textsc{Spin} rejects, which is the direction that matters, since every
+positive result reported here was in any case re-verified with \textsc{Spin}.
+\end{remark}
+
+\subsection{Sound reductions}
+
+Two reductions are applied before the full check.
+
+\paragraph{Colour symmetry.} Because initial colours range over all colours,
+renaming colours is a symmetry of the whole model; we keep only the
+lexicographically least representative of each class. For $n=3$ this reduces
+$387\,420\,489$ to $64\,580\,166$.
+
+\paragraph{Synchronous pre-filters.} \Fsync{} and \Ssync{} schedules are
+particular \Async{} schedules in which no Look ever overlaps a Compute; hence the
+light semantics is irrelevant to them, and an algorithm failing either fails
+\Async{} under any light consistency. Both checks operate on the
+$3n^2$-configuration quotient in which only round boundaries are observable, and
+cost around a microsecond. For $n=3$ they cut $64\,580\,166$ to
+$11\,958\,180$ and then to $674\,947$.
+
+Disabling both reductions reproduces the same solution set
+(Section~\ref{sec:search}), which is a useful check on their soundness.
+
+\subsection{Validation}
+\label{sec:validation}
+
+Trust in the search rests entirely on the checker agreeing with \textsc{Spin}.
+We compared them on:
+
+\begin{itemize}
+\item the published algorithms \textsf{Reg6} (six colours), \textsf{Reg4} (four
+colours) and \textsf{Her2Cols} (two colours, distance-aware);
+\item $78$ sampled algorithms, drawn to cover all verdict classes: $32$
+class-$\mathcal{L}$ three-colour algorithms under \Async{} with regular lights
+($12$ that survive \Ssync{}, $10$ that survive only \Fsync{}, $10$ that fail
+\Fsync{}), $22$ class-$\mathcal{L}$ three-colour algorithms under \Async{} with
+atomic lights ($12$ passing, $10$ failing), and $24$ distance-aware three-colour
+algorithms ($8$ passing and $8$ failing with atomic lights, $8$ failing with
+regular lights);
+\item the seven solutions of Section~\ref{sec:search} and one four-colour
+solution of Section~\ref{sec:rule}.
+\end{itemize}
+
+Coverage therefore spans \Fsync{}, \Ssync{}, \Async{} with atomic lights and
+\Async{} with regular lights; two, three, four and six colours; class
+$\mathcal{L}$ and distance-aware algorithms; and both verdicts. \emph{No
+disagreement was observed in any case.}
+
+\subsection{The dual procedure}
+\label{sec:dual}
+
+The procedure above decides \textsc{yes}. Its dual, which decides \textsc{no},
+searches the \emph{exact} continuous model for an explicit infinite execution.
+It is a generalisation to $n$ colours of the machinery used for two colours in
+the companion note, whose Section~2 gives the model in full and whose Section~3
+proves the three lemmas the general search rests on. In outline:
+
+\begin{itemize}
+\item Positions are exact rationals, not abstracted. Each robot cycles through
+five events, \Look{}, \BW{}, \EW{}, \BM{}, \EM{}, and the adversary interleaves
+them. A \Look{} inside the other robot's write window reads either colour under
+regular lights, any colour under safe lights; a \Look{} while the other robot is
+in flight may find it at a point of the segment it is traversing. The window is
+opened only when a colour change is actually pending, so this adversary is
+narrower than the one Section~\ref{sec:model} describes and a \textsc{no}
+against it holds a fortiori.
+\item Motion is rigid and the flight segment is sampled at finitely many points.
+Both are \emph{restrictions} on the adversary, so they can only cost
+completeness, never soundness: every transition the procedure takes is one the
+real adversary can take, under the conventions the companion note fixes.
+Section~\ref{sec:status} records which of those conventions the refutations here
+actually use, the in-flight read of the previous bullet being the one the
+companion treats as contestable.
+\item It reports a \emph{lasso}: a finite legal execution returning to an affine
+image $\varphi(c)$ of an earlier configuration $c$, along which no configuration
+is gathered and each robot completes at least one full cycle.
+\end{itemize}
+
+That a lasso refutes the algorithm is the content of two lemmas. Under rigid
+motion the transition relation commutes with $z \mapsto \alpha z + \beta$ for
+$\alpha \neq 0$, and being gathered is preserved both ways; so applying
+$\varphi$ repeatedly to the lasso yields a legal infinite execution, which is
+gather-free because no configuration on the lasso is, and fair because each
+robot completes a cycle on every turn of it. The affine invariance is also what
+lets a loop close at all: configurations are identified up to similarity, so the
+search looks for a return to an affine image of a configuration rather than to
+the configuration itself. What bounds the search is not that quotient --- the
+graph it leaves is still large enough to run past tens of millions of states on
+the hardest algorithms below --- but the state budget, together with a cap on the
+size of the coordinates; both only remove adversary moves.
+
+Three consequences are worth stating. A \textsc{no} is an \emph{existence}
+statement, so it is a theorem in exactly the sense a \textsc{yes} is. The
+executions are replayable: for any refuted algorithm the procedure can emit its
+execution as an explicit list of events, with every observed colour and position
+given as an exact rational, and a separate checker that shares no code with it
+replays them against the model description. The classification runs below record
+verdicts rather than certificates --- emission is a separate breadth-first
+search with a witness budget of its own --- so certificates were emitted and
+replayed for samples, not for all of the millions of refutations. And because
+the cheap filters come first --- a fully synchronous execution is a legal
+asynchronous one, and in \Fsync{} and \Ssync{} no \Look{} ever overlaps a colour
+write or catches a robot in flight, so the observations are truthful and unique
+and an exact synchronous livelock is already a real one --- the overwhelming
+majority of any space is settled before the general search runs at all. That
+last argument is a fourth one, beside the companion note's three lemmas: it
+needs in addition that no configuration inside a synchronous round is gathered
+and that a round ends with the robots again at two distinct points, hence at an
+affine image of where it began.
+
+\subsection{A defect in the abstraction, and its repair}
+\label{sec:defect}
+
+The checker described above was, for most of this work, \emph{unsound in its
+sound direction}. It is recorded here rather than quietly repaired, because a
+\textsc{pass} that stops being a proof is the one failure this technique cannot
+absorb, and because of how it was found.
+
+\paragraph{What was wrong.} Fifteen three-colour distance-aware algorithms were
+certified by the abstraction and refuted by the dual procedure of
+Section~\ref{sec:dual}, whose refutations validated against the exact model by a
+replayer sharing no code with either checker --- six found first, nine more
+afterwards, all fifteen recorded under \texttt{campaign-cover/} in
+\texttt{fast-check-unsound-\allowbreak witnesses.json} and its
+\texttt{-extra} companion. Two defects, both of them \emph{restrictions} of the
+adversary where an over-approximation needs relaxations:
+
+\begin{enumerate}
+\item \emph{Which rule fires.} The checker selected the co-located rule exactly
+when the position class was \textsf{SAME}. The model selects it when the
+\Look{} \emph{observes} the other robot at the looker's own position, and an
+observation is not a position: a \Look{} may catch a robot anywhere along its
+flight path. So while the robots are apart the other may be seen at the looker's
+position, and while they are together it may be seen away from it. Offering only
+one rule is an under-approximation at that step, and every one of the fifteen
+witnesses needs a co-located \Look{} taken while the robots are at different
+points.
+\item \emph{Where a completing move lands.} A completing \ToOther{} was sent to
+\textsf{SAME} and the position class otherwise kept, so from \textsf{SAME} the
+robots could never separate and a move computed while apart was forced to land
+on the other robot. Whether it does depends on when its destination was computed
+and on what has happened since, which the abstraction did not carry.
+\end{enumerate}
+
+The two interact, and repairing either alone leaves witnesses certified ---
+which is why the first repair attempted here failed, and is the reason to state
+the second defect as its own clause rather than as a corollary of the first.
+
+One qualification on the witnesses themselves. Every one of the fifteen uses a
+\Look{} that catches the other robot strictly inside a flight, which is the
+convention Section~\ref{sec:status} records as the contestable one: run with the
+\Look{} allowed to find it only at the point it is leaving, the dual returns
+\textsc{unknown} on all fifteen. A reader who rejects the in-flight read
+therefore loses every witness. The defect does not depend on them, and that is
+the point of the differential below, which catches the shipped relation against
+the exact model without needing a disagreement to occur.
+
+\paragraph{How it was found.} By the dual procedure, on the first space where
+the two rule sets differ. Every exhaustive result of this note before that point
+is over class $\mathcal{L}$ or over the cyclic phase rule, in both of which the
+apart and co-located rules are the same object, so firing the wrong one is
+invisible. The asymmetry of Section~\ref{sec:semidecidable} did the work it was
+built for: two procedures sound in opposite directions disagreed, and the
+disagreement was decidable because one of them exhibits executions.
+
+\paragraph{The repair, and what it changes.} The relation implemented now is the
+simulation obligation itself --- every transition of the exact model has a
+matching abstract one --- rather than a transcription of the \textsc{Promela}
+model. The evidence for it is a differential against the exact model: replay
+random exact executions while carrying the set of abstract states compatible
+with the exact configuration, step both sides together, and report any exact
+transition with no abstract counterpart. Over $1.16$ million replayed events at
+three colours it reports no unmatched transition under any of the three lights,
+with coverage on both defects --- thousands of \Look{}s that catch the other
+robot at the looker's own position while the two are apart, and away from it
+while they are together --- and the same test against the shipped relation,
+on the same population and seed, reports $4\,945$ unmatched transitions, so it
+is a test with power.
+
+The thirteen known-answer tests also still pass, but they are a no-regression
+check and not evidence for the repair: the \textsc{Spin} agreement battery of
+Section~\ref{sec:validation} compares against \texttt{src/promela/Robots.pml},
+which has not been repaired and which contains defect~1 verbatim ---
+\texttt{obs.same\_position = position == SAME} --- together with the collapse of
+an in-flight \ToHalf{} or \ToOther{} to \textsf{MISS}. Agreement with a
+reference that carries the defect cannot witness its repair. Separately, on
+$20\,000$ distance-aware three-colour algorithms drawn across the residue
+(the $537$ apart-rule classes of Section~\ref{sec:status}) the
+corrected checker and the dual are disjoint, with no algorithm both certified
+and refuted.
+
+\paragraph{The signs of the repair.} It matters which way each change cuts,
+because only one direction can create a certificate. Enlarging the adversary
+enlarges the reachable graph and its strongly connected components, so it can
+turn a \textsc{pass} into a \emph{fail} and never the reverse. Defect~2's repair
+is an enlargement of exactly that kind: on every row reachable in the state
+space the new \textsf{EndMove} returns the old position class and a
+\emph{superset} of the old pendings. It therefore cannot be what turns a
+four-colour refusal into a certificate, and two further changes, of the opposite
+sign, are what can.
+
+\begin{itemize}
+\item \emph{A normal form at \textsf{SAME}.} When the robots coincide, a robot's
+own position, the other's and the midpoint are one point, so \Stay{}, \ToHalf{}
+and \ToOther{} all name it and must be one abstract value. Normalising them
+makes the terminal condition --- gathered, and gathered for ever --- exact and
+maximal where it had been merely sufficient, so configurations the old checker
+went on exploring are now recognised as terminal. This is a change to the
+\emph{acceptance} condition, the only part of the repair that can add a
+\textsc{pass}, and the one most in need of a control. It has one: the
+differential also counts abstract states that are terminal while the exact
+robots are not gathered, and that counter is zero on every run.
+\item \emph{Rigidity.} The asynchronous state space now carries two position
+classes rather than three. \textsf{FAR} is deleted, motion is rigid, and
+\textsf{FAR} survives only inside the \Fsync{} and \Ssync{} pre-filters, where a
+round boundary leaves no robot in flight. This is a modelling decision taken
+with the repair rather than a consequence of it, and it is not free: each
+re-derived certificate is a theorem about rigid motion, where
+Section~\ref{sec:model} previously promised non-rigid. It is also what brings
+this note closer to its artefacts rather than further, since every refutation
+here was rigid already (Section~\ref{sec:dual}).
+\end{itemize}
+
+One consequence follows for reading the numbers: every count compared across the
+repair --- a count before it against a count after --- is compared across two
+different state spaces, and not merely across two transition relations.
+
+Re-running what the defect could touch:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+result & status & \\
+\midrule
+the seven three-colour solutions & \textbf{unchanged} & re-run, identical set \\
+$162$ two-colour atomic solutions & \textbf{unchanged} & re-run \\
+two-colour regular and safe zeros & \textbf{unchanged} & re-run \\
+\textsf{Reg4}, \textsf{Reg6}, \textsf{Regular3} & \textbf{unchanged} & still certified \\
+$39\,182$ four-colour solutions & \textbf{all kept, $580$ added} & re-run, see below \\
+$299\,538$ five-colour solutions & \textbf{a lower bound} & not re-drawn \\
+every \textsc{no} in Table~\ref{tab:classified} & unaffected & by construction \\
+every \textsc{yes} cell of Table~\ref{tab:classified} & \textbf{re-run} & except the five-colour row \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The four-colour census is the only figure we have found to move, which is not
+the same as the only one that moves: nothing exhibits the absence of others. It
+has been re-run with the corrected checker, exhaustively over the rule at
+clauses~1--3 and again at clauses~1--4, on a cluster. Both runs return the same
+set of $39\,762$ classes, and the checker of Section~\ref{sec:checker}
+reproduces that set exactly on the eight-core M2, in $67$~seconds at
+clauses~1--4. It contains every one of the $39\,182$ found before
+the repair and $580$ that the old checker refused, so the repair lost nothing
+and added $580$. The refuter of Section~\ref{sec:dual} refutes none of the
+$580$, and on $260$ of them it exhausts its quotient graph. They are, however,
+the weakest certificates in this note. Like every certificate here they are
+theorems about rigid motion only, and none of the $39\,762$ is certified for
+non-rigid motion; that is a silence, not a refutation. Unlike the others, the
+$580$ are certified only from the initial configurations of
+Section~\ref{sec:model}, where each robot is about to \Look{}. A stricter check starts instead from every abstract configuration in
+which the robots are together or near, mid-cycle included. That is what a
+certificate needs in order to cover the end of a non-rigid execution once the
+robots are close enough that every move lands on target. It certifies exactly
+the $39\,182$ earlier algorithms and none of the $580$. Why it rejects the
+$580$ --- which mid-cycle configuration defeats them, and whether a real
+execution can reach it --- has not been examined. The same census re-derived
+the other certified sets of this note on the cluster and found them unchanged:
+the seven three-colour solutions, from the whole class-$\mathcal{L}$ space as
+well as from the rule; the $162$ two-colour atomic classes; and, with atomic
+lights, the empty set of two-colour class-$\mathcal{L}$ solutions. It also
+re-checked every algorithm it
+certified under safe lights and certified none.
+
+The five-colour regular-light sample of
+Table~\ref{tab:pattern} is a certification count of the same kind, drawn with
+the same checker before the repair, and it has not been re-drawn; it is starred
+for that reason and carries the same exposure. Note that being
+class-$\mathcal{L}$ does not protect an algorithm here. It protects against
+defect~1, since the two rule tables of a class-$\mathcal{L}$ algorithm are the
+same object, so firing the wrong one is invisible; it gives no protection
+against anything else in the list above, all of which are properties of the
+transition relation and not of the rule table.
+
+Everything resting on the \emph{dual} is untouched, and by construction rather
+than by luck: those results are exhibited executions, replayable against the
+exact model, and no defect in an abstraction can invalidate one. That covers
+every \textsc{no} of Section~\ref{sec:classified}, including the safe-light
+zeros at four and five colours, which are refutation campaigns and not
+certification campaigns.
+
+The \textsc{undecided} column of Table~\ref{tab:classified} is a different
+matter, and the distinction is worth drawing because that column is what makes
+the table a complete classification. \textsc{undecided} is computed as the
+algorithms the dual leaves open minus the algorithms the abstraction certifies,
+so it depends on the \textsc{yes} column, which is abstraction output. Where a
+row's \textsc{yes} column is empty nothing can shrink and its completeness does
+follow by construction. The two rows with a non-empty \textsc{yes} --- the $162$
+two-colour atomic solutions and the seven three-colour ones --- are a re-run,
+not a construction: had the corrected checker certified fewer, the difference
+would have fallen into \textsc{undecided} and those rows would have stopped
+being complete classifications. Both were re-run and returned the same sets, the
+two-colour row exhaustively over all $840\,456$ classes and with the certified
+set compared code by code. Conversely, every completely classified row whose
+\textsc{yes} column is empty is a standing soundness test, since there the dual
+refutes \emph{everything}: a single certificate there would be an outright
+collision, and the corrected checker produces none. The two-colour zeros were
+re-exhausted here, over all $840\,456$ classes under each of the three lights;
+the three-colour safe row and the four-colour rule under safe lights have been
+re-exhausted as well. One has not, and should be read as open: the five-colour
+safe row, whose $1.09\times10^{13}$ classes are beyond a re-run on the machine
+this note was prepared on. Sampling it certifies nothing, which is what a
+silence looks like either way.
+
+\paragraph{What the episode says about the method.} Every check the abstraction
+had was verdict-based --- compare what the checkers \emph{say} --- and a
+verdict-based check cannot see a missing transition, only a disagreement it
+happens to produce. The repair came with the test that can: a differential
+against the exact model, sampling executions and requiring each to have an
+abstract counterpart. That test is what should have existed from the start, and
+it is the same lesson the dual's own self-tests record in
+\texttt{campaign-dual/README.md}: a control on a verdict is not a control on a
+semantics.
+
+\section{Anatomy of the four-colour algorithm}
+\label{sec:anatomy}
+
+Everything below starts from a close reading of \textsf{Reg4}, the four-colour
+algorithm of~\cite{DHTW23}, reproduced in Table~\ref{tab:reg4}. Its four colours
+are \White{}, a colour we write \Black{}, \Red{} and \Yellow{}.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}l l l@{}}
+\toprule
+\emph{my colour} & \emph{other's colour} & \emph{action} \\
+\midrule
+\White{}  & \White{}  & \ToHalf{}, become \Black{} \\
+\Black{}  & anything  & become \Red{} \\
+\Red{}    & \Red{}    & become \Yellow{} \\
+\Yellow{} & \Yellow{} & become \White{} \\
+\midrule
+\White{}  & \Red{}    & \ToOther{} \\
+\Red{}    & \Yellow{} & \ToOther{} \\
+\Yellow{} & \White{}  & \ToOther{} \\
+\midrule
+\multicolumn{2}{@{}l}{any other combination} & --- \\
+\bottomrule
+\end{tabular}
+\caption{\textsf{Reg4}~\cite{DHTW23}: rendezvous in \Async{} with regular lights,
+four colours. Blank entries mean ``keep your colour and stay put''.}
+\label{tab:reg4}
+\end{table}
+
+Four features stand out, and they are what the rest of this note is built on.
+
+\begin{description}
+\item[A cycle of phases.] The colour a robot adopts when it sees its own colour
+traces a single cycle through the whole palette,
+\[
+  \White{} \;\to\; \Black{} \;\to\; \Red{} \;\to\; \Yellow{} \;\to\; \White{},
+\]
+so agreement between the robots acts as a clock tick: both advance one phase.
+
+\item[One meeting phase.] Of the four agreement rules exactly one, the one on
+\White{}, moves; it is a \ToHalf{}. The other three are stationary. So the robots
+attempt to meet once per turn of the cycle, and spend the rest of it
+synchronising their colours.
+
+\item[The successor attracts.] A robot that sees the colour one step ahead of its
+own performs a \ToOther{}. In the \emph{reduced} cycle
+$\White{}\to\Red{}\to\Yellow{}\to\White{}$ obtained by contracting \Black{}, the
+three rules $(\White{},\Red{})$, $(\Red{},\Yellow{})$ and $(\Yellow{},\White{})$
+are exactly those cases.
+
+\item[A transient colour, and no other colour change.] \Black{}
+is different in kind from the other three: a robot coloured \Black{} becomes
+\Red{} whatever it sees, so \Black{} is a pass-through phase rather than a state
+the robots can sit in. Set it aside, and the remaining three colours never change
+colour except on agreement --- all nine of their other rules retain the colour.
+\end{description}
+
+The last feature is the interesting one. \textsf{Reg4} spends a quarter of its
+palette on a colour that carries no decision, and it does so in order to insert
+one extra phase immediately after the meeting attempt. If that extra phase could
+be obtained some other way, a colour would be freed.
+
+\section{The cyclic phase rule}
+\label{sec:rule}
+
+Turning the reading of Section~\ref{sec:anatomy} into a design rule is largely a
+matter of deciding which of the four features to keep verbatim and which to
+loosen.
+
+\subsection{Statement}
+
+Arrange the $k$ colours in a cycle $c_0 \to c_1 \to \cdots \to c_{k-1} \to c_0$.
+
+\begin{enumerate}
+\item \textbf{Agreement advances the phase.} Seeing your own colour makes you
+adopt the next colour in the cycle. (Equivalently, $c \mapsto$ the colour adopted
+on $(c,c)$ is a single $k$-cycle.)
+\item \textbf{One phase is the meeting phase.} Exactly one colour performs
+\ToHalf{} on agreement; every other agreement is a \Stay{}.
+\item \textbf{Colours react only to themselves and their successor.} You change
+colour only when you see your own colour or your successor's; on any other
+observation you keep your colour, though you may still move.
+\end{enumerate}
+
+Clauses~1 and~2 are \textsf{Reg4}'s first two features, taken as they stand.
+Clause~3 is where the rule departs from it. \textsf{Reg4}'s three non-transient
+colours satisfy something \emph{stronger} --- they change colour only on
+agreement --- and clause~3 relaxes that by also allowing a colour change on the
+successor rule, the rule the third feature already singles out as the one where
+something happens. That single extra degree of freedom is what can play the part
+of the transient colour: a robot that is about to move onto the other can jump
+two phases instead of one, which is precisely the extra phase \textsf{Reg4} buys
+with \Black{}.
+
+The relaxation is genuine in both directions, and it is worth being explicit that
+the rule is a \emph{variant} of \textsf{Reg4}'s shape rather than a
+generalisation of it. \textsf{Reg4} does not satisfy clause~3: its transient
+colour changes colour on every observation, including on the six rules that
+clause~3 requires to retain it. Section~\ref{sec:tests} confirms that this is not
+a technicality --- forcing \textsf{Reg4}'s transient colour to obey clause~3
+breaks the algorithm.
+
+Clause~3 speaks of successors, so it presupposes the cycle of clause~1.
+
+Part of clause~1 is forced. The companion note proves that in a
+class-$\mathcal{L}$ algorithm that tolerates regular lights, the map $c \mapsto$
+the colour adopted on $(c,c)$ has no fixed point and no cycle of length two,
+whatever the moves. At three colours this leaves only the single $3$-cycle of
+clause~1. At four colours and more it still allows other shapes, for instance a
+$3$-cycle with a fourth colour leading into it.
+
+\subsection{Opposite pairs must be broken}
+\label{sec:opposite}
+
+For $k \ge 4$ the cycle has pairs of colours that are adjacent in neither
+direction; call such a pair \emph{opposite}. Clause~3 freezes the colour of both
+robots on an opposite pair, which forces a fourth requirement --- and this one
+can be proved outright.
+
+\begin{observation}
+\label{obs:frozen}
+Let $A$ satisfy clause~3 and let $\{c,d\}$ be an opposite pair. If the rules
+$(c,d)$ and $(d,c)$ are both \Stay{}, then $A$ does not solve rendezvous: started
+with colours $c$ and $d$ at distinct positions, neither robot ever moves and
+neither ever changes colour, whatever the scheduler does.
+\end{observation}
+
+Unlike the counter-examples of Section~\ref{sec:semidecidable}, this one is a
+static execution and is therefore realisable in the Euclidean plane without
+further argument; Observation~\ref{obs:frozen} is a genuine impossibility, not a
+verdict of the model. It also explains why three colours is a structurally
+special case: with $k=3$ every pair of distinct colours is adjacent in one
+direction or the other, so there are no opposite pairs at all.
+
+The solutions satisfy a sharper, asymmetric form of the requirement:
+
+\begin{enumerate}
+\setcounter{enumi}{3}
+\item \textbf{Opposite pairs are broken asymmetrically.} For each opposite pair,
+exactly one of the two rules is a \ToOther{} and the other a \Stay{}.
+\end{enumerate}
+
+Every four-colour solution found so far satisfies clause~4, and it is vacuous at
+three colours, so adding it costs nothing on either palette. At three colours
+that is a statement about the complete answer; at four it is a statement about
+every algorithm of clauses~1--3 that the abstraction certifies, since the
+census over clauses~1--3 and over clauses~1--4 return the same $39\,762$
+(Section~\ref{sec:defect}). It is in any case a mined
+regularity, not a proof: what
+Observation~\ref{obs:frozen} forces is only that \emph{at least} one rule of each
+opposite pair move.
+
+Clause~4 replaces $3^{\,k^2-2k}$ free moves by $3^k$ (the predecessor rules) times
+$2^{\,k(k-3)/2}$ (one bit per opposite pair), and the tool offers it as
+\texttt{-{}-pattern opp}. On four colours this cuts $136\,048\,896$ candidates to
+$6\,718\,464$ while recovering all $39\,762$ certified solutions --- a
+$20\times$ saving for nothing.
+
+\subsection{Enumerating the rule}
+\label{sec:enumerating}
+
+Because the rule fixes the diagonal and most off-diagonal entries, it can be
+\emph{enumerated} rather than filtered: fixing the cycle to
+$0\to 1 \to \cdots \to k-1 \to 0$ and the meeting colour to $0$ uses up exactly
+the colour-permutation symmetry, leaving $(3k)^k \cdot 3^{\,k^2-2k}$ candidates.
+This is what makes larger palettes reachable: the unrestricted four-colour
+class-$\mathcal{L}$ space has $12^{16} \approx 1.85\times 10^{17}$ algorithms,
+whereas the rule leaves $136\,048\,896$ classes --- that is
+$136\,048\,896 \times 4! = 3.3\times10^{9}$ algorithms, the two counts being in
+different units.
+
+\subsection{What the rule is not: the retain rule}
+\label{sec:retain}
+
+There is a standard filter in this area that clause~3 contradicts. Viglietta's
+\emph{retain rule} --- ``a robot retains its colour if and only if it sees the
+other robot set to a different colour'' --- says that colours change on agreement
+and nowhere else. It is available in the \texttt{synth-lights} tool as the
+\texttt{-R} flag, and it is exactly the stronger property that
+Section~\ref{sec:anatomy} found \textsf{Reg4}'s three non-transient colours to
+satisfy.
+
+Clause~3 permits one more colour change than the retain rule allows, on the
+successor rule. The whole question is whether that extra freedom is decoration or
+necessity, and Section~\ref{sec:tests} reports what the technique makes of it: of
+the $157\,464$ three-colour algorithms obeying the retain rule, not one is
+certified, and every regular-light algorithm known to us violates the rule.
+
+\section{Running the tests}
+\label{sec:tests}
+
+The rule of Section~\ref{sec:rule} is a hypothesis about the shape of
+regular-light algorithms, read off a single example. This section tests it, in
+the only way that settles the matter: by searching the three-colour model
+exhaustively, without assuming the rule at all, and then asking what the answer
+looks like.
+
+\subsection{The three-colour model, exhaustively}
+\label{sec:search}
+
+The class-$\mathcal{L}$ full-light model with three colours has $9^9$ algorithms.
+Searching all of them with the checker of Section~\ref{sec:checker} takes half a
+minute; Table~\ref{tab:funnel3} shows the funnel.
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+stage & candidates & \\
+\midrule
+all class-$\mathcal{L}$ three-colour algorithms & $387\,420\,489$ & \\
+after colour-symmetry reduction                & $64\,580\,166$  & \\
+pass \Fsync{}                                  & $11\,958\,180$  & \\
+pass \Ssync{}                                  & $674\,947$      & \\
+pass \Async{} with regular lights              & $\mathbf{7}$    & ($42$ with all colour namings) \\
+\bottomrule
+\end{tabular}
+\caption{Exhaustive search, three colours, regular lights. Total wall-clock time
+$32$\,s on an eight-core Apple M2. Re-running with both reductions disabled takes
+$10$\,min\,$36$\,s and returns the same seven algorithms.}
+\label{tab:funnel3}
+\end{table}
+
+Seven algorithms survive, $42$ with all colour namings.
+Section~\ref{sec:algo} presents them; what matters here is that the search
+assumed nothing whatever about their shape.
+
+
+\subsection{Does the rule survive the test?}
+
+Two things can now be asked of the rule, and both are questions about the same
+$42$ algorithms.
+
+\paragraph{Does it keep them?} All of them. Every one of the $42$ satisfies
+clauses~1, 2 and~3. Since the search was exhaustive and assumed nothing, this is
+not a fit --- there is no algorithm outside the rule for it to have missed.
+
+\paragraph{Is it selective?} We evaluated a battery of simple syntactic
+predicates over the whole space of $387\,420\,489$ algorithms;
+Table~\ref{tab:census} reports the census. The rule leaves $118\,098$ candidates,
+or $19\,683$ once colour symmetry is quotiented out: a reduction by a factor of
+$19\,683$, at no cost in solutions.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.9cm}rr@{}}
+\toprule
+predicate & meaning & survivors & sols.\ kept \\
+\midrule
+\textsc{perm}    & agreement map is a permutation      & $86\,093\,442$ & $42$ \\
+\textsc{onehalf} & exactly one agreement is a \ToHalf{}, rest \Stay{} & $43\,046\,721$ & $42$ \\
+\textsc{cycle}   & agreement map is a single cycle     & $28\,697\,814$ & $42$ \\
+\textsc{attract} & every successor rule moves          & $8\,503\,056$  & $12$ \\
+\textsc{coldiag} & colour changes only on agreement or on the successor & $1\,062\,882$ & $42$ \\
+\textsc{retain}  & Viglietta's retain rule             & $157\,464$     & $\mathbf{0}$ \\
+\textsc{quiet}   & only agreement and successor rules act at all & $39\,366$ & $24$ \\
+\midrule
+\textsc{onehalf} $\wedge$ \textsc{coldiag} & \emph{the cyclic phase rule} & $118\,098$ & $\mathbf{42}$ \\
+\bottomrule
+\end{tabular}
+\caption{Predicate census over all $387\,420\,489$ class-$\mathcal{L}$
+three-colour algorithms. The \emph{agreement map} sends a colour $c$ to the
+colour a robot adopts when it sees its own colour $c$.}
+\label{tab:census}
+\end{table}
+
+\subsection{The retain rule excludes every solution}
+
+The census settles the question left open in Section~\ref{sec:retain}. Of the
+$157\,464$ algorithms obeying Viglietta's retain rule, \emph{none} is certified.
+
+\begin{observation}
+\label{obs:retain}
+Every regular-light rendezvous algorithm known to us violates the retain rule:
+\textsf{Reg6} (in $15$ of its $36$ rules), \textsf{Reg4}, all $42$ three-colour
+solutions, and all $39\,762$ four-colour solutions of
+Section~\ref{sec:fourcolour}, including the $580$ that only the repaired
+checker certifies (Section~\ref{sec:defect}). Consequently the retain-rule filter excludes every
+regular-light algorithm known to us, and in the one space where it has been
+searched exhaustively it certified none.
+\end{observation}
+
+This appears to be the crux of the model. Under the retain rule a robot changes
+colour only when the two robots agree, so a colour disagreement carries no
+information beyond ``we disagree'' --- and a stale read produced by a new--old
+inversion is indistinguishable from a genuine disagreement. Breaking the rule
+gives a robot a way to react to the disagreement itself. Section~\ref{sec:anatomy}
+found the two ways of doing so, and they are interchangeable: a transient colour
+that advances no matter what it sees (\textsf{Reg4}, \textsf{Reg6}), or the
+colour change on the successor rule that clause~3 permits (all $42$ three-colour
+solutions). That the mechanism is essential in \textsf{Reg4} can be checked
+directly: repairing it to obey clause~3 --- making its transient colour keep its
+colour unless it sees its own colour or its successor's --- breaks the algorithm,
+already in \Ssync{}.
+
+\subsection{Four and five colours through the rule}
+\label{sec:fourcolour}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+colours & lights & candidates & solutions & time \\
+\midrule
+3 & regular & $19\,683$          & $7$            & instant \\
+4 & regular & $6\,718\,464$      & $39\,762$      & $67$\,s \\
+4 & safe    & $6\,718\,464$      & $0$            & $94$\,s \\
+5 & regular & $20\,000\,000$ sampled & $299\,538^{*}$ & $8$\,min \\
+5 & safe    & $100\,000\,000$ sampled & $0$       & $46$\,min \\
+\bottomrule
+\end{tabular}
+\caption{Searches restricted to the cyclic phase rule with clause~4
+(\texttt{-{}-pattern opp}). Rows for three and four colours are exhaustive over
+the rule; the five-colour rows are uniform random samples of its
+$5\,904\,900\,000$ candidates. The safe-light row has since been superseded: the
+campaign reported below exhausts the larger clause-1--3 space, which contains
+this one. One of the four-colour solutions was spot-checked with
+\textsc{Spin}. The four-colour regular-light count is the corrected checker's,
+re-run after the repair of Section~\ref{sec:defect}: it keeps all $39\,182$
+found before it and adds $580$. The starred count predates the repair, is a
+lower bound, and has not been re-drawn.}
+\label{tab:pattern}
+\end{table}
+
+Five colours with regular lights is richly solvable: $299\,538$ of a uniform
+sample of $20$ million candidates are certified, a density of $1.50\%$, which
+extrapolates to some $88$ million algorithms in the rule. All three figures were
+measured before the repair of Section~\ref{sec:defect} and have not been
+re-drawn, so read each of them as an estimate of the old checker's density and
+not of the corrected one's. This is unsurprising
+--- a three-colour solution can always be padded to five by mapping the two
+unused colours into the cycle --- and it is reported mainly to calibrate the
+sample.
+
+Five colours with safe lights is the interesting campaign. It was first run as a
+sample --- of $10^8$ uniform draws, $48\,895\,063$ passed \Fsync{} and
+$31\,473\,830$ passed \Ssync{}, and none was certified --- and has since been
+run to exhaustion on the larger space of clauses~1--3, which subsumes this one.
+The exhaustive result is reported below; the sample is kept in
+Table~\ref{tab:pattern} only because it is what the timings on that line
+measure.
+
+\paragraph{Exhausting five colours with safe lights.} Clause~4 is what makes the
+space small enough to sample cheaply, but it is also the one clause not confirmed
+by an exhaustive search, so the statement worth having is the exhaustive one over
+clauses~1--3 alone. That space has
+$(3k)^k \cdot 3^{\,k^2-2k} = 10\,896\,201\,253\,125$ candidates at $k=5$ ---
+$1845$ times larger, yet costs far less than $1845$ times as much, because the
+extra candidates are overwhelmingly ones that freeze and are discarded by the
+\Fsync{} filter at once. The measured costs are given below.
+
+That campaign has now been run to completion, with safe lights, on a
+sixteen-thread server:
+\[
+  \begin{array}{lr}
+    \text{candidates scanned} & 10\,896\,201\,253\,125\\
+    \text{pass \Fsync{}}      & 21\,922\,590\,789\\
+    \text{pass \Ssync{}}      & 1\,858\,616\,320\\
+    \text{certified under \Async{} with safe lights} & 0
+  \end{array}
+\]
+in $47.4$ hours of wall time, that is $31.6$ core-days at $0.25\,\mu$s per
+candidate and core --- nearly three times faster than the $0.7\,\mu$s measured
+with the checker of Section~\ref{sec:checker} on an eight-core M2, which is a
+different program on different hardware; the sample is not what differs, since a
+uniform sample of this space reproduces the filter rates the exhaustion reports.
+The whole space was covered: the run was a single shard over
+$[0, 10\,896\,201\,253\,125)$, its $569$ progress lines advance monotonically to
+$99.96\%$ of it, and the workers are joined before the summary is printed.
+(The end-of-range checkpoint file is not itself evidence: it is written
+unconditionally.)
+
+The enumeration subsumes the clause-4 space as well. Restricting to clause~4
+fixes every free entry other than the predecessor rules to \Stay{}, and then each
+opposite pair to one \ToOther{} and one \Stay{}, all of which are values the
+clause-1--3 enumeration already ranges over, so every algorithm of the smaller
+space is produced by the larger decoder. We checked this rather than argued it:
+at four colours the inclusion holds for all $6\,718\,464$ algorithms of the
+smaller space --- at three colours the two levels are literally the same
+enumeration, index for index, so there is nothing to check --- and the index of
+the larger enumeration can be read off the algorithm directly, which reproduces
+it exactly at four colours and for every five-colour algorithm tested. The
+sampled row of Table~\ref{tab:pattern} is therefore superseded, not merely
+complemented.
+
+On its own that establishes only that the technique certifies nothing there. The
+dual procedure has since been run over the same space, and it refutes every
+candidate:
+
+\[
+  \begin{array}{lr}
+    \text{candidates scanned} & 10\,896\,201\,253\,125\\
+    \text{refuted by exact \Fsync{}} & 10\,874\,278\,662\,336\\
+    \text{refuted by exact \Ssync{}} & 20\,063\,974\,469\\
+    \text{refuted by the asynchronous search} & 1\,858\,616\,320\\
+    \text{survivors} & 0
+  \end{array}
+\]
+
+in $662$ shard-hours, about $27.6$ core-days, over $1024$ shards whose ranges
+partition the space with no gap and no overlap. No candidate was left truncated
+or capped, so the zero is not an artefact of a budget; every shard reports its
+scanned count as measured rather than computed, and the total is the space. Of
+the refutations, $151\,862$ needed the last pass, in which the flight segment is
+sampled at its start point only.
+
+So the five-colour row joins Table~\ref{tab:classified}, and the honest sentence
+is now the stronger one:
+\emph{no five-colour class-$\mathcal{L}$ algorithm satisfying clauses~1--3 of the
+cyclic phase rule solves rendezvous under \Async{} with safe lights.}
+It remains bounded by the rule: those $10\,896\,201\,253\,125$ classes are
+$1.3\times10^{15}$ of the $15^{25} \approx 2.5\times10^{29}$ five-colour
+algorithms of class $\mathcal{L}$, a fraction of about $5\times10^{-15}$.
+
+The directory \texttt{campaign/} of the repository holds the dependency-free
+program that ran the first of these and \texttt{campaign-dual/} the one that ran
+the second, both with sharding, checkpointing and a self-test;
+the runs and their audits are recorded in
+\texttt{campaign/RESULTS.md} and, for the dual, in
+\texttt{campaign-dual/} under \texttt{README.md} and
+\texttt{RESULTS-5-safe.md}; Table~\ref{tab:status} gives the status of every
+campaign behind this note. The regular-light run over the same space has not been made:
+it is known in advance to be richly solvable, so it would yield a census of some
+$10^8$ algorithms rather than an answer.
+
+\begin{remark}
+Two restrictions of the rule are worth naming because they are \emph{empty}
+above three colours, for the reason of Observation~\ref{obs:frozen}:
+\texttt{-{}-pattern strict}, in which nothing outside the agreement and successor
+rules acts at all, and \texttt{-{}-pattern sub}, which additionally lets the
+predecessor rules move. Both coincide with the unrestricted rule at three
+colours --- \texttt{sub} exactly, \texttt{strict} keeping four of the seven
+solutions --- and both fail already in \Fsync{} for every algorithm at four and
+five colours. Searches over them are fast but carry no information.
+\end{remark}
+
+\begin{remark}
+Clauses~1--3 were read off \textsf{Reg4} and then confirmed against the
+three-colour solution set, where ``keeps every solution'' is established
+exhaustively; clause~4 is forced by Observation~\ref{obs:frozen} in its weak form
+and was sharpened against the four-colour solutions. Above three colours the rule is a productive \emph{generator}, not a
+complete filter: \textsf{Reg4} itself does not satisfy clause~3, so the
+four- and five-colour searches of Table~\ref{tab:pattern} are not exhaustive over
+those palettes.
+\end{remark}
+
+\subsection{Models that are completely classified}
+\label{sec:classified}
+
+Running the dual procedure of Section~\ref{sec:dual} beside the abstraction
+empties the \textsc{undecided} class outright at two and three colours, and --- with
+safe lights --- within the cyclic phase rule at four colours and at five. Wherever it is empty, every algorithm of that space is
+either certified or refuted, and both verdicts are theorems.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+model & lights & classes & \textsc{yes} & \textsc{no} & \textsc{undecided} \\
+\midrule
+2 colours, distance-aware      & atomic  & $840\,456$     & $162$ & $840\,294$     & $0$ \\
+2 colours, distance-aware      & regular & $840\,456$     & $0$   & $840\,456$     & $0$ \\
+2 colours, distance-aware      & safe    & $840\,456$     & $0$   & $840\,456$     & $0$ \\
+3 colours, class $\mathcal{L}$ & regular & $64\,580\,166$ & $7$   & $64\,580\,159$ & $0$ \\
+3 colours, distance-aware      & safe    & $64\,580\,166^{\dagger}$ & $0$   & all & $0$ \\
+\midrule
+4 colours, rule (clauses 1--3) & safe    & $136\,048\,896$ & $0$  & $136\,048\,896$ & $0$ \\
+5 colours, rule (clauses 1--3) & safe    & $1.09\times10^{13}$ & $0$ & $1.09\times10^{13}$ & $0$ \\
+\bottomrule
+\end{tabular}
+\caption{Complete classifications. Counts are colour-permutation classes: the
+two-colour rows cover $1\,679\,616$ algorithms, the three-colour regular row
+$387\,420\,489$, and the row marked $\dagger$ all $9^{18} =
+150\,094\,635\,296\,999\,121$ distance-aware three-colour algorithms, for the
+reason given below. A \textsc{yes} is certified by the abstraction, a \textsc{no}
+is refuted by an explicit replayable execution, and \textsc{undecided} is
+empty in every row, so nothing is left to either technique's silence. The
+$162$ two-colour atomic solutions are $324$ algorithms and include
+\textsf{Her2Cols}; the $7$ three-colour regular ones are the $42$ of
+Table~\ref{tab:sols}. The rows above the line are whole models; the two
+below it are the cyclic phase rule at clauses~1--3, which is a restriction of
+its palette's model, so they classify that rule completely and say nothing about
+algorithms outside it. The five-colour row is $10\,896\,201\,253\,125$ classes
+exactly, that is some $1.3\times10^{15}$ algorithms.}
+\label{tab:classified}
+\end{table}
+
+The three-colour regular row is the one that changes what this note claims.
+Section~\ref{sec:search} reports seven solutions because the abstraction certified
+seven; it can now say that those seven are \emph{all} there are, because each of
+the other $64\,580\,159$ classes carries an explicit fair gather-free execution.
+The two procedures meet exactly: the algorithms the dual cannot refute are
+precisely the ones the abstraction certifies, and on each of those the dual
+\emph{exhausts} its whole reachable quotient graph rather than running out of
+budget --- between $2\,007$ and $7\,657$ states under the full flight sampling,
+and between $869$ and $2\,009$ under the restricted sampling of the last pass
+below.
+
+The shape of the three-colour regular computation shows where the difficulty
+sits. Of the $64\,580\,166$ classes, $52\,621\,986$ fall to an exact fully
+synchronous livelock and a further $11\,283\,233$ to a semi-synchronous one; the
+remaining $674\,947$ need the general asynchronous search, whose first pass
+refutes $674\,540$ of them and leaves $407$. A larger budget removes $385$ of
+those, leaving $22$: the seven the abstraction certifies, and fifteen others. The
+fifteen fall when the flight segment is sampled at its start point only --- a
+restriction on the adversary, hence sound, which collapses the quotient graph and
+lets the same budget reach very much deeper. The seven do not fall, and must not;
+what the last pass establishes about them is exhaustion, not refutation. The
+whole classification takes $826$~seconds. With safe lights it is much cheaper,
+though not because the cheap filters settle more --- they settle exactly the same
+$63\,905\,219$ classes, since neither filter ever places a \Look{} in a write
+window --- but because none of the $674\,947$ that reach the asynchronous search
+survives its first pass, so the two deeper passes have nothing to do.
+
+\paragraph{Why the distance-aware spaces come free.} A refutation in which no
+\Look{} ever finds the other robot at the looker's own position never consults
+the co-located rules, so it is an execution of \emph{every} algorithm that
+agrees with it on the apart rules, whatever its co-located ones. That is the
+apart-independence lemma of the companion note, and the dual procedure can be
+asked to search under that restriction --- which costs completeness and not
+soundness, since forbidding a co-located \Look{} only removes adversary choices.
+
+It costs nothing here. Re-run with co-located \Look{}s forbidden, the
+three-colour safe-light sweep still refutes all $64\,580\,166$ classes, in under
+a minute. Each of those refutations therefore covers all $9^9$ fillings of the
+co-located rules, and since the class-$\mathcal{L}$ enumeration ranges over all
+$9^9$ assignments of the apart rules, between them they cover
+$9^9 \times 9^9 = 9^{18}$: the whole distance-aware three-colour space,
+$1.5\times10^{17}$ algorithms. The same holds at four colours, where the
+restricted sweep refutes all $136\,048\,896$ classes of the rule in seven
+minutes, so the four-colour statement below needs no class-$\mathcal{L}$
+qualifier either --- though there the rule still restricts the apart rules, and
+the reach as a fraction of the distance-aware space is unchanged.
+
+We checked the transport rather than only arguing it: a certificate from the
+restricted three-colour sweep was re-validated against $200$ algorithms obtained
+from it by re-randomising the co-located rules, and the same execution refutes
+all of them.
+
+\paragraph{Four colours, within the rule.} The same procedure sweeps the
+four-colour rule space --- all $136\,048\,896$ classes of clauses~1--3 --- with
+safe lights in two minutes on eight threads, and refutes every one of them:
+$128\,770\,560$ fall to an exact fully synchronous livelock, $5\,537\,116$ to a
+semi-synchronous one, and the remaining $1\,741\,220$ to the asynchronous
+search, none of which needs a budget beyond its first pass. No candidate is left
+truncated or capped, so the zero is not an artefact of a budget. Since clause~4
+only restricts the space further --- it fixes each non-predecessor entry to
+\Stay{} and each opposite pair to one \ToOther{} and one \Stay{}, all values
+that clauses~1--3 already range over --- the $6\,718\,464$ classes of the
+tighter level are refuted with it.
+
+What this licenses is bounded by the rule. It is an impossibility theorem for
+four-colour algorithms of the cyclic phase rule with safe lights, and for
+nothing wider. By the paragraph above it is not confined to class
+$\mathcal{L}$: the refutations avoid the co-located rules, so they cover all
+$12^{16}$ fillings of them, giving $6.0\times10^{26}$ distance-aware algorithms.
+But the rule still restricts the \emph{apart} rules, and against the
+$(3k)^{2k^2} = 3.4\times10^{34}$ distance-aware four-colour algorithms that is a
+fraction of $1.8\times10^{-8}$ --- the same fraction as before, the gain being
+in what the statement no longer has to assume rather than in how much it
+covers.
+
+One caution belongs with the zero, and it is the mirror of the one
+Section~\ref{sec:status} records for the abstraction. The sweeping program's
+self-test has positive controls with an exact expected set --- the $162$
+two-colour atomic solutions, the seven three-colour regular ones --- but under
+safe lights every case it checks is either a zero or a refutation, so nothing in
+it would fail if the safe-light adversary were \emph{wider} than the real one,
+which is how an under-approximation loses its soundness. What answers that is
+the replay of Section~\ref{sec:dual}, on samples of this run: $200$ refutations
+drawn one per stratum from $200$ equal strata of the index space, and $106$ more
+restricted to the candidates the asynchronous search settles rather than the
+exact synchronous filters, were emitted as certificates and re-validated by the
+independent checker, all $306$ replaying to a fair gather-free execution with no
+failure. That is a sample of $136$ million, not a statement about every one of
+them.
+
+The two published algorithms fall to the same procedure, individually. Both
+\textsf{Reg4} and \textsf{Regular3} are refuted under safe lights, the first
+after $931$ states and the second after $1\,463$,
+where~\cite{DHTW23} could record only that its checker certified nothing. (Those
+are the states the depth-first search touches before it closes a lasso, not the
+size of the reachable graph, which is far larger: with the early lasso test
+disabled the same search fills a $400\,000$-state budget on either algorithm
+without exhausting it. Exhaustion is what makes a \emph{silence}
+budget-independent; a refutation neither has it nor needs it.) That makes the
+dash in the safe-light column of Table~\ref{tab:profile} a refutation rather
+than a silence for \Async{} with safe lights. Neither refutation needs a
+\Look{} strictly inside a flight --- with the flight sampled at its start point
+only, both still fall, in $420$ and $445$ states --- but that column also covers
+\Async{} move-safe, to which we do not claim they transport.
+
+\paragraph{Two colours, and a gap now closed.} The two-colour searches were run
+with \emph{no} reductions at all, and what was previously missing was the other
+direction: turning the null verdict into a lower bound required exhibiting, for
+each of the $1\,679\,616$ algorithms, a counter-example realisable in the plane.
+That is now done, and the companion note carries it out independently and in
+more detail, with $1\,296$ certificates that between them cover all $1\,679\,616$
+--- one for each way of prescribing an algorithm's behaviour when the robots are
+apart, no certificate reading a robot at the other's own position, so each
+covers all $1\,296$ fillings of the co-located rules. Two facts from it survive
+here. Since any \Async{} execution with atomic lights can be replayed with
+regular lights --- the adversary need only schedule every Look clear of a write
+--- correctness with regular lights implies correctness with atomic lights;
+and exactly $162$ classes are certified with atomic lights while none is with
+regular or safe ones (Table~\ref{tab:two}). \textsf{Her2Cols} is among the
+$162$.
+
+\subsection{What is left one-sided}
+\label{sec:negative}
+
+Every campaign in this note that returned nothing has since been converted into
+a refutation. The table that stood here --- the searches that certified no
+algorithm and for which no counter-example had been produced --- is now empty,
+its rows having moved to Table~\ref{tab:classified}. That is not a claim that
+nothing is open; it is a claim about the spaces we entered.
+
+What is open is everything we did not enter, and it is almost everything. Three
+regions in particular:
+
+\begin{itemize}
+\item \emph{Outside the cyclic phase rule.} The rule is a generator, not a
+complete filter, and above three colours it is a very thin one: at four colours
+it reaches a fraction $1.8\times10^{-8}$ of the class-$\mathcal{L}$ space and at
+five colours $5.2\times10^{-15}$. Both safe-light results at those palettes are
+statements about the rule. Nothing of either kind --- certificate or
+counter-example --- has been computed outside it. For safe lights this no
+longer matters inside class $\mathcal{L}$, which the companion note closes by a
+proof (see the paragraph on safe lights below); for regular lights it does.
+\item \emph{Distance-aware algorithms above two colours, with regular lights.}
+The three-colour \emph{safe}-light result now covers the whole distance-aware
+space, for the reason given in Section~\ref{sec:classified}; the regular-light
+one does not, being over class $\mathcal{L}$, which is $9^9$ of the $9^{18}$.
+A sweep of the whole three-colour regular-light distance-aware space is under
+way and about three-quarters done (Section~\ref{sec:status}). It will not
+close the question on its own: $11\,731\,068$ of the algorithms it has
+finished are left \textsc{undecided}. Above three colours nothing has been
+run. This is open question~4.
+\item \emph{Regular lights inside the rule, above three colours.} The bullets
+of Table~\ref{tab:status} are all safe-light rows. At four colours with regular
+lights the abstraction certifies $39\,762$ of the $136\,048\,896$
+classes and the dual has not been run there, so the remainder ---
+$136\,009\,134$ classes --- is in neither class; at five colours neither
+procedure has been run at all.
+\item \emph{Six colours and beyond}, where no campaign of either kind has been
+run.
+\end{itemize}
+
+In each of these the position is the one Section~\ref{sec:semidecidable}
+describes for a one-sided technique, and it is worth being plain that it is now
+one-sided in \emph{both} directions at once: no algorithm is certified there and
+none is refuted, because neither procedure has been pointed at them. Absence of
+evidence, in the exact sense.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+stage & atomic lights & regular lights \\
+\midrule
+canonical two-colour distance-aware algorithms & $840\,456$ & $840\,456$ \\
+pass \Fsync{}                                  & $186\,696$ & $186\,696$ \\
+pass \Ssync{}                                  & $12\,960$  & $12\,960$ \\
+pass \Async{}                                  & $162$      & $0$ \\
+\bottomrule
+\end{tabular}
+\caption{Two colours: the technique certifies $162$ canonical algorithms
+($324$ under both colour namings) with atomic lights and none with regular
+lights. By Table~\ref{tab:classified} the regular-light zero is now a refutation
+of all $840\,456$ classes, not a silence.}
+\label{tab:two}
+\end{table}
+
+\paragraph{Safe lights.} Open question~1 of~\cite{DHTW23} is answered
+negatively in three places, all of them in Section~\ref{sec:classified}: for
+three-colour class-$\mathcal{L}$ algorithms, and for the cyclic phase rule at
+four colours and at five. All three are two-sided. It is untouched elsewhere,
+and the elsewhere is large: the three-colour result is over class $\mathcal{L}$
+and the distance-aware space is unsearched, while the four- and five-colour
+results are over the rule, which covers about $1.8\times10^{-8}$ of the
+four-colour class-$\mathcal{L}$ space and about $5\times10^{-15}$ of the
+five-colour one. What can be said beyond the refutations is that across the
+three palettes the rule is a productive source of regular-light algorithms ---
+seven, $39\,762$, and a density measured at $1.5\times 10^{-2}$ before
+the repair of Section~\ref{sec:defect} --- and yields nothing whatsoever for
+safe lights. The safe-light half of that sentence is the firmer one: it rests on
+completely classified rows, where every algorithm the abstraction does not
+certify carries an explicit refutation.
+
+Since this was written, the companion note has closed class $\mathcal{L}$ for
+safe lights at every palette size: it proves, and formalises in Lean, that no
+class-$\mathcal{L}$ algorithm with finitely many colours tolerates safe lights,
+whatever its moves. This covers the regions listed above that are inside class
+$\mathcal{L}$: four and five colours outside the rule, and six colours and
+beyond. The adversary of that proof lets one robot stay inside a write window
+while the other reads its own colour through it, once around the colour cycle.
+It makes robots Look when they are co-located, and needs the colour rule to be
+the same there. So it says nothing about the distance-aware spaces, where the
+only results are still the computations of this note, at two and three colours.
+
+One worry is worth stating because it cannot be answered by a verdict. There is
+no \emph{positive control} for safe lights: no algorithm has ever been certified
+under them, at any palette size, in this work or in~\cite{DHTW23}, whose
+Table~8 has a dash in that column on every row. A model that were too permissive
+would produce exactly the results we see. Two things reduce it. Where the dual
+procedure has spoken, an algorithm the abstraction wrongly failed could not be
+refuted by a sound under-approximation either, and would surface as
+\textsc{undecided}; Table~\ref{tab:classified} has no such survivor in any row,
+the five-colour one included. And the components of the dual on which those
+refutations rest are checked against their definitions rather than against a
+verdict --- the readable colours and positions, the state quotient, and the two
+synchronous filters, which between them settle $99.98\%$ of the five-colour
+sweep. The residual risk, and the mutants that measure it, are recorded in
+\texttt{campaign-dual/README.md}.
+
+What is not available for the spaces of the previous paragraph is the argument
+used for two colours in the companion note, which converts a null verdict into
+an explicit adversary schedule. At five colours the dual did that one algorithm
+at a time, $10^{13}$ times over; outside the rule the spaces are far larger
+again, and reaching them would need a covering lemma rather than a sweep. For
+safe lights and class $\mathcal{L}$ the proof mentioned above is such an
+argument. For regular lights above three colours there is none.
+
+\section{The algorithms obtained}
+\label{sec:algo}
+
+\subsection{Three colours}
+
+
+Write the three colours \White{}, \Red{}, \Yellow{}. The algorithm
+\textsf{Regular3} is given in Table~\ref{tab:regular3}; blank entries mean
+``keep your colour and stay put''.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}l l l@{}}
+\toprule
+\emph{my colour} & \emph{other's colour} & \emph{action} \\
+\midrule
+\White{}  & \White{}  & \ToHalf{}, become \Red{} \\
+\White{}  & \Red{}    & \ToOther{}, become \Yellow{} \hfill $(\star)$ \\
+\Red{}    & \Red{}    & become \Yellow{} \\
+\Red{}    & \Yellow{} & \ToOther{} \\
+\Yellow{} & \Yellow{} & become \White{} \\
+\Yellow{} & \White{}  & \ToOther{} \\
+\midrule
+\multicolumn{2}{@{}l}{any other combination} & --- \\
+\bottomrule
+\end{tabular}
+\caption{\textsf{Regular3}: rendezvous in \Async{} with regular lights, three
+colours, rigid motion (Section~\ref{sec:defect}), completely self-stabilising.
+The rule marked
+$(\star)$ is the colour change that clause~3 of the cyclic phase rule permits and
+the retain rule forbids: the colour advances two steps along the cycle instead of
+being retained.}
+\label{tab:regular3}
+\end{table}
+
+In \textsc{Promela}, as installed in \texttt{src/promela/Regular3.pml}:
+
+\begin{lstlisting}
+inline Alg_Synth(obs, command)
+{
+command.move = STAY;
+command.new_color = obs.color.me;
+if
+    :: (obs.color.me == WHITE) ->
+    if
+        :: (obs.color.other == WHITE) -> command.new_color = RED; command.move = TO_HALF;
+        :: (obs.color.other == RED) -> command.new_color = YELLOW; command.move = TO_OTHER
+        :: else -> skip
+    fi
+    :: (obs.color.me == RED) ->
+    if
+        :: (obs.color.other == RED) -> command.new_color = YELLOW
+        :: (obs.color.other == YELLOW) -> command.move = TO_OTHER
+        :: else -> skip
+    fi
+    :: (obs.color.me == YELLOW) ->
+    if
+        :: (obs.color.other == YELLOW) -> command.new_color = WHITE
+        :: (obs.color.other == WHITE) -> command.move = TO_OTHER
+        :: else -> skip
+    fi
+    :: else -> command.new_color = WHITE
+fi
+}
+\end{lstlisting}
+
+\subsection{The overshoot}
+
+\textsf{Regular3} realises \textsf{Reg4}'s reduced cycle
+$\White{}\to\Red{}\to\Yellow{}\to\White{}$ with nothing left over for a transient
+colour. What takes its place is exactly the freedom clause~3 adds over the retain
+rule: the rule marked $(\star)$ in Table~\ref{tab:regular3}, where the robot
+performing the \ToOther{} on $(\White{},\Red{})$ advances its own colour by
+\emph{two} steps along the cycle instead of retaining it. Call this the
+\emph{overshoot}. It is not an accident of this particular solution.
+
+\begin{observation}
+\label{obs:overshoot}
+In all seven three-colour solutions and in all $39\,762$ four-colour solutions
+found under the rule, the meeting colour $h$, upon seeing $\mathit{succ}(h)$,
+advances by \emph{at least two} steps in the cycle: it never retains its colour
+and never advances by only one.
+\end{observation}
+
+At three colours that requirement determines the rule uniquely: the meeting
+colour must jump to the third colour, and there is nowhere else to jump to.
+
+\subsection{The complete three-colour solution set}
+\label{sec:sols}
+
+The seven solutions are listed in Table~\ref{tab:sols} in the canonical form used
+in Section~\ref{sec:rule}: colours $0,1,2$ arranged in the cycle
+$0\to 1\to 2\to 0$, with the \ToHalf{} on colour $0$. Every one of them was
+re-verified with \textsc{Spin}. They are the complete solution set in the strong
+sense of Section~\ref{sec:classified}: not merely all that this technique
+certifies, but all that exist in class $\mathcal{L}$ at three colours, since each
+of the other $64\,580\,159$ classes carries an explicit fair gather-free
+execution. Two are installed in the repository:
+\texttt{Regular3.pml} is \#4, and \texttt{Regular3alt.pml} --- structurally
+different, with two \ToHalf{} rules and a single \ToOther{} --- is \#2.
+
+\begin{table}[ht]
+\centering\ttfamily\footnotesize
+\begin{tabular}{@{}rl@{}}
+\toprule
+\rmfamily\# & \rmfamily action for guards $(0,0)\ (0,1)\ (0,2)\ (1,0)\ (1,1)\ (1,2)\ (2,0)\ (2,1)\ (2,2)$ \\
+\midrule
+\rmfamily 1 & H1\_H2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
+\rmfamily 2 & H1\_H2\_S0\_S1\_S2\_O1\_S1\_S2\_S0 \\
+\rmfamily 3 & H1\_H2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
+\rmfamily 4 & H1\_O2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
+\rmfamily 5 & H1\_O2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
+\rmfamily 6 & H1\_S2\_S0\_S1\_S2\_O1\_O2\_S2\_S0 \\
+\rmfamily 7 & H1\_S2\_S0\_S1\_S2\_S1\_O2\_O2\_S0 \\
+\bottomrule
+\end{tabular}
+\caption{The seven three-colour solutions, one per colour-permutation class.
+\texttt{S}, \texttt{H}, \texttt{O} denote \Stay{}, \ToHalf{}, \ToOther{}; the
+digit is the new colour.}
+\label{tab:sols}
+\end{table}
+
+\begin{observation}
+Three colours suffice for rendezvous of two robots in \Async{} with regular
+lights, rigid motion and arbitrary initial colours. Up to colour renaming
+there are exactly seven class-$\mathcal{L}$ full-light algorithms that the
+verification model certifies. The restriction to rigid motion is
+Section~\ref{sec:defect}'s, and it is a genuine weakening of what earlier
+versions of this note claimed.
+\end{observation}
+
+\subsection{Verification}
+
+\textsf{Regular3} was verified with the repository's own \textsc{Spin} pipeline,
+\texttt{model\_check\_algo}, across every scheduler of the model
+(Table~\ref{tab:profile}). Its profile is identical to that of \textsf{Reg4}, so
+it is a strict improvement: the same guarantees with one colour fewer.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+& cent. & \textsc{f} & \textsc{s} & LC-s & LC-a & CM-a & mv-a & mv-r & \textsc{a} & \textsc{a}-reg & safe \\
+\midrule
+\textsf{Reg4}                & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
+\textsf{Regular3}            & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
+\bottomrule
+\end{tabular}
+\caption{\textsc{Spin} verification of \textsf{Regular3} across the schedulers of
+the model: centralized, \Fsync{}, \Ssync{}, \Async{} LC-strict, LC-atomic,
+CM-atomic, move-atomic, move-regular, plain \Async{}, \Async{} regular. The last
+column covers both \Async{} safe and \Async{} move-safe. Both rows were re-run
+here; \textsf{Reg6} was separately confirmed under \Async{} regular, and
+\cite{DHTW23} reports it identical to \textsf{Reg4} on the schedulers it covers.}
+\label{tab:profile}
+\end{table}
+
+\subsection{Four colours}
+
+The same rule, enumerated at four colours, yields $39\,762$ algorithms up to
+colour renaming that the corrected abstraction certifies
+(Section~\ref{sec:fourcolour}), one of which was spot-checked with
+\textsc{Spin}. They are the $39\,182$ found before the repair of
+Section~\ref{sec:defect} and $580$ that only the repaired checker certifies;
+that section says why the $580$ carry the weaker certificate. Three things are
+worth saying about the family.
+
+First, it does not contain \textsf{Reg4}, which fails clause~3; so these are
+$39\,762$ four-colour algorithms genuinely different in shape from the one in the
+literature, all of them dispensing with a transient colour in favour of the
+clause~3 colour change.
+
+Second, all $39\,762$ satisfy clause~4 in its sharp asymmetric form, and all of
+them overshoot: the meeting colour, on seeing its successor, advances by at least
+two steps. Clause~4 is not imposed by the enumeration over clauses~1--3, which
+returns the same $39\,762$, and the overshoot is imposed by neither.
+
+Third, not one of them tolerates safe lights, and here the statement is a
+refutation rather than a silence --- and it does not depend on the census at
+all. Table~\ref{tab:classified} sweeps the whole clause-1--3 space with the dual
+procedure under safe lights and refutes all $136\,048\,896$ classes of it, so
+\emph{every} algorithm of the four-colour rule, certified or not, carries an
+explicit fair gather-free execution under safe lights. The re-run census also
+re-checked each of its $39\,762$ members with safe lights and certified none,
+which is consistent with the refutation but weaker than it. This is the largest
+family on which the two procedures speak at once, each member certified with
+regular lights and refuted with safe ones.
+
+Four colours therefore buys a large and uniform family where three colours buys
+exactly seven algorithms --- and the seven are not a degenerate case of it,
+since clause~4 is vacuous at three colours and biting at four.
+
+\section{Status of the computations}
+\label{sec:status}
+
+The results above rest on campaigns of three different strengths, and it matters
+which is which. Table~\ref{tab:status} separates them.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrllc@{}}
+\toprule
+model & lights & space & status & outcome & cl. \\
+\midrule
+2 colours, class $\mathcal{L}$      & regular & $1\,296$            & exhaustive, no reductions & none & $\bullet$ \\
+2 colours, distance-aware           & regular & $1\,679\,616$       & exhaustive, no reductions & none & $\bullet$ \\
+2 colours, distance-aware           & safe    & $1\,679\,616$       & exhaustive, no reductions & none & $\bullet$ \\
+2 colours, distance-aware           & atomic  & $1\,679\,616$       & exhaustive, no reductions & $324$ & $\bullet$ \\
+3 colours, class $\mathcal{L}$      & regular & $387\,420\,489$     & exhaustive                & $\mathbf{42}$ & $\bullet$ \\
+3 colours, class $\mathcal{L}$      & safe    & $387\,420\,489$     & exhaustive                & none & $\bullet$ \\
+4 colours, rule (clauses 1--3)      & regular & $136\,048\,896$     & exhaustive over the rule  & $39\,762$ & \\
+4 colours, rule (clauses 1--3)      & safe    & $136\,048\,896$     & exhaustive over the rule  & none &$\bullet$ \\
+4 colours, rule (clauses 1--4)      & regular & $6\,718\,464$       & exhaustive over the rule  & $39\,762$ & \\
+4 colours, rule (clauses 1--4)      & safe    & $6\,718\,464$       & exhaustive over the rule  & none &$\bullet$ \\
+5 colours, rule (clauses 1--4)      & regular & $5\,904\,900\,000$  & sample of $2\times10^7$   & $299\,538^{*}$ & \\
+5 colours, rule (clauses 1--4)      & safe    & $5\,904\,900\,000$  & exhaustive, subsumed below & none & $\bullet$ \\
+5 colours, rule (clauses 1--3)      & safe    & $1.09\times10^{13}$ & exhaustive, $59$ core-days both ways & none & $\bullet$ \\
+\midrule
+3 colours, distance-aware           & regular & $2.08\times10^{11}$ & in progress, $396$ of $537$ parts & $\geq 1.14\times10^{9}$ & \\
+5 colours, rule (clauses 1--3)      & regular & $1.09\times10^{13}$ & not run --- a census, not an answer & --- & \\
+\bottomrule
+\end{tabular}
+\caption{Every campaign behind this note. The starred outcome predates the
+repair of Section~\ref{sec:defect} and is a lower bound, as in
+Table~\ref{tab:pattern}; for the unstarred ones that section records which were
+re-run and which are unaffected by construction. The four-colour regular-light
+outcomes are the census re-run after the repair; $580$ of them are certified
+only from the initial configurations of Section~\ref{sec:model}. ``Exhaustive'' means over the whole
+model; ``exhaustive over the rule'' means over the cyclic phase rule of
+Section~\ref{sec:rule}, which is a restriction; a sample is uniform and with
+replacement. A bullet in the last column marks a space that is
+\emph{completely classified} in the sense of Section~\ref{sec:classified}: the
+dual procedure refutes every algorithm the abstraction does not certify, so the
+outcome column there is exact in both directions and an outcome of ``none'' is
+an impossibility result for the space named in that row --- which on the four-
+and five-colour rows is the cyclic phase rule and not the model of that palette,
+a fraction of $1.8\times10^{-8}$ of it at four colours and $5.2\times10^{-15}$
+at five. The
+unmarked rows remain one-sided. Each row says how many candidates were
+enumerated and how many of
+them were certified, in the same unit: for the first six rows that unit is
+algorithms under every colour naming, and for the rule-based rows it is
+colour-permutation classes, because fixing the cycle and the meeting colour makes
+the enumeration produce exactly one representative of each. The seven classes of
+Table~\ref{tab:sols} are the $42$ algorithms of the three-colour regular-light
+row. The five-colour
+safe-light row over clauses~1--3 is the campaign of
+Section~\ref{sec:fourcolour}; it subsumes the clause-4 row above it, which is why
+that row is marked exhaustive although only a sample of it was ever drawn
+directly. The three-colour distance-aware row with regular lights is still
+running: its space is the $537 \times 9^9$ algorithms that apart-independence
+leaves of the $9^{18}$ --- every co-located filling of each of $537$
+apart-rule classes, which is also its unit --- and its outcome counts the
+algorithms certified in the $396$ parts finished as of 20 November 2026, so it
+is a lower bound until the sweep ends (see below). The last row is not run and is unlikely to be worth running: over that
+space regular lights are known to be richly solvable, so it would produce a
+census of order $10^8$ algorithms rather than an answer.}
+\label{tab:status}
+\end{table}
+
+Recall from Section~\ref{sec:semidecidable} that a campaign of the abstraction
+alone yields theorems in one direction only. On an unmarked row, an outcome of
+\emph{none} establishes that the technique certifies nothing in that space, not
+that the space is empty. On a marked row the dual procedure supplies the other
+direction and \emph{none} does mean none: every algorithm there is refuted by an
+execution that can be replayed. Observation~\ref{obs:frozen} remains a third
+kind, proved directly rather than by either procedure.
+
+The refutations behind the marked rows place the two robots on a line. That is a
+special case of the plane, so they transport to the model of this table; what
+they inherit from the dual procedure are its modelling conventions, of which the
+contestable one is that a \Look{} may catch a robot strictly inside a flight.
+That convention carries less of the weight than its prominence suggests. The two
+synchronous filters never use it --- no \Look{} of a synchronous round overlaps a
+write or a flight --- and they account for $63\,905\,219$ of the $64\,580\,159$
+three-colour refutations, $827\,496$ of the $840\,456$ two-colour ones,
+$134\,307\,676$ of the $136\,048\,896$ four-colour ones and
+$10\,894\,342\,636\,805$ of the $10\,896\,201\,253\,125$ five-colour ones; the
+last and hardest three-colour classes fall with the flight sampled at its start
+point only, which is again no reading in flight. At four colours the whole space
+does: re-run with the flight sampled only at its start point, the sweep still
+refutes all $136\,048\,896$, so no four-colour refutation depends on the
+convention at all. At five colours a further $151\,862$ fall in exactly that
+pass, leaving at most $1\,858\,464\,458$ classes --- $1.7\times10^{-4}$ of the
+space --- whose refutation could use a reading in flight. The companion note states the
+conventions precisely and measures what its own two-colour result costs without
+this one: $1\,678\,320$ of the $1\,679\,616$ algorithms stay refuted, and the
+$1\,296$ that do not all share one prescription of the apart rules.
+
+\paragraph{What the five-colour runs were checked against.} Two campaigns have
+swept that space, one of each kind, and they were checked differently.
+
+The dual's sweep ran as $1024$ shards whose ranges partition
+$[0, 10\,896\,201\,253\,125)$ with no gap and no overlap; each reports its
+scanned count as measured rather than computed, and the totals reconcile with
+the space and with the five stage counts. Every shard reports zero candidates
+left truncated or capped, which is what distinguishes an empty survivor list
+from a budget that ran out. Every checkpoint carries the same build fingerprint,
+and it is that of the program in \texttt{campaign-dual/} with its self-test
+controls in force --- which matters most for the two synchronous filters, since
+they settle $99.98\%$ of this sweep and are checked against from-scratch
+simulations at every palette size rather than against any verdict. As an
+independent check, $20\,000$ algorithms sampled across the space were replayed
+in exact rational arithmetic outside the checker entirely, with no
+disagreement.
+
+Of the abstraction's sweep, the following. A multi-day campaign
+deserves more scrutiny than its own log, so the following were established
+independently of it. Both filter counts were recomputed without reference to the
+log, from the block structure of the index space: the \Fsync{} survivors
+factorise as $59\,049$ live blocks $\times\ 371\,261 = 21\,922\,590\,789$ and
+the \Ssync{} survivors as $32 \times 58\,081\,760 = 1\,858\,616\,320$, matching
+the reported totals exactly. The per-block constant $371\,261$ that this rests on
+was measured with the same binary, on a sample of the live blocks, not proved.
+The map from index to algorithm was audited and is a bijection onto the intended
+set, and the chunking and sharding cover the range exactly once; the resume path,
+which has a checkpoint race that could silently skip up to one chunk per thread,
+was never exercised, this run being a single invocation starting at $0$.
+
+One gap is worth recording, because it is structural rather than incidental. The
+program's self-test does not exercise the safe-light verdict \emph{positively} --
+it cannot, because no algorithm has ever been certified under safe lights, so
+there is no known-answer case to test against. A build in which every safe-light
+verdict is replaced by a rejection passes the self-test unchanged. What can be
+shown is that the path is live and that its verdict responds to the semantics:
+narrowing the set of colours a Look may return under safe lights to the two that
+regular lights allow turns the three-colour safe-light search over the rule
+($19\,683$ candidates) from no solutions into exactly the seven of
+Table~\ref{tab:sols}. The implemented semantics agrees with the \textsc{Promela}
+reference model in offering the whole palette whenever the observed robot is
+computing --- in both, even when the colour it is about to write is the one it
+already displays, which is wider than Definition~7 of~\cite{DHTW23}, so the
+campaign's zero is a zero against a wider adversary than that definition
+describes. Finally, the count of certified algorithms rests on the campaign's own
+counter. The solutions file is the only other witness, and the copy we have
+carries no payload --- consistent with the zero, and what an empty file would
+look like, but an empty file cannot corroborate the number it is empty of.
+
+\paragraph{The three-colour distance-aware sweep with regular lights.} This is
+the one campaign still running, and we record where it stood on 20 November
+2026. It starts from the collapse of Section~\ref{sec:classified}, applied
+where it does not settle everything. Re-run with co-located \Look{}s forbidden,
+the regular-light dual refutes all but $537$ of the $64\,580\,166$ apart-rule
+classes --- $1\,879$ survive its first pass, $576$ a larger budget, and $537$
+the flight sampled at its start point only --- so every distance-aware
+algorithm whose apart rules fall in one of the other $64\,579\,629$ classes is
+refuted, whatever its co-located rules. What is left is the \emph{residue}:
+$537$ apart-rule classes, each with all $9^9$ fillings of the co-located rules,
+$537 \times 9^9 = 208\,044\,802\,593$ algorithms in all. The run re-derived the
+residue from scratch, without reading the reference list, and matched it
+exactly.
+
+Each residue part is swept by covering rather than by enumeration. A
+refutation reads only the co-located rules at which one of its \Look{}s caught
+the other robot at the looker's own position --- one to three of the nine in
+practice --- so it refutes every filling that agrees with it there, $9^6$ to
+$9^8$ fillings at once. The sweep walks a part's $9^9$ fillings as a tree,
+prunes every subtree a collected refutation already covers, and runs the two
+procedures only on what is left, which so far is $0.75\%$ of the fillings. Each
+filling ends \textsc{no} (an explicit execution, its own or one that covers it),
+\textsc{yes} (certified by the corrected abstraction, so for rigid motion;
+Section~\ref{sec:defect}), or \textsc{undecided}. The last is split three ways,
+because they are different statements: the dual exhausted the quotient graph,
+or it stopped at its state budget, or it stopped at a cap on successors.
+
+On 20 November $396$ of the $537$ parts were finished. Over their
+$153\,418\,513\,644$ fillings:
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textsc{no}, by coverage or by an execution of their own & $152\,270\,935\,695$ \\
+\textsc{yes} & $1\,135\,846\,881$ \\
+\textsc{undecided}, quotient graph exhausted & $2\,283\,228$ \\
+\textsc{undecided}, state budget reached & $9\,152\,595$ \\
+\textsc{undecided}, successor cap reached & $295\,245$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Only $497\,288$ of the refutations needed a run of their own; the rest
+were covered. Two things follow already. Certified fillings occur in $395$ of
+the $396$ finished parts. Only seven of the $537$ residue classes are the apart
+rules of the class-$\mathcal{L}$ solutions of Section~\ref{sec:sols}, so apart
+rules whose class-$\mathcal{L}$ algorithm is refuted are routinely completed
+into certified algorithms by different co-located rules: the co-located rules
+matter almost everywhere. And \textsc{undecided} is non-empty, in $22$ of the
+finished parts, so unless those are settled the finished sweep will be a
+three-way classification of the space, not a complete one in the sense of
+Section~\ref{sec:classified}.
+
+Coverage is the step that needs watching, since it issues a \textsc{no} without
+running anything on the filling. The run tests it as it goes: it replays each
+borrowed refutation against fillings that agree with it where it read and
+differ everywhere else, and it records $100\,128$ such replays, with no
+failure. It is also checked at each backup rather than trusted. The checkpoint
+is copied off the cluster, each copy is verified byte for byte to extend the
+previous one, and every finished part is re-audited offline with a build of
+the same fingerprint, which re-checks its accounting --- every part's counts
+must sum to $9^9$ --- and its pattern coverage. The run also emits a refutation
+certificate at regular intervals, including for fillings it refuted by
+coverage alone. All $626$ emitted so far replay to a fair gather-free
+execution in the separate exact-rational checker of Section~\ref{sec:dual}.
+None of this says anything about the $141$ unfinished parts, which include the
+most expensive: a single part runs on one thread, finished parts have taken
+from $15$ minutes to $24$ days, and one unfinished part had been running for
+$32$ days.
+
+\paragraph{Cost.} All campaigns of the abstraction except the exhaustive
+five-colour one were run with the checker of Section~\ref{sec:checker} on an
+eight-core Apple M2; that one used the standalone program of \texttt{campaign/}
+on a sixteen-thread server. The campaigns of the dual ran on the same M2, with
+\texttt{lasso\_check} at two and three colours and the standalone
+\texttt{campaign-dual/} for the four-colour sweep; the five-colour sweep ran
+that same program as $1024$ single-threaded shards on a server, $662$
+shard-hours in all. The
+per-candidate cost is dominated by the \Fsync{} filter, which rejects the
+overwhelming majority: on a uniform sample of the five-colour space at
+clauses~1--3, $0.7\,\mu$s per candidate per core, of which only $0.20\%$ reach
+the \Ssync{} filter and $0.017\%$ the full \Async{} check. The cost is not
+uniform --- across contiguous slices of $10^9$ candidates it ranged from $0.31$
+to $1.05\,\mu$s, the expensive regions
+being the ones dense in solutions. Parallelism is by one worker thread per core,
+with no shared state on the hot path; the measured speed-up on four cores is
+$3.6\times$, and memory is $6$\,MB per thread with regular lights and $12$\,MB
+with safe lights, so campaigns on this scale are bounded by cores rather than by
+memory. The census re-run after the repair used the program of
+\texttt{campaign-settle/} on a twenty-four-core node of the LIP6 cluster, as
+$96$ checkpointed shards per search. The distance-aware sweep runs the same
+program on a single twelve-core node of that cluster, and unlike every campaign
+above its cost is dominated by a few parts. The median finished part
+took four hours of one thread, the longest $24$ days. Because an interrupted
+part is recomputed from its start, the completion date cannot be read off the
+part count.
+
+\section{Open questions}
+
+\begin{enumerate}
+\item \emph{Is three optimal for regular lights?} Settled, affirmatively: every
+one of the $1\,679\,616$ two-colour algorithms --- including the $324$ certified
+with atomic lights --- is refuted by an explicit execution
+(Section~\ref{sec:classified}). Those executions place the robots on a line,
+which is a special case of the plane, so they refute the algorithms there too.
+They are relative to the model of the companion note, whose one contestable
+convention --- that a \Look{} may catch a robot strictly inside a flight --- it
+measures the cost of: without it $1\,678\,320$ of the $1\,679\,616$ are still
+refuted, and the $1\,296$ that are not all share a single prescription of the
+apart rules. Closing that last one without the convention is what remains.
+\item \emph{Safe lights.} Closed for class $\mathcal{L}$: the companion note
+proves that no class-$\mathcal{L}$ algorithm tolerates safe lights, whatever its
+finite number of colours and its moves, and the proof is formalised in Lean.
+The computations of this note had reached the same answer wherever they
+looked: no two-colour algorithm tolerates safe lights, none of the
+$387\,420\,489$ three-colour class-$\mathcal{L}$ ones does, and neither does any
+algorithm of the cyclic phase rule at four or five colours --- all
+$136\,048\,896$ and all $10\,896\,201\,253\,125$ classes being refuted
+(Section~\ref{sec:classified}). What is left is outside class $\mathcal{L}$:
+algorithms that react to co-location or to distances, with four colours or
+more. With two and three colours those are refuted too, by computation. Does a
+safe-light algorithm exist among them?
+\item \emph{Is the cyclic phase rule complete above three colours?} It is not,
+as stated, since \textsf{Reg4} violates it. Is there a relaxation --- for
+instance admitting transient colours explicitly --- that contains both
+\textsf{Reg4} and the three-colour solutions while remaining selective enough to
+enumerate?
+\item \emph{Distance-aware three-colour algorithms.} Settled for safe lights:
+all $9^{18} = 1.5\times10^{17}$ of them are refuted, because the refutations of
+the $9^9$ apart-rule assignments never consult a co-located rule
+(Section~\ref{sec:classified}). For \emph{regular} lights the space is being
+swept (Section~\ref{sec:status}). The same collapse cannot settle it outright,
+since the seven solutions are certified rather than refuted and a certificate
+does not transport across the co-located rules. Nor does it reduce the question
+to the apart rules of those seven, as it would have if the refutations all
+avoided co-located \Look{}s. They avoid them for all but $537$ apart-rule
+classes, and in those the co-located rules matter almost everywhere: $395$ of
+the first $396$ swept contain certified algorithms. What the sweep does instead
+is cover each of these parts' $9^9$ fillings with the refutations it collects,
+leaving under $1\%$ of them to check one by one. With $396$ of the $537$ parts
+done it has certified $1.1\times10^9$ algorithms and left $1.2\times10^7$
+\textsc{undecided}. What is open is what the remaining $141$ parts hold, and
+whether the \textsc{undecided} ones can be settled.
+\item \emph{Counter-example validation.} The dual procedure supplies one half of
+this: its counter-examples are realisable by construction. It does not decide
+whether a \emph{given} abstract counter-example is realisable, and it is
+incomplete --- its silence is not a yes --- so at four and five colours outside
+the rule, with safe lights it currently says nothing. Scaling it
+there is what would settle the regions named in
+Section~\ref{sec:negative}, in one direction or the other.
+\end{enumerate}
+
+\appendix
+
+\section{Reproducing the results}
+
+All commands are run from the repository root after \texttt{cargo build
+-{}-release}. Timings are for an eight-core Apple M2 running macOS 26.5,
+\textsc{Spin} 6.5.2 and \texttt{rustc} 1.95.
+
+\begin{lstlisting}[style=sh]
+# verify Regular3 with the project's own SPIN pipeline
+./target/release/model_check_algo -a src/promela/Regular3.pml --sched async-regular
+
+# the exhaustive three-colour search (32 s)
+./target/release/fast_check -L full 3 --light regular search
+
+# the same with every reduction disabled (10 min 36 s)
+./target/release/fast_check -L full 3 --light regular search --all
+
+# two colours, distance-aware, no reductions
+./target/release/fast_check full 2 --light regular search --all
+
+# the dual procedure: refute a single algorithm, with a replayable certificate
+./target/release/lasso_check -L full 3 --light regular verify --certificate CODE
+
+# the complete classification of a model into YES / NO / UNDECIDED.
+# 2 colours: under a second.  3 colours regular: 826 s.  Safe lights cost less
+# -- the first pass leaves nothing for the two deeper ones -- but never less
+# than pass 0 alone, which is the 32 s search above with --light safe.
+JOBS=6 scripts/classify.sh 2 full  regular /tmp/two
+JOBS=6 scripts/classify.sh 3 lfull regular /tmp/three
+JOBS=6 scripts/classify.sh 3 lfull safe    /tmp/three-safe
+
+# validate the certificates independently of the Rust implementation
+python3 scripts/check_certificate_n.py CERTS.json --light regular
+
+# the four-colour safe-light sweep of the rule (2 min on eight threads).
+# campaign-dual/ is the standalone, dependency-free build for a server;
+# the same program runs the five-colour space with --colors 5.
+cd campaign-dual && rustc -O -o campaign_dual campaign_dual.rs
+./campaign_dual --selftest
+./campaign_dual --colors 4 --level free --light safe --out survivors.txt
+
+# the five-colour sweep, as run: 1024 shards, 662 shard-hours in total
+./campaign_dual --colors 5 --level free --light safe --shard I/1024 \
+    --out survivors-I.txt --state state-I.txt
+
+# the census re-run after the repair, all four columns in one pass
+# (./run.sh jobs lists the searches; 96 shards each, as run)
+cd campaign-settle && ./run.sh selftest && ./run.sh fixtures
+./run.sh run n4-free-regular 96
+./run.sh run n4-opp-regular  96
+cd ..
+
+# the three-colour distance-aware sweep with regular lights, as running:
+# re-derive the 537 residue apart-rule classes, then cover their fillings
+# (one twelve-core node; resumes at part boundaries)
+cd campaign-settle && ./run.sh selftest && ./run.sh fixtures
+./run.sh cover --selftest --threads 12
+./run.sh cover phase0 --threads 4  --out OUT --shard 0/1
+./run.sh cover sweep  --threads 12 --out OUT --shard 0/1
+
+# the cyclic phase rule; --pattern opp adds clause 4, --pattern sub and
+# --pattern strict are the (empty above three colours) tighter levels
+./target/release/fast_check -L full 3 --light regular search --pattern
+./target/release/fast_check -L full 4 --light regular search --pattern opp
+./target/release/fast_check -L full 4 --light safe    search --pattern opp
+
+# five colours, clause 4: uniform samples (the clause 1-3 space was later
+# exhausted with campaign/, below)
+./target/release/fast_check -L full 5 --light regular search --pattern opp \
+    --sample 20000000  --seed 7
+./target/release/fast_check -L full 5 --light safe    search --pattern opp \
+    --sample 100000000 --seed 11
+
+# a counter-example lasso: Reg4 with its transient colour made to obey
+# clause 3 of the cyclic phase rule, which breaks it (Section 6.2)
+./target/release/fast_check -L full 4 verify \
+    00_01_02_03_10_11_12_13_20_21_22_23_30_31_32_33__\
+S2_S0_S2_S0_S1_H0_O1_S1_S2_S2_S3_O2_S3_O3_S3_S1 --witness
+
+# emit Promela for a code string, to feed back into SPIN
+./target/release/fast_check -L full 3 verify \
+    00_01_02_10_11_12_20_21_22__H1_O2_S0_S1_S2_O1_O2_S2_S0 --promela
+\end{lstlisting}
+
+The five-colour campaigns above are samples; \texttt{campaign/} in the repository
+holds a standalone, dependency-free program that runs them to completion on a
+server. Its \texttt{README} gives the sharding, resume and cost details; the run
+itself is
+
+\begin{lstlisting}[style=sh]
+rustc -O -o campaign campaign.rs
+./campaign --selftest
+./campaign --colors 5 --level free --light safe
+\end{lstlisting}
+
+The regression tests (\texttt{cargo test -{}-release -{}-bin fast\_check}) check
+the agreement with \textsc{Spin} on the reference algorithms, the round-tripping of
+code strings, the two-colour regular-light census, and that the cyclic phase rule
+generates exactly the seven three-colour solutions.
+
+\begin{thebibliography}{9}
+
+\bibitem{DHTW23}
+X.~D\'efago, A.~Heriban, S.~Tixeuil, K.~Wada.
+\newblock Using model checking to formally verify rendezvous algorithms for
+robots with lights in Euclidean space.
+\newblock \emph{Robotics and Autonomous Systems} 163 (2023) 104378.
+\newblock \url{https://doi.org/10.1016/j.robot.2023.104378}
+
+\bibitem{DFPSY16}
+S.~Das, P.~Flocchini, G.~Prencipe, N.~Santoro, M.~Yamashita.
+\newblock Autonomous mobile robots with lights.
+\newblock \emph{Theoretical Computer Science} 609 (2016) 171--184.
+
+\bibitem{HDT18}
+A.~Heriban, X.~D\'efago, S.~Tixeuil.
+\newblock Optimally gathering two robots.
+\newblock In \emph{Proc. 19th Intl. Conf. on Distributed Computing and
+Networking (ICDCN)}, 2018, pp.~3:1--3:10.
+\newblock \url{https://doi.org/10.1145/3154273.3154323}
+
+\bibitem{Holzmann97}
+G.~J.~Holzmann.
+\newblock The model checker SPIN.
+\newblock \emph{IEEE Transactions on Software Engineering} 23(5) (1997)
+279--295.
+
+\bibitem{Lamport86}
+L.~Lamport.
+\newblock On interprocess communication. Part I: Basic formalism.
+\newblock \emph{Distributed Computing} 1(2) (1986) 77--85.
+
+\bibitem{SY99}
+I.~Suzuki, M.~Yamashita.
+\newblock Distributed anonymous mobile robots: Formation of geometric patterns.
+\newblock \emph{SIAM Journal on Computing} 28(4) (1999) 1347--1363.
+
+\bibitem{Tarjan72}
+R.~E.~Tarjan.
+\newblock Depth-first search and linear graph algorithms.
+\newblock \emph{SIAM Journal on Computing} 1(2) (1972) 146--160.
+
+\bibitem{Vig13}
+G.~Viglietta.
+\newblock Rendezvous of two robots with visible bits.
+\newblock In \emph{Proc. 9th Intl. Symp. on Algorithms and Experiments for
+Sensor Systems, Wireless Networks and Distributed Robotics (ALGOSENSORS)}, 2013,
+pp.~291--306.
+\newblock \url{https://doi.org/10.1007/978-3-642-45346-5_21}
+
+\end{thebibliography}
+
+\end{document}

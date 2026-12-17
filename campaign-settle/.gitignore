@@ -1,0 +1,17 @@
+# the binary and anything a run produces -- the campaign's output, not its source
+campaign_settle
+out/
+out-fixture*.log
+results-*/
+results-*.log
+state-*.txt
+yes-*.txt
+log-*.txt
+rc-*.txt
+audit-*.txt
+YES-*.txt
+pop.*
+# the cover's own products
+phase0-*.log
+residue-derived-*.txt
+certs*.json

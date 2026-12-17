@@ -211,6 +211,26 @@ fn outcome_from_output(check_result: &str) -> SpinOutcome {
     }
 }
 
+fn execute_command(expression: duct::Expression, description: &str) -> Result<String> {
+    let output = expression
+        .stderr_to_stdout()
+        .stdout_capture()
+        .unchecked()
+        .run()?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+
+    if !output.status.success() {
+        return Err(anyhow::anyhow!(
+            "{} failed with status {:?}\nOutput:\n{}",
+            description,
+            output.status,
+            stdout
+        ));
+    }
+    Ok(stdout)
+}
+
 fn run_spin<T>(dir: &Path, spin_args: T) -> Result<String>
 where
     T: IntoIterator,
@@ -224,15 +244,13 @@ where
 
     trace!("run_spin({:?}, {:?})", dir, args);
 
-    cmd("spin", args)
-        .dir(dir)
-        .read()
-        .map_err(anyhow::Error::new)
+    let expression = cmd("spin", args).dir(dir);
+    execute_command(expression, "spin")
 }
 
 fn run_clang(dir: &Path) -> Result<String> {
     trace!("run_clang({:?})", dir);
-    cmd!(
+    let expression = cmd!(
         "clang",
         "-DMEMLIM=16384",
         "-DXUSAFE",
@@ -243,9 +261,8 @@ fn run_clang(dir: &Path) -> Result<String> {
         "pan",
         "pan.c"
     )
-    .dir(dir)
-    .read()
-    .map_err(anyhow::Error::new)
+    .dir(dir);
+    execute_command(expression, "clang")
 }
 
 fn run_pan(dir: &Path) -> Result<String> {
@@ -254,10 +271,9 @@ fn run_pan(dir: &Path) -> Result<String> {
     let full_pan = full_pan
         .to_str()
         .ok_or_else(|| anyhow::Error::msg("Cannot convert path to str"))?;
-    cmd!(full_pan, "-m100000", "-a", "-f", "-E", "-n", "gathering")
-        .dir(dir)
-        .read()
-        .map_err(anyhow::Error::new)
+    let expression = cmd!(full_pan, "-m100000", "-a", "-f", "-E", "-n", "gathering")
+        .dir(dir);
+    execute_command(expression, "pan")
 }
 
 mod ramdisk {
