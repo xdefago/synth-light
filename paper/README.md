@@ -38,14 +38,15 @@ each colour, at arbitrarily small distances, keeps itself and moves by a fractio
 way taken from a countable set (`RegularLights.no_rendezvous_of_keep_fractions`), and
 every algorithm in which each colour takes each length of move other than `0` at
 countably many distances only and moves at uncountably many distances of every interval,
-whatever its fractions (`RegularLights.no_rendezvous_of_countable_lengths_any`). More
+whatever its fractions (`RegularLights.no_rendezvous_of_countable_lengths_any`), and
+every algorithm in which the length of move of each colour is a continuous function of
+the distance, constant on no interval (`RegularLights.no_rendezvous_of_continuous_lengths`). More
 generally a solution would need a colour that flips in place on an interval of
 distances, a precise combination of three moves around it (a *snare*) at uncountably
 many distances, each followed by an endless solo run, entries that keep their colour,
 at entries that change the colour, infinitely many lengths of move, each at uncountably
-many distances, and, close to `0`, at entries that keep the colour, lengths of move each
-taken at uncountably many distances, and, on some interval of distances, lengths of move
-each taken, with the same next colour, at uncountably many distances
+many distances, and, close to `0`, at entries that keep the colour, countably many lengths
+of move only, and, on some interval of distances, countably many lengths of move only
 (`RegularLights.no_rendezvous_of_no_snare`), and every play of a simple game, in which
 one robot runs alone next to the other one frozen and they take turns, would have to end
 in such a snare (`RegularLights.no_rendezvous_of_swap`,
