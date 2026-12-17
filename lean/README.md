@@ -308,7 +308,7 @@ frames").
 | `LatticeAll.lean` | Every sequence of `Stay`/`ToHalf`/`ToOther` at the distances `d / 2 ^ n` but the eventual alternation of `ToHalf` and `ToOther`: seven passages (`go_freeze` ... `go_cross`), six loops made of them (`loop_one` ... `loop_halve`), and the case analysis on endless walks; quantized tables with any number of bands. |
 | `Convex.lean` | Fixed units: same-colour fractions in `[0, 1]` at small distances, depending on the distance in any way, with any next colours. One form (`Fr`), five passages (`fr_freeze` ... `fr_escape`), the states to avoid (`Fatal`), and the step from a good state to a good state (`prog_good`). |
 | `AnyMovesBase.lean` | Fixed units, tools for the next files: a countable field closed under a countable-valued map, here the moves (`exists_closed`), the choice of a read point near a distance outside it (`exists_near`, `pick`), states and steps (`Cf`, `st_look` ... `st_cyc`), the snare (`Snare`), solo runs (`soloRun`) and bad snares (`Astray`, `BadSnare`). |
-| `SoloRuns.lean` | Fixed units: a robot runs alone next to a frozen one that shows both colours (`soloRun_go`); an endless run in which a colour flips infinitely often with one length makes the algorithm fail (`no_rendezvous_of_repeat`); an astray run repeats a length when that colour, while it flips, moves by finitely many lengths of `K` (`Astray.repeats`). |
+| `SoloRuns.lean` | Fixed units: a robot runs alone next to a frozen one that shows both colours (`soloRun_go`); an endless run in which a colour flips infinitely often with one length makes the algorithm fail (`no_rendezvous_of_repeat`); an astray run repeats a length when that colour, while it flips, moves by finitely many lengths of `K` (`Astray.repeats`); the swap game (`Swap`, `SwapStep`, `no_rendezvous_of_swap`) and its ping-pong case (`no_rendezvous_of_ping_pong`). |
 | `AnyMoves.lean` | Fixed units, moves and next colours that depend on the distance in any way, without restriction: three forms (`Lv`), the step from a form to a form (`lv_step`), the run where a snare closes (`run_exit`), the dead case (`Dead`) and its ways out when a colour always flips (`walk_K`, `snare_start`); `no_rendezvous_of_no_snare`, `no_rendezvous_of_fractions_or_lengths`, `no_rendezvous_of_always_flips`. |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
@@ -990,6 +990,18 @@ length of move at a flip of one colour infinitely often (`Astray.repeats`); then
 robots take turns at being frozen at such a phase, while the other one runs along the
 same orbit (`no_rendezvous_of_repeat`, in `SoloRuns.lean`).
 
+That adversary is a case of the *swap game* (`no_rendezvous_of_swap`), which needs no
+field: one robot is frozen in a window that changes its colour, the other runs alone
+next to it and may stop at any entry that changes its colour, unless it stands there on
+the destination of the frozen robot; then the frozen robot completes its move and the
+roles are exchanged. If the adversary can play this for ever, the algorithm fails. In
+the ping-pong (`no_rendezvous_of_ping_pong`) the frozen robot always flips a colour `κ`
+in place: from each distance of a set where `κ` flips in place, the solo run of the
+other colour comes back with `κ` to a distance of the set. In a solution every play of
+the swap game must stop, and it stops only when the running robot changes its colour
+on the destination of the frozen robot alone, and heads from there for it, as in a
+snare.
+
 `no_rendezvous_of_field_reach'` derives `no_rendezvous_of_field_reach` from this theorem,
 as a check: with fractions and lengths in a countable field, the snare is set at
 distances of the field only.
@@ -1001,7 +1013,8 @@ would need fractions outside `[0, 1]` at arbitrarily small distances
 (`Convex.lean`); a colour that flips in place on an interval, whose snare is set at
 uncountably many distances with an endless solo run after it, and keeps, while the other
 colour, at the entries that change the colour, moves by infinitely many lengths, each at
-uncountably many distances (`AnyMoves.lean`); a length of move used at uncountably many distances, or a fraction
+uncountably many distances (`AnyMoves.lean`); no endless play of the swap game
+(`SoloRuns.lean`); a length of move used at uncountably many distances, or a fraction
 outside `[0, 2)` (`Fractions.lean`); and, if its fractions and lengths come from a
 countable field, a colour that, on flipping, both stays and heads for the other
 robot at uncountably many distances, where the other colour does not always step
@@ -1023,6 +1036,8 @@ distance in `(0, x]`.
 | `no_rendezvous_of_fractions_or_lengths` (`AnyMoves.lean`) | every entry that changes the colour moves by a fraction from a countable set or by a length from a finite set; the other entries are arbitrary |
 | `no_rendezvous_of_finite_lengths` (`AnyMoves.lean`) | for each colour, finitely many lengths are taken at uncountably many distances by entries that change the colour |
 | `no_rendezvous_of_repeat` (`SoloRuns.lean`) | some endless solo run flips one colour with the same length infinitely often |
+| `no_rendezvous_of_swap` (`SoloRuns.lean`) | from a start where both robots have a colour that flips at their distance, the swap game goes on for ever |
+| `no_rendezvous_of_ping_pong` (`SoloRuns.lean`) | `κ` flips in place on a nonempty set `G`, and from each distance of `G` the solo run of the other colour comes back with `κ` to a distance of `G`, without reaching the frozen robot |
 | `no_rendezvous_of_always_flips` (`AnyMoves.lean`) | every same-colour entry flips, countably many distances aside |
 | `no_rendezvous_of_flip_zones` | whenever `κ` flips up to `x`: `κ` does not head for the other robot at `x`, and the other colour does not flip in place at `x` |
 | `no_rendezvous_of_convex` | every same-colour move has `0 ≤ λ ≤ 1`, and whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x` (a special case of `no_rendezvous_of_convex_near`) |

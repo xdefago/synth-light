@@ -1032,7 +1032,7 @@ file & content & lines \\
 \texttt{LatticeAll.lean} & Theorem~\ref{thm:lattice} & $1004$ \\
 \texttt{Convex.lean} & Theorem~\ref{thm:zones}(1) & $543$ \\
 \texttt{AnyMovesBase.lean} & the same, case~(3): the field, the choice of a read point & $725$ \\
-\texttt{SoloRuns.lean} & the same: solo runs, repeated lengths & $185$ \\
+\texttt{SoloRuns.lean} & the same: solo runs, repeated lengths, the swap game & $369$ \\
 \texttt{AnyMoves.lean} & Theorem~\ref{thm:zones}(3) & $1335$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
@@ -2847,6 +2847,35 @@ leaves the class of its start modulo $K$ with its first colour, and moves there 
 of $K$ only; and then the run repeats a length unless the other colour, on flipping, takes
 infinitely many lengths, each at uncountably many distances. We know no third way.
 
+\paragraph{The swap game.} The adversary of the repeated lengths is a case of a simpler
+one, which needs no field. One robot is frozen in its write window, about to change its
+colour and to leave for some point, and the other one runs alone next to it, reading
+its own colour. At any step at which its entry changes its colour, unless it stands on
+the destination of the frozen robot, the running robot may Look and stop in its window;
+then the frozen robot completes its move, and the roles are exchanged. Before that the
+running robot must not land on the frozen one. If, from a start where both robots are
+idle with a colour that flips at their distance and one of them Looks, the adversary
+can play this game for ever, $A$ fails: at each turn the frozen robot completes a move,
+and the robots never meet. With the repeated lengths, the running robot stops at the
+next step of the kind in the orbit. In the \emph{ping-pong}, a colour $\kappa$ flips in
+place at every distance of a nonempty set $G$, and from each $r \in G$ the solo run of
+$\ov\kappa$ comes back, with colour $\kappa$, to an offset $\pm r'$ with $r' \in G$,
+without reaching the frozen robot; the robots then take turns at flipping $\kappa$ in
+place, and $A$ fails. For instance, if $\kappa$ flips in place on $(1, 2)$ and, at each
+$x \in (1, 2)$, $\ov\kappa$ flips and moves away from the other robot by a rational
+length between $(2 - x)/4$ and $(2 - x)/2$, the distance creeps towards $2$ and the
+robots never meet, whatever the other entries.
+
+The game also says what a solution must do. Keep-runs end, and an entry that keeps does
+not reach, so the running robot meets an entry that changes its colour before it lands
+on the frozen robot. Hence the game stops only if the running robot stands exactly on
+the destination of the frozen one at each entry of its run that changes its colour, up
+to the frozen robot; and an endless run of this kind is periodic, so it repeats a
+length. In a solution every play of the swap game therefore ends with the running robot
+coming exactly to the destination of the frozen robot and heading from there, perhaps
+after a flip in place, exactly for it, as in a snare. When the frozen robot flips in
+place, its destination is where it stands, so the game never stops at that turn.
+
 Two more results carry the last two adversaries of
 Section~\ref{sec:adversaries} over to distance-indexed entries.
 
@@ -2901,6 +2930,8 @@ a common known unit would have all of the following:
   distances where $\kappa$ flips in place; and the entries of $\ov\kappa$ that flip
   take infinitely many lengths, each at uncountably many distances, and so uncountably
   many fractions (Theorem~\ref{thm:zones}(3));
+\item no play of the swap game that goes on for ever, and in particular no ping-pong
+  (Section~\ref{sec:beyond});
 \item a halve-and-flip entry, and no endless simple run;
 \item same-colour entries that depend on the distance;
 \item a colour $\kappa$ that flips up to some $x$, such that $(\kappa, x)$
@@ -3006,6 +3037,7 @@ Theorem~\ref{thm:zones}(3) & \texttt{no\_rendezvous\_of\_no\_snare} \\
 \quad countable fractions, finite lengths & \texttt{no\_rendezvous\_of\_fractions\_or\_lengths} \\
 \quad condition~(d) for both colours & \texttt{no\_rendezvous\_of\_finite\_lengths} \\
 \quad repeated lengths & \texttt{no\_rendezvous\_of\_repeat} \\
+\quad the swap game, the ping-pong & \texttt{no\_rendezvous\_of\_swap}, \texttt{\_ping\_pong} \\
 \quad Theorem~\ref{thm:reach}(2) again & \texttt{no\_rendezvous\_of\_field\_reach'} \\
 Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
  & \texttt{no\_rendezvous\_of\_flip\_partway} \\
@@ -3165,7 +3197,8 @@ start \texttt{snare\_start}, the crossing \texttt{s2\_flip}, the closing run
 \texttt{run\_exit}, and the start \texttt{start\_step}. \texttt{SoloRuns.lean} plays
 a solo run (\texttt{soloRun\_go}) and proves the repeated lengths,
 \texttt{no\_rendezvous\_of\_repeat}, and that an astray run repeats a length under~(d),
-\texttt{Astray.repeats}. The
+\texttt{Astray.repeats}. The swap game is \texttt{Swap} and \texttt{SwapStep}, with
+\texttt{no\_rendezvous\_of\_swap} and \texttt{no\_rendezvous\_of\_ping\_pong}. The
 rational case of the field theorems states genericity with Mathlib's
 \texttt{Irrational}:
 \begin{lstlisting}[language={}]
@@ -5986,6 +6019,8 @@ echo 'import RegularLights
 #print axioms RegularLights.no_rendezvous_of_flip_zones
 #print axioms RegularLights.no_rendezvous_of_no_snare
 #print axioms RegularLights.no_rendezvous_of_fractions_or_lengths
+#print axioms RegularLights.no_rendezvous_of_swap
+#print axioms RegularLights.no_rendezvous_of_ping_pong
 #print axioms RegularLights.no_rendezvous_of_always_flips
 #print axioms RegularLights.no_mirror_of_convex
 #print axioms RegularLights.no_mirror_of_flip_move_zone

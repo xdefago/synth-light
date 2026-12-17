@@ -15,6 +15,13 @@ next to it. `soloRun` gives its offset and its colour after each cycle.
   frozen at such a phase, while the other one runs along the same orbit.
 * `Astray.repeats`: a run that is astray (`Astray`) repeats a length, when its colour
   moves by finitely many lengths of `K` while it flips at the distances outside `K`.
+* `no_rendezvous_of_swap`: the swap game (`Swap`, `SwapStep`). The running robot may
+  stop at any entry of its run that changes its colour, unless it stands there on the
+  destination of the frozen robot: it Looks, and the frozen robot completes its move.
+  If the adversary can go on for ever, the algorithm fails.
+* `no_rendezvous_of_ping_pong`: a case of it, where the frozen robot always flips a
+  colour `κ` in place: from each distance of a set where `κ` flips in place, the solo
+  run of the other colour comes back with `κ` to a distance of the set.
 -/
 
 namespace RegularLights
@@ -179,6 +186,183 @@ lemma Astray.repeats (hR : ∀ c x, 0 < x → Reach A c x) {c : Colour} {β : �
   refine ⟨s, fun N => ?_⟩
   obtain ⟨k, hk, hNk⟩ := (Set.infinite_coe_iff.1 hs).exists_gt N
   exact ⟨f k, hNk.le.trans (hf1 k), hf2 k, hf3 k, congrArg Subtype.val hk⟩
+
+/-! ## The swap game -/
+
+/-- A state of the swap game: one robot is frozen in its write window, about to change
+from `b` to `!b` and to leave for the offset `s`; the other one is idle at offset `o`,
+with colour `c`. -/
+structure Swap where
+  s : ℝ
+  b : Colour
+  o : ℝ
+  c : Colour
+
+/-- One turn of the swap game: the idle robot completes `n` cycles next to the frozen
+one, never landing on it, and Looks once more, at an entry that changes its colour,
+away from the destination of the frozen robot; then the frozen robot completes its
+move. -/
+def SwapStep (A : Algorithm) (p q : Swap) : Prop :=
+  ∃ n, (∀ k, k ≤ n → (soloRun A (p.o, p.c) k).1 ≠ 0) ∧
+    ncU A (soloRun A (p.o, p.c) n).2 |(soloRun A (p.o, p.c) n).1| = !(soloRun A (p.o, p.c) n).2 ∧
+    (soloRun A (p.o, p.c) n).1 ≠ p.s ∧
+    q = ⟨len A (soloRun A (p.o, p.c) n).2 (soloRun A (p.o, p.c) n).1,
+      (soloRun A (p.o, p.c) n).2, (soloRun A (p.o, p.c) n).1 - p.s, !p.b⟩
+
+/-- The configurations of a state: robot `i` frozen at `t`, offsets in direction `σ`. -/
+def SwapCf (i : Fin 2) (t σ : ℝ) (p : Swap) : Config → Prop :=
+  Cf i (.win t p.b (!p.b) (t + σ * p.s)) (.idle (t + σ * p.o) p.c)
+
+/-- A turn of the swap game, played: the frozen robot completes its move. -/
+lemma swap_go (i : Fin 2) {t σ : ℝ} (hσ : σ = 1 ∨ σ = -1) {p q : Swap} (h : SwapStep A p q) :
+    ∃ t', Go δ A (fun r => r = i) (SwapCf i t σ p) (SwapCf (other i) t' (-σ) q) := by
+  obtain ⟨n, h0, hf, hs, rfl⟩ := h
+  set o := (soloRun A (p.o, p.c) n).1 with ho
+  set κ := (soloRun A (p.o, p.c) n).2 with hκ
+  set u := t + σ * o with hu
+  have hut : u ≠ t := sig_ne_self hσ (h0 n le_rfl)
+  have hne : t + σ * p.s ≠ u := sig_ne hσ (Ne.symm hs)
+  refine ⟨u, ?_⟩
+  have hrun : Go δ A (fun _ => False) (Cf i (.win t p.b (!p.b) (t + σ * p.s)) (.idle (t + σ * p.o) p.c))
+      (Cf i (.win t p.b (!p.b) (t + σ * p.s)) (.idle u κ)) := by
+    have := soloRun_go (δ := δ) (A := A) (other i) (Q := .win t p.b (!p.b) (t + σ * p.s))
+      (t := t) hσ (fun κ' => ⟨Bool.eq_or_eq_not κ' p.b, rfl⟩) (fun _ h => Or.inl h) (p.o, p.c) 0 n
+      (fun k hk => h0 k (by omega))
+    rw [soloRun_zero, zero_add] at this
+    rw [Cf_swap i, Cf_swap i]
+    exact this
+  have hlook : Go δ A (fun _ => False) (Cf i (.win t p.b (!p.b) (t + σ * p.s)) (.idle u κ))
+      (Cf i (.win t p.b (!p.b) (t + σ * p.s)) (.win u κ (!κ) (t + σ * (o - len A κ o)))) :=
+    st_look' i (P := .win t p.b (!p.b) (t + σ * p.s)) (p := t)
+      ⟨Bool.eq_or_eq_not κ p.b, rfl⟩ hut.symm (Or.inl hut) (by rw [sig_abs hσ]; exact hf)
+      (dst_off hσ κ)
+  have hoff := st_off (δ := δ) (A := A) i (Q := .win u κ (!κ) (t + σ * (o - len A κ o)))
+    (a := t) (f := p.b) (g := !p.b) (D := t + σ * p.s) (Or.inl (Or.inl hut.symm))
+  have hland := st_land (δ := δ) (A := A) i (Q := .win u κ (!κ) (t + σ * (o - len A κ o)))
+    (a := t) (g := !p.b) (D := t + σ * p.s) (Or.inl hne)
+  have hall := (hrun.trans (hlook.trans (hoff.trans hland))).mono
+    (E' := fun r => r = i) fun r hr => Or.inr (Or.inr (Or.inr hr))
+  unfold SwapCf
+  rw [Cf_swap i (RS.idle (t + σ * p.s) (!p.b))] at hall
+  have e1 : u + -σ * len A κ o = t + σ * (o - len A κ o) := by rw [hu]; ring
+  have e2 : u + -σ * (o - p.s) = t + σ * p.s := by rw [hu]; ring
+  simp only
+  rw [e1, e2]
+  exact hall
+
+/-- **The swap game.** If from some start the adversary can play the swap game for
+ever, the algorithm fails. The start: both robots idle with colour `c` at distance
+`d`, where `c` flips; one of them Looks. -/
+theorem no_rendezvous_of_swap {S : Set Swap} (hS : ∀ p ∈ S, ∃ q ∈ S, SwapStep A p q)
+    {c : Colour} {d : ℝ} (hd : 0 < d) (hf : ncU A c d = !c)
+    (h0 : (⟨len A c d, c, d, c⟩ : Swap) ∈ S) : ¬ SolvesRendezvousUnitOne δ A := by
+  set J : Config → Prop := fun cf => ∃ (i : Fin 2) (t σ : ℝ) (p : Swap), (σ = 1 ∨ σ = -1) ∧
+    p ∈ S ∧ SwapCf i t σ p cf with hJ
+  have step : ∀ cf i t σ p, (σ = 1 ∨ σ = -1) → p ∈ S → SwapCf i t σ p cf →
+      ∃ l : Seg, SegOK δ A cf l ∧ (∃ t' q, q ∈ S ∧ SwapCf (other i) t' (-σ) q (segEnd A cf l)) ∧
+        (i, Event.em) ∈ l ∧ ∀ x ∈ l, UnitFrame (fun _ => 1) x := by
+    intro cf i t σ p hσ hp hcf
+    obtain ⟨q, hq, hpq⟩ := hS p hp
+    obtain ⟨t', hgo⟩ := swap_go (δ := δ) i hσ hpq
+    obtain ⟨l, ok, hl, em, fr⟩ := hgo cf hcf
+    exact ⟨l, ok, ⟨t', q, hq, hl⟩, em i rfl, fr⟩
+  have hgo : Go δ A (fun _ => False) (Cf 0 (.idle 0 c) (.idle d c))
+      (SwapCf 0 0 1 ⟨len A c d, c, d, c⟩) := by
+    have e : (0 : ℝ) + 1 * d = d := by ring
+    have hdst : dst A c 0 d = 0 + 1 * len A c d := by
+      have := dst_fwd (A := A) (x := 0) (v := d) (Or.inl rfl) c
+      rwa [e] at this
+    unfold SwapCf
+    simp only
+    rw [e]
+    exact st_look 0 (Q := .idle d c) (p := d) ⟨rfl, rfl⟩ hd.ne' (Ne.symm hd.ne')
+      (by rw [sub_zero, abs_of_pos hd]; exact hf) hdst
+  obtain ⟨l, ok, hl, -, fr⟩ := hgo (startAt c d) ⟨⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl⟩⟩
+  refine not_unitOne_of_steps_pre J (startAt c d) (initial_startAt c hd) l ok fr
+    ⟨0, 0, 1, _, Or.inl rfl, h0, hl⟩ ?_
+  rintro cf ⟨i, t, σ, p, hσ, hp, hcf⟩ r
+  obtain ⟨l, ok, ⟨t', q, hq, hl⟩, em, fr⟩ := step cf i t σ p hσ hp hcf
+  rcases eq_or_other i r with rfl | rfl
+  · exact ⟨l, ok, ⟨_, _, _, _, neg_sig hσ, hq, hl⟩, em, fr⟩
+  · obtain ⟨l', ok', ⟨t'', q', hq', hl'⟩, em', fr'⟩ := step _ _ _ _ _ (neg_sig hσ) hq hl
+    refine ⟨l ++ l', (SegOK_append _ _ _).2 ⟨ok, ok'⟩,
+      ⟨_, _, _, _, neg_sig (neg_sig hσ), hq', by rw [segEnd_append]; exact hl'⟩,
+      List.mem_append_right _ em', fun x hx => ?_⟩
+    rcases List.mem_append.1 hx with h | h
+    exacts [fr x h, fr' x h]
+
+/-- A solo run from the opposite offset is the mirror image. -/
+lemma soloRun_neg (p : ℝ × Colour) (n : ℕ) :
+    soloRun A (-p.1, p.2) n = (-(soloRun A p n).1, (soloRun A p n).2) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [soloRun_succ, soloRun_succ, ih]
+    unfold soloStep len
+    rw [abs_neg]
+    ext
+    · simp only; ring
+    · rfl
+
+/-- **Ping-pong.** Suppose that colour `κ` flips in place at every distance of a
+nonempty set `G`, and that from each distance of `G` the solo run of the other colour
+comes back, with colour `κ`, to an offset whose distance is in `G`, without reaching
+the frozen robot. Then the algorithm fails: the robots take turns at being frozen while
+they flip `κ` in place. -/
+theorem no_rendezvous_of_ping_pong {κ : Colour} {G : Set ℝ}
+    (hG : ∀ r ∈ G, 0 < r ∧ ncU A κ r = !κ ∧ lamU A κ r = 0)
+    (hret : ∀ r ∈ G, ∃ n, (∀ k, k ≤ n → (soloRun A (r, !κ) k).1 ≠ 0) ∧
+      (soloRun A (r, !κ) n).2 = κ ∧ |(soloRun A (r, !κ) n).1| ∈ G)
+    (hne : G.Nonempty) : ¬ SolvesRendezvousUnitOne δ A := by
+  obtain ⟨r₀, hr₀⟩ := hne
+  obtain ⟨h0, hf0, hl0⟩ := hG r₀ hr₀
+  have hlen0 : len A κ r₀ = 0 := by unfold len; rw [abs_of_pos h0, hl0, mul_zero]
+  set N : Set Swap := {p | p.s = 0 ∧ p.b = κ ∧ p.c = !κ ∧ |p.o| ∈ G} with hN
+  refine no_rendezvous_of_swap (S := insert ⟨len A κ r₀, κ, r₀, κ⟩ N) ?_ h0 hf0
+    (Set.mem_insert _ _)
+  -- the runs from an offset whose distance is in `G`
+  have hrun : ∀ o, |o| ∈ G → ∃ n, (∀ k, k ≤ n → (soloRun A (o, !κ) k).1 ≠ 0) ∧
+      (soloRun A (o, !κ) n).2 = κ ∧ |(soloRun A (o, !κ) n).1| ∈ G := by
+    intro o ho
+    obtain ⟨n, g1, g2, g3⟩ := hret _ ho
+    rcases abs_choice o with h | h
+    · rw [h] at g1 g2 g3; exact ⟨n, g1, g2, g3⟩
+    · have hm : ∀ k, soloRun A (o, !κ) k = (-(soloRun A (|o|, !κ) k).1, (soloRun A (|o|, !κ) k).2) := by
+        intro k
+        have := soloRun_neg (A := A) (|o|, !κ) k
+        rwa [show -(|o|, !κ).1 = o by rw [h]; ring] at this
+      refine ⟨n, fun k hk => ?_, ?_, ?_⟩
+      · rw [hm]; exact neg_ne_zero.2 (g1 k hk)
+      · rw [hm]; exact g2
+      · rw [hm, abs_neg]; exact g3
+  -- a turn from a state of `N`
+  have hstepN : ∀ p ∈ N, ∃ q ∈ N, SwapStep A p q := by
+    rintro ⟨s, b, o, c⟩ ⟨hs, hb, hc, ho⟩
+    simp only at hs hb hc ho
+    rw [hs, hb, hc]
+    obtain ⟨n, g1, g2, g3⟩ := hrun o ho
+    obtain ⟨-, gf, gl⟩ := hG _ g3
+    have hl : len A κ (soloRun A (o, !κ) n).1 = 0 := by
+      unfold len; rw [gl, mul_zero]
+    refine ⟨_, ?_, n, g1, by rw [g2]; exact gf, g1 n le_rfl, rfl⟩
+    refine ⟨?_, g2, rfl, ?_⟩
+    · show len A (soloRun A (o, !κ) n).2 (soloRun A (o, !κ) n).1 = 0
+      rw [g2]; exact hl
+    · show |(soloRun A (o, !κ) n).1 - 0| ∈ G
+      rw [sub_zero]; exact g3
+  rintro p (rfl | hp)
+  · refine ⟨⟨0, κ, r₀, !κ⟩, Set.mem_insert_of_mem _ ⟨rfl, rfl, rfl, by rwa [abs_of_pos h0]⟩,
+      0, fun k hk => ?_, ?_, ?_, ?_⟩
+    · obtain rfl : k = 0 := by omega
+      exact h0.ne'
+    · show ncU A κ |r₀| = !κ
+      rw [abs_of_pos h0]; exact hf0
+    · show r₀ ≠ len A κ r₀
+      rw [hlen0]; exact h0.ne'
+    · show (⟨0, κ, r₀, !κ⟩ : Swap) = ⟨len A κ r₀, κ, r₀ - len A κ r₀, !κ⟩
+      rw [hlen0, sub_zero]
+  · obtain ⟨q, hq, h⟩ := hstepN p hp
+    exact ⟨q, Set.mem_insert_of_mem _ hq, h⟩
 
 end
 

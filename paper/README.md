@@ -38,7 +38,10 @@ need a colour that flips in place on an interval of distances, a precise combina
 three moves around it (a *snare*) at uncountably many distances, each followed by an
 endless solo run, entries that keep their colour, and, at entries that change the
 colour, infinitely many lengths of move, each at uncountably many distances
-(`RegularLights.no_rendezvous_of_no_snare`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
+(`RegularLights.no_rendezvous_of_no_snare`), and every play of a simple game, in which
+one robot runs alone next to the other one frozen and they take turns, would have to end
+in such a snare (`RegularLights.no_rendezvous_of_swap`,
+`RegularLights.no_rendezvous_of_ping_pong`); whether one exists is open. The case of the moves `Stay`/`ToHalf`/`ToOther`
 (`RegularLights.no_rendezvous_threeMoves`) came first. The other theorems say more about moves outside `[0, 1]`, or about
 algorithms restricted at few distances only. Every algorithm
 whose same-colour moves are fractions of the way towards the other robot fails,
