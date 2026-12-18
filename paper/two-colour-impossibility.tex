@@ -3078,6 +3078,55 @@ colour flips in place on an interval, and the other one takes countably many len
 move only on some interval and, at entries that keep the colour, close to $0$. The search
 for wider boxes did not finish.
 
+\paragraph{Infinitely many bands.} Theorem~\ref{thm:zones}(3)(d) refutes every table with
+finitely many bands of distances in which each band gives the entries that flip one
+fraction or one length, so a solution in the open case needs infinitely many bands. We
+searched the tables that repeat at every scale, which extend the octave algorithms of
+Section~\ref{sec:octave}. Fix a period of $P$ octaves and $M$ breakpoints per octave. At
+a distance $x$, let $u = 2^{\lfloor \log_2 x \rfloor}$: an entry depends on the two
+colours, on $\lfloor \log_2 x \rfloor$ modulo $P$, and on whether $x$ is one of the
+breakpoints $u\,(1 + j/M)$, $0 \le j < M$, or in which open interval between two of them
+it lies. It gives the next colour and a move measured in the unit $u$: a step by $c\,u$
+towards the other robot, with $c \in \{-1, -\frac12, 0, \frac12, 1, 2\}$, a move to the
+point $c\,u$ short of the other robot, with $c \in \{0, \frac12\}$, or a move to the
+midpoint. A band of steps takes one length per octave, so a colour may take infinitely
+many lengths, each on an interval, and a table of this family may break every condition
+of Theorem~\ref{thm:zones}(3). Translations, mirrors and scalings by $2^P$ preserve such
+a table, so an explorer that identifies states up to these maps refutes a table by a cycle
+that is a fair execution at every scale, with no bound on the distances. It reads a robot
+in flight at the ends of its path, at the breakpoints and at a few points of each open
+interval, and lets a robot Look at most three times while the other one has no event,
+which only restricts the adversary. The search (\texttt{proof/octave\_cegis.cpp}, with z3
+as above) proposes tables that break the three cases of Theorem~\ref{thm:zones}, as far as
+this can be read from the entries, and refutes each one by the first of the following
+that applies: the closing runs of the snares, followed as affine functions of the distance
+on each interval, end at all but countably many distances, so that~(b) holds where the
+other conditions fail; the explorer finds a cycle; each colour flips at every irrational
+distance or has no bad snare at an irrational distance, which the program decides on the
+same affine runs, so that the proof of case~3 applies with $K = \mathbb{Q}$, since here the
+poor distances and lengths are rational and a rational distance gives a rational length
+(\texttt{no\_rendezvous\_of\_rational} in Lean); a simple run never ends
+(Lemma~\ref{lem:simple}), or a robot that reads the other one stays and keeps its colour
+while the other one runs alone for ever, both found as affine pieces that come back, up to
+a scaling by $2^P$, inside an earlier piece; the explorer finds a cycle with ten times
+more states and fewer reads in flight. For $P = 1$ no table breaks the three cases: $x$ and
+$x/2$ lie in the same class, while a snare needs a flip in place at the one and a flip
+that reaches at the other. Nor for $P = 2$ and $M = 1$: the colour of the snare flips on
+both open classes, and the other colour halves where it flips in place, so that~(c)
+holds. For $P = 3$ and $M = 1$ no table survives: z3 runs out of tables after
+$210\,312$ refutations, $176\,582$ by a cycle, $4\,545$ by~(b), $29\,076$ with
+$K = \mathbb{Q}$ and $109$ by an endless run, with none left unresolved, in $4.6$ hours.
+The searches for $(P, M) = (2, 2)$, $(3, 2)$ and $(4, 1)$ take longer: after $4.6$ hours
+they had refuted about $200\,000$ tables each, with none left unresolved. A checker
+written from the definitions with exact fractions (\texttt{proof/octave\_verify.py})
+replays every 25th cycle, and \texttt{proof/octave\_endless\_verify.py} every endless run:
+all are accepted. The static conditions, the closing runs and the check with $K =
+\mathbb{Q}$ are not checked again by a second program. Up to these parts, no table of the
+family solves rendezvous with these moves for $P = 1$, for $P = 2$ and $M = 1$, or for
+$P = 3$ and $M = 1$. Most tables fall to a cycle, and most of the others to the proof of
+case~3 with $K = \mathbb{Q}$, which asks for none of the conditions (a)--(f), only that no
+snare at an irrational distance be bad.
+
 A second variant keeps each robot's \emph{orientation} as well as its unit.
 The adversaries above choose the orientation at every Look, and some of them
 rely on it. Section~\ref{sec:oriented} treats that model.
@@ -6264,6 +6313,13 @@ python3 exact_verify.py t4.txt 4 2,4
 ./exact_cegis 6 step=2 ignore esc=0,0 esc=1,1  # escapes for both colours: no table
 ./exact_cegis 4 step=2 ignore esc=0,0 inpl=1,1,1 inpl=1,1,3 escd=1,1,5 escd=1,1,7 out=t4e.txt
 python3 exact_verify.py t4e.txt 4 2,4 00,11@2  # one colour escapes, the other flips below 2
+
+# Section 9.11, infinitely many bands (needs z3 on the PATH)
+c++ -O2 -std=c++17 -o octave_cegis octave_cegis.cpp
+./octave_cegis 2 1 burst=3                     # P = 2, M = 1: no table at all (at once)
+./octave_cegis 3 1 burst=3 cert=25 out=s31.txt # P = 3, M = 1: no survivor (4.6 hours)
+python3 octave_verify.py s31.txt.certs         # every 25th cycle, replayed
+python3 octave_endless_verify.py s31.txt.endless
 
 # Section 10.7, fixed orientation
 python3 own_colour_search.py --m 1 --sides

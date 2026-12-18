@@ -1602,6 +1602,24 @@ theorem no_rendezvous_of_field_reach' (hK : (K : Set ℝ).Countable)
     exact hnostay c |h| x (abs_pos.2 (nmem_ne_zero hhK)) (abs_nmem hhK) hx hxK hf h1 hin.1 hin.2
   exact hxh (fun h' => hxK (by simpa using K.add_mem h' hhK)) hhK
 
+/-- `no_rendezvous_of_gen` with `K = ℚ` (the bottom subfield): if the poor distances and
+lengths are rational, a rational distance gives a rational length, and each colour is tame
+or flips with respect to `ℚ`, the algorithm fails. The fields `halts` and `part` of `Gen`
+come from solving. The scale-invariant tables of `proof/octave_cegis.cpp` satisfy the
+first two hypotheses; its `gen_check` decides the third. -/
+theorem no_rendezvous_of_rational
+    (hexc : exc A ⊆ ((⊥ : Subfield ℝ) : Set ℝ))
+    (hclo : ∀ c o, o ∈ (⊥ : Subfield ℝ) → len A c o ∈ (⊥ : Subfield ℝ))
+    (hside : ∀ c, Tame A ⊥ c ∨ Flips A ⊥ c) :
+    ¬ SolvesRendezvousUnitOne δ A := by
+  intro hsolve
+  have hcount : ((⊥ : Subfield ℝ) : Set ℝ).Countable := by
+    rw [← Subfield.closure_empty]
+    exact closure_countable Set.countable_empty
+  exact no_rendezvous_of_gen (δ := δ) (K := ⊥) ⟨hcount, hexc, hclo,
+    fun c x hx => halts_of_solves hsolve hx c, fun x hx => (reach_noSR_of_solves hsolve hx).2,
+    hside⟩ hsolve
+
 end
 
 end RegularLights

@@ -473,6 +473,20 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   colour at a non-integer distance is an *escape* (a win for the adversary) for both
   colours. `exact_verify.py`, written from the paper's definitions with exact fractions
   and no code in common, re-checks every table found.
+* **`octave_cegis.cpp`**, **`octave_verify.py`**, **`octave_endless_verify.py`** —
+  infinitely many bands (paper, Section 9, paragraph "Infinitely many bands"). Tables that
+  repeat at every scale: period `P` octaves, `M` breakpoints per octave, moves measured in
+  the unit `u = 2^floor(log2 x)` (steps by `c u`, moves to `c u` short of the other robot,
+  moves to the midpoint), so that a band of steps takes one length per octave. States are
+  kept up to translation, mirror and scaling by `2^P`, so a cycle is a fair execution at
+  every scale. The search (C++, with z3 on the `PATH`) proposes tables that break the three
+  cases of Theorem 32 and refutes each by the closing runs of its snares (Theorem 32(3)(b)),
+  a cycle, the proof of Theorem 32(3) with `K = ℚ` (`RegularLights.no_rendezvous_of_rational`),
+  an endless run, or a deeper exploration; a table still unresolved is counted, so
+  `NO SURVIVOR` is a refutation only with `0 unresolved`. `P = 1` and `(P, M) = (2, 1)`
+  have no table at all; `(3, 1)` has no survivor (210,312 tables, 4.6 hours).
+  `octave_verify.py` replays the cycle certificates (every `cert=`-th cycle) and
+  `octave_endless_verify.py` the endless runs, with exact fractions and no code in common.
 * `atomic_search.py` — the still-open question: atomic lights, atomic moves,
   non-rigid motion. Mixed starts close with no cycle; same-colour starts run
   past the cap.
@@ -503,6 +517,11 @@ c++ -O2 -std=c++17 -o exact_cegis exact_cegis.cpp
 ./exact_cegis 6 step=2 out=t6.txt         # exact distances: a table for starts 2, 4, 6 (~20 s)
 python3 exact_verify.py t6.txt 6 2,4,6    # its independent check
 ./exact_cegis 6 step=2 ignore esc=0,0 esc=1,1   # escapes for both colours: no table
+c++ -O2 -std=c++17 -o octave_cegis octave_cegis.cpp
+./octave_cegis 2 1 burst=3                       # infinitely many bands: no table at all
+./octave_cegis 3 1 burst=3 cert=25 out=s31.txt   # no survivor (4.6 hours)
+python3 octave_verify.py s31.txt.certs           # replays every 25th cycle
+python3 octave_endless_verify.py s31.txt.endless # replays every endless run
 ```
 
 ## The cycle, symbolically

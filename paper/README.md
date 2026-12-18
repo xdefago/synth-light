@@ -58,7 +58,15 @@ rigid moves, a search (`../proof/exact_cegis.cpp`, each table checked again by
 initial distances 2, 4 and 6, and from 2 and 4 even when every read at a distance that
 is not an integer changes nothing. So a proof has to act before the robots reach such distances, or through
 the reads in flight at generic distances: if both colours lose there no table survives,
-and if only one does, tables survive in the shape that the open case allows. The case of the moves `Stay`/`ToHalf`/`ToOther`
+and if only one does, tables survive in the shape that the open case allows. Nor does a
+search find a solution among the tables that repeat at every scale, with infinitely many
+bands of distances (Section 9, paragraph "Infinitely many bands";
+`../proof/octave_cegis.cpp`, checked again by `../proof/octave_verify.py` and
+`../proof/octave_endless_verify.py`): with a period of 1 octave, or of 2 octaves and one
+breakpoint per octave, no table breaks the three cases of Theorem 32; with a period of 3
+octaves and one breakpoint, all 210,312 tables proposed fail, most by a cycle and most of
+the others by the proof of Theorem 32(3) with the field of rationals
+(`RegularLights.no_rendezvous_of_rational`). The case of the moves `Stay`/`ToHalf`/`ToOther`
 (`RegularLights.no_rendezvous_threeMoves`) came first. The other theorems say more about moves outside `[0, 1]`, or about
 algorithms restricted at few distances only. Every algorithm
 whose same-colour moves are fractions of the way towards the other robot fails,
