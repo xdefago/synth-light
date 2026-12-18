@@ -9,6 +9,18 @@ rustc -O -o campaign_cover campaign_cover.rs
 One file, no cargo, no crates.io, no network. `run.sh` gates every mode that
 produces a result on the self-test.
 
+> **Status, December 2026.** This README documents the cover program as first
+> designed and validated, with the projections made before the sweep ran. The
+> sweep itself was run with its successor, the `cover` job of
+> [`campaign-settle/campaign_settle.rs`](../campaign-settle/campaign_settle.rs). That
+> job keeps the mechanism described here, replaces the YES side (§7 of
+> [`campaign-settle/README.md`](../campaign-settle/README.md)), and adds the split of an
+> apart part into units (§7.1 there) that "The wall-clock floor" below calls not
+> implemented. It finished on the LIP6 cluster in December 2026: all
+> 208 044 802 593 fillings of the residue classified, 1 893 169 989 YES (rigid
+> motion), 23 304 672 UNDECIDED, the rest NO. See "How it ended" in §7.1 of
+> `campaign-settle/README.md` and "Outcome" in [`cluster/README.md`](../cluster/README.md).
+
 ---
 
 ## 1. What this computes, and what each answer means

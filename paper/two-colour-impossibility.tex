@@ -129,7 +129,9 @@ it by countably many lengths of move only, and, unless its entries change the co
 where uncountably many of the snares close, countably many lengths for all its entries
 there; and, on some range of distances, entries of
 the other colour that move by countably many lengths only, as a step function does. For
-algorithms that have all six the question is open.
+algorithms that have all six the question is open. Searches over tables at exact
+distances, in a model of this case, and over tables with infinitely many bands of
+distances found no solution in the cases they completed; they are evidence, not proofs.
 
 If each robot also keeps its orientation, an algorithm can in addition use the
 side on which it sees the other robot. We prove, again in Lean, that this extra
@@ -3142,7 +3144,7 @@ leaving every other entry free. With the option \texttt{simple}, for the initial
 distances $2$, $4$ and $6$ and $N = 6$, no table survives for $I = (0, 2)$, nor for $I =
 (2, 4)$ (after $339\,816$ and $384\,859$ refutations, $68\,337$ and $19\,544$ of them by
 an endless simple run). The searches for $I = (4, 6)$, $(0, 1)$ and $(1, 2)$, and with
-$N = 8$, had not ended when we wrote this. The boxes are small, the tables stop at $N$,
+$N = 8$, were still running on 18 December 2026. The boxes are small, the tables stop at $N$,
 and the model retains of the open case only a plateau and the escapes on it; so this is
 evidence that the escapes, together with the conditions of
 Lemma~\ref{lem:simple}, leave an algorithm of the open case no room at exact distances,
@@ -3187,9 +3189,9 @@ both open classes, and the other colour halves where it flips in place, so that~
 holds. For $P = 3$ and $M = 1$ no table survives: z3 runs out of tables after
 $210\,312$ refutations, $176\,582$ by a cycle, $4\,545$ by~(b), $29\,076$ with
 $K = \mathbb{Q}$ and $109$ by an endless run, with none left unresolved, in $4.6$ hours.
-The searches for $(P, M) = (2, 2)$, $(3, 2)$ and $(4, 1)$ take longer: after $16$ hours
-they had refuted $346\,000$, $346\,500$ and $410\,000$ tables, with none left unresolved,
-and they go on. A checker
+The searches for $(P, M) = (2, 2)$, $(3, 2)$ and $(4, 1)$ take longer: on 18 December 2026,
+after $16$ hours, they had refuted $346\,000$, $346\,500$ and $410\,000$ tables, with none
+left unresolved, and were still running. A checker
 written from the definitions with exact fractions (\texttt{proof/octave\_verify.py})
 replays every 25th cycle, and \texttt{proof/octave\_endless\_verify.py} every endless run:
 all are accepted. The static conditions, the closing runs and the check with $K =
@@ -6264,8 +6266,9 @@ only give the adversary more.
   case analysis of Proposition~\ref{prop:game} is found by a search, but Lean
   checks it: the kernel evaluates a checker, which is proved sound, on the
   proof trees that the search wrote. The searches of
-  Sections~\ref{sec:octave} and~\ref{sec:oopen} are cross-checks, and
-  evidence about the open cases. One theorem does not rest on Lean's kernel
+  Sections~\ref{sec:octave} and~\ref{sec:oopen}, and those at exact distances
+  and with infinitely many bands in Section~\ref{sec:beyond}, are cross-checks,
+  and evidence about the open cases. One theorem does not rest on Lean's kernel
   alone: Theorem~\ref{thm:ccount}. Its case analysis,
   Proposition~\ref{prop:cgame}, is found by a search too, and Lean checks it
   in the same way. But for the flights that land on an entry that flips with

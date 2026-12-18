@@ -64,7 +64,7 @@ flight at generic distances (escapes, counted as wins for the adversary). If bot
 colours lose there no table survives; if only `W` does, none survives without endless
 simple runs; and none survives a model of the open case, `B` flipping in place on `(0, 2)`
 or on `(2, 4)` with escapes of `W` there (tables up to distance 6, initial distances 2, 4
-and 6; other intervals and a box of 8 still running). These boxes are small, so this is
+and 6; other intervals and a box of 8 still running on 2026-12-18). These boxes are small, so this is
 evidence, not a proof. Nor does a
 search find a solution among the tables that repeat at every scale, with infinitely many
 bands of distances (Section 9, paragraph "Infinitely many bands";
