@@ -474,8 +474,8 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   colours. Option `simple` adds the conditions that every algorithm of the open case
   meets (Corollary 24(2), (3) and Lemma 23: no endless simple run inside the table).
   With it no table survives for `N = 2`, but some do for `N = 4, 6`; with `W` escaping
-  everywhere none does, nor, for `N = 6`, with a plateau of `B` on `(0, 2)` or `(2, 4)`
-  and escapes of `W` there (the model of the open case). `exact_verify.py`, written from
+  everywhere none does, nor, for `N = 6`, with a plateau of `B` on `(0, 2)`, `(2, 4)` or
+  `(1, 2)` and escapes of `W` there (the model of the open case). `exact_verify.py`, written from
   the paper's definitions with exact fractions and no code in common, re-checks every
   table found, and with its own option `simple` tests Lemma 23 on it.
 * **`octave_cegis.cpp`**, **`octave_verify.py`**, **`octave_endless_verify.py`** —
