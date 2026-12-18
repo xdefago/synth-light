@@ -46,7 +46,8 @@ distances, a precise combination of three moves around it (a *snare*) at uncount
 many distances, with uncountably many lengths, each followed by an endless solo run, entries that keep their colour,
 at entries that change the colour, infinitely many lengths of move, each at uncountably
 many distances, and, close to `0`, at entries that keep the colour, countably many lengths
-of move only, and, on some interval of distances, countably many lengths of move only
+of move only, and even at all entries unless they change the colour where uncountably many
+of the snares close, and, on some interval of distances, countably many lengths of move only
 (`RegularLights.no_rendezvous_of_no_snare`), and every play of a simple game, in which
 one robot runs alone next to the other one frozen and they take turns, would have to end
 in such a snare (`RegularLights.no_rendezvous_of_swap`,

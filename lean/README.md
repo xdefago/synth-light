@@ -138,7 +138,8 @@ alone next to the other one frozen, moves for ever without reaching it (an endle
 run*); keeps, of `c`, or of the other colour where `c` flips in place; and, at entries of
 the other colour that change the colour, infinitely many lengths of move, each at
 uncountably many distances; and, close to `0`, at the entries of the other colour that
-keep the colour, countably many lengths of move only; and, on some interval of
+keep the colour, countably many lengths of move only, and even at all its entries,
+unless they change the colour where uncountably many of the snares close; and, on some interval of
 distances, countably many lengths of move only for the other colour: its moves must be
 step-like there. Whether an algorithm with all this exists is open. The other theorems for fixed units came first, and most of them say something about such
 moves, or about algorithms restricted at few distances only.
@@ -349,9 +350,9 @@ frames").
 | `LatticeRelay.lean` | Rounds of any length on the lattice: the walk towards a robot frozen in its write window (`Walk`, built by induction: `walk_pre`, `walk_full`), the double relay (`roundDR_ok`), any set of pairs `(c, n)` closed under double relays (`no_rendezvous_of_lattice_relay`), and the patterns `P k` of every period `2 k + 1` (`no_rendezvous_of_lattice_Pk`). |
 | `LatticeAll.lean` | Every sequence of `Stay`/`ToHalf`/`ToOther` at the distances `d / 2 ^ n` but the eventual alternation of `ToHalf` and `ToOther`: seven passages (`go_freeze` ... `go_cross`), six loops made of them (`loop_one` ... `loop_halve`), and the case analysis on endless walks; quantized tables with any number of bands. |
 | `Convex.lean` | Fixed units: same-colour fractions in `[0, 1]` at small distances, depending on the distance in any way, with any next colours. One form (`Fr`), five passages (`fr_freeze` ... `fr_escape`), the states to avoid (`Fatal`), and the step from a good state to a good state (`prog_good`). |
-| `AnyMovesBase.lean` | Fixed units, tools for the next files: a countable field closed under a countable-valued map, here the moves (`exists_closed`), the choice of a read point near a distance outside it (`exists_near`, `pick`), states and steps (`Cf`, `st_look` ... `st_cyc`), the snare (`Snare`), solo runs (`soloRun`) and bad snares (`Astray`, `FlightBlind`, `BadSnare`). |
+| `AnyMovesBase.lean` | Fixed units, tools for the next files: a countable field closed under a countable-valued map, here the moves (`exists_closed`), the choice of a read point near a distance outside it (`exists_near`, `pick`), states and steps (`Cf`, `st_look` ... `st_cyc`), the snare (`Snare`), solo runs (`soloRun`) and bad snares (`Astray`, `FlightBlind`, `RevBlind`, `BadSnare`). |
 | `SoloRuns.lean` | Fixed units: a robot runs alone next to a frozen one that shows both colours (`soloRun_go`); an endless run in which a colour flips infinitely often with one length makes the algorithm fail (`no_rendezvous_of_repeat`); an astray run repeats a length when that colour, while it flips, moves by finitely many lengths of `K` (`Astray.repeats`), and so does an endless run that comes back to its start (`repeat_of_return`); the swap game (`Swap`, `SwapStep`, `no_rendezvous_of_swap`) and its ping-pong case (`no_rendezvous_of_ping_pong`). |
-| `AnyMoves.lean` | Fixed units, moves and next colours that depend on the distance in any way, without restriction: three forms (`Lv`), the step from a form to a form (`lv_step`), the run where a snare closes (`run_exit`), with the reads of a flight at any point of its way (`read_seg`, `s2_keep_at`, `s2_flip_at`) and the distances from a later phase to that way (`exists_dist_interval`), the dead case (`Dead`) and its ways out when a colour always flips (`walk_K`, `snare_start`); `no_rendezvous_of_no_snare`, `no_rendezvous_of_fractions_or_lengths`, `no_rendezvous_of_keep_fractions`, `no_rendezvous_of_countable_lengths_any`, `no_rendezvous_of_continuous_lengths`, `no_rendezvous_of_always_flips`, and `no_rendezvous_of_rational`, the core of the proof with `K = ℚ`. |
+| `AnyMoves.lean` | Fixed units, moves and next colours that depend on the distance in any way, without restriction: three forms (`Lv`), the step from a form to a form (`lv_step`), the run where a snare closes (`run_exit`, `run_exit'`), with the reads of a flight at any point of its way (`read_seg`, `s2_keep_at`, `s2_flip_at`), the read of the run by the robot that lands at its start (`s2_rev`, `not_revBlind_of_keep`) and the distances from a later phase to that way (`exists_dist_interval`), the dead case (`Dead`) and its ways out when a colour always flips (`walk_K`, `snare_start`); `no_rendezvous_of_no_snare`, `no_rendezvous_of_fractions_or_lengths`, `no_rendezvous_of_keep_fractions`, `no_rendezvous_of_countable_lengths_any`, `no_rendezvous_of_continuous_lengths`, `no_rendezvous_of_always_flips`, and `no_rendezvous_of_rational`, the core of the proof with `K = ℚ`. |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
 | `Oriented.lean` | Fixed frames (unit and orientation): the model, mirror-image Looks, and the endless simple run. |
@@ -985,7 +986,7 @@ designer.
 ### No assumption on the moves (`AnyMoves.lean`)
 
 `no_rendezvous_of_no_snare` (Theorem 32(3) of the note): the algorithm fails if each
-colour `c` satisfies one of six conditions.
+colour `c` satisfies one of seven conditions.
 
 1. `¬ Plateau A c`: there is no interval in which `c` flips in place at all distances but
    countably many.
@@ -1002,6 +1003,9 @@ colour `c` satisfies one of six conditions.
    uncountably many lengths of move.
 6. In every interval `(p, q)` with `0 ≤ p < q`, the entries of the other colour take
    uncountably many lengths of move.
+7. In every interval `(0, r)`, the entries of the other colour take uncountably many
+   lengths of move, and, among the offsets `h` of condition 2, those where the other
+   colour flips take countably many values only.
 
 `no_rendezvous_of_finite_lengths` (condition 4 for both colours),
 `no_rendezvous_of_fractions_or_lengths` (countably many fractions or finitely many
@@ -1033,19 +1037,25 @@ its first colour, it stands at a length of `K` from its start and stays or moves
 length of `K`; and *blind to the flight* (`FlightBlind`): wherever it has its first
 colour, no point of the way of the frozen robot is at a distance outside `K` where that
 colour moves by a length outside `K` (at the start of the run, where it stands on the
-landing point, such a distance is allowed if the colour flips there). When the snare
-closes and the run is not both, the run gives the adversary a form (`run_exit`): it
+landing point, such a distance is allowed if the colour flips there); and *blind to its
+own flights* (`RevBlind`): at each step whose flight shows its first colour and does not
+end at its start, no point of that flight is at a distance outside `K` from the start
+where that colour moves by a length outside `K`. When the snare closes and the run is
+not all three, the run gives the adversary a form (`run_exit'`): it
 reaches the frozen robot, which then moves; or it leaves the class of its start modulo
 `K`; or it moves by a length outside `K`; or the frozen robot takes off and the running
 robot reads it at such a distance (`read_seg`). If the entry there keeps the colour, the
 running robot flies off (`s2_keep_at`). If it flips, the running robot freezes on its
 way, and the other robot lands next to it with its old colour and runs there by lengths
-of `K` up to a flip (`s2_flip_at`).
+of `K` up to a flip (`s2_flip_at`). Or the running robot takes off on such a flight, and
+the frozen robot completes its move to the start of the run and reads it there, with
+the same colour (`s2_rev`): it flies off, or it freezes on its way while the other robot
+lands and runs next to it by lengths of `K`.
 
 `lv_step` leads from each form to a form. The one case where reading the flight gives
 nothing is `Dead`: a bad snare of `c` is set at the distance of the landing point, and
 `c` flips in place at almost all distances that the idle robot can read. Under condition
-1, 2, 5 or 6 it does not occur. Under condition 5 the run reads the flight, at its start,
+1, 2, 5, 6 or 7 it does not occur. Under condition 5 the run reads the flight, at its start,
 at a distance below the length of the snare where the other colour keeps itself and
 moves by a length outside `K`: as `K` is countable, uncountably many lengths include one
 outside `K`, taken at a distance outside `K` (`exists_gen_of_image`). Under condition 6
@@ -1057,7 +1067,11 @@ by a length outside `K`. Under condition 3 the adversary moves the idle robot be
 other one takes off (`walk_K`, `snare_start`). Under condition 4 an astray run repeats a
 length of move at a flip of one colour infinitely often (`Astray.repeats`); then the
 robots take turns at being frozen at such a phase, while the other one runs along the
-same orbit (`no_rendezvous_of_repeat`, in `SoloRuns.lean`).
+same orbit (`no_rendezvous_of_repeat`, in `SoloRuns.lean`). Under condition 7 the other
+colour keeps its colour at the start of the run, at all offsets but countably many, which
+lie in `K`; it moves there, as `c` reaches there, by a length `g` of `K`; seen from the
+start, this first flight is at every distance in `(0, |g|]`, and at one of them, outside
+`K`, the other colour moves by a length outside `K` (`not_revBlind_of_keep`).
 
 That adversary is a case of the *swap game* (`no_rendezvous_of_swap`), which needs no
 field: one robot is frozen in a window that changes its colour, the other runs alone
@@ -1103,7 +1117,7 @@ distance in `(0, x]`.
 | `no_rendezvous_of_no_halve_flip` (`FixedUnit.lean`) | no entry both flips and heads for the midpoint |
 | `no_rendezvous_of_endless_keep_run` | from some distance, a robot alone keeps its colour for ever |
 | `no_rendezvous_of_convex_near` (`Convex.lean`) | up to some `X`, every same-colour move has `0 ≤ λ ≤ 1` |
-| `no_rendezvous_of_no_snare` (`AnyMoves.lean`) | for each colour: no interval where it flips in place at almost every distance; or its snare, where an endless solo run follows it, closes at countably many offsets `h`; or it almost always flips, and so does the other colour where it flips in place; or the other colour, when it flips, takes finitely many lengths at uncountably many distances; or in every interval `(0, r)` the other colour, where it keeps itself, takes uncountably many lengths; or in every interval `(p, q)` the other colour takes uncountably many lengths |
+| `no_rendezvous_of_no_snare` (`AnyMoves.lean`) | for each colour: no interval where it flips in place at almost every distance; or its snare, where an endless solo run follows it, closes at countably many offsets `h`; or it almost always flips, and so does the other colour where it flips in place; or the other colour, when it flips, takes finitely many lengths at uncountably many distances; or in every interval `(0, r)` the other colour, where it keeps itself, takes uncountably many lengths; or in every interval `(p, q)` the other colour takes uncountably many lengths; or in every interval `(0, r)` the other colour takes uncountably many lengths, and it flips at countably many of the offsets `h` only |
 | `no_rendezvous_of_fractions_or_lengths` (`AnyMoves.lean`) | every entry that changes the colour moves by a fraction from a countable set or by a length from a finite set; the other entries are arbitrary |
 | `no_rendezvous_of_keep_fractions` (`AnyMoves.lean`) | each colour keeps itself and moves at uncountably many distances in every interval `(0, r)`, and where it keeps itself it moves by a fraction from a countable set, or stays |
 | `no_rendezvous_of_countable_lengths_any` (`AnyMoves.lean`) | each colour takes each length other than `0` at countably many distances and moves at uncountably many distances of every interval; any fractions |

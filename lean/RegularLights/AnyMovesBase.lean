@@ -31,8 +31,12 @@ Tools for the theorem of `AnyMoves.lean`, which makes no assumption on the moves
   (`FlightBlind`) when, wherever it has its first colour, it reads the flight of the
   frozen robot at no distance outside `K` where that colour moves by a length outside
   `K` (at its start, where it would land on the other robot, the colour may also flip
-  there). A snare is bad (`BadSnare`) when the run of the other colour from the point
-  where it closes is astray and blind to the flight.
+  there). It is blind to its own flights (`RevBlind`) when, at each step whose flight
+  shows its first colour and does not end at its start, no point of that flight is at a
+  distance outside `K` from its start where that colour moves by a length outside `K`:
+  the frozen robot, which lands at that start, reads it there. A snare is bad
+  (`BadSnare`) when the run of the other colour from the point where it closes is
+  astray, blind to the flight and blind to its own flights.
 -/
 
 namespace RegularLights
@@ -512,11 +516,21 @@ def FlightBlind (A : Algorithm) (K : Subfield ℝ) (c : Colour) (β : ℝ) : Pro
     len A c |(soloRun A (β, c) n).1 - t| ∈ K ∨
       ((soloRun A (β, c) n).1 = β ∧ ncU A c |(soloRun A (β, c) n).1 - t| = !c)
 
+/-- The run of a robot of colour `c` that starts at offset `β` from a frozen robot is
+blind to its own flights, as seen from `β`: at each step whose flight shows `c` and
+does not end at `β`, no point of the flight is at a distance from `β` outside `K` where
+`c` moves by a length outside `K`. The frozen robot owes a move to `β`; landing there
+while the run flies with colour `c`, it would read that flight with colour `c`. -/
+def RevBlind (A : Algorithm) (K : Subfield ℝ) (c : Colour) (β : ℝ) : Prop :=
+  ∀ n, (soloRun A (β, c) (n + 1)).2 = c → (soloRun A (β, c) (n + 1)).1 ≠ β →
+    ∀ p ∈ Set.uIcc (soloRun A (β, c) n).1 (soloRun A (β, c) (n + 1)).1,
+      |β - p| ∉ K → len A c |β - p| ∈ K
+
 /-- The snare of `c` is set at `x`, and the run of the other colour that starts where
-the snare closes is astray and blind to the flight. -/
+the snare closes is astray, blind to the flight and blind to its own flights. -/
 def BadSnare (A : Algorithm) (K : Subfield ℝ) (c : Colour) (x : ℝ) : Prop :=
   Snare A c x ∧ x * lamU A (!c) x ∉ K ∧ Astray A K (!c) (x * lamU A (!c) x) ∧
-    FlightBlind A K (!c) (x * lamU A (!c) x)
+    FlightBlind A K (!c) (x * lamU A (!c) x) ∧ RevBlind A K (!c) (x * lamU A (!c) x)
 
 /-- If colour `c` flips in place on an interval, it has no bad snare outside `K`. -/
 def Tame (A : Algorithm) (K : Subfield ℝ) (c : Colour) : Prop :=

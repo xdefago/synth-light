@@ -125,7 +125,9 @@ and with uncountably many lengths, a precise combination of three moves that we 
 moves for ever alone next to the other without reaching it; entries that keep their
 colour; at entries that change the colour, infinitely many lengths of move, each at
 uncountably many distances; at small distances, entries of the other colour that keep
-it by countably many lengths of move only; and, on some range of distances, entries of
+it by countably many lengths of move only, and, unless its entries change the colour
+where uncountably many of the snares close, countably many lengths for all its entries
+there; and, on some range of distances, entries of
 the other colour that move by countably many lengths only, as a step function does. For
 algorithms that have all six the question is open.
 
@@ -389,8 +391,10 @@ set a \emph{snare}, defined in Section~\ref{sec:beyond}, at uncountably many dis
 and with uncountably many lengths,
 each followed by a \emph{solo run} that never ends; to use, at entries that change
 the colour, infinitely many lengths of move, each at uncountably many distances;
-close to $0$, to keep a colour by countably many lengths of move only; and, on some
-interval, to move a colour by countably many lengths only, as a step function does.
+close to $0$, to keep a colour by countably many lengths of move only, and, unless its
+entries change the colour where uncountably many of the snares close, to move it by
+countably many lengths only; and, on some interval, to move a colour by countably many
+lengths only, as a step function does.
 
 \paragraph{Fixed orientation.} Section~\ref{sec:oriented} also fixes each
 robot's orientation. The proof of Theorem~\ref{thm:threeMoves} lets the adversary
@@ -2401,7 +2405,10 @@ Let $A$ be a two-colour algorithm. Suppose that one of the following holds.
   \item in every interval $(0, r)$, the entries $(\ov\kappa, x)$ that keep the colour
     take uncountably many lengths $x\,\lambda_{\ov\kappa}(x)$;
   \item in every interval $(p, q)$ with $0 \le p < q$, the entries $(\ov\kappa, x)$
-    take uncountably many lengths $x\,\lambda_{\ov\kappa}(x)$.
+    take uncountably many lengths $x\,\lambda_{\ov\kappa}(x)$;
+  \item in every interval $(0, r)$, the entries $(\ov\kappa, x)$ take uncountably many
+    lengths $x\,\lambda_{\ov\kappa}(x)$, and, among the offsets $h$ of~(b), those at
+    which $(\ov\kappa, |h|)$ flips take countably many values only.
   \end{enumerate}
 \end{enumerate}
 Then, for every $\delta$, $A$ does not solve rendezvous with a common known
@@ -2430,7 +2437,10 @@ length, reach the other robot, pass it or move away from it, by a function of th
 distance as irregular as one likes. Conditions~(e) and~(f) ask only for uncountably
 many lengths: (f) fails only if the lengths of $\ov\kappa$ take countably many values on
 some interval, as a step function does, and (e) only if its keeps do below some
-distance. The last sentence of the theorem gives five
+distance. The first half of~(g) follows from~(e), and from~(f), since it counts the
+lengths of the entries that keep and of those that flip together; its second half
+holds, for instance, if $\ov\kappa$ keeps its colour wherever $\kappa$ flips and reaches.
+The last sentence of the theorem gives five
 cases: both colours satisfy~(c) in the first, (d) in the second, (e) in the third,
 and~(f) in the fourth and the fifth.
 Indeed, with fractions from a countable set $F$, a length $\ell \neq 0$ is taken at the
@@ -2648,7 +2658,7 @@ which the interval may start at a given rational are covered by countably many
 such intervals, but for one point. A countable set of numbers lies in a countable field, and it can be enlarged to
 contain $g_\kappa(x)$ for every $x$ in it, again and again. So there is a countable
 subfield $K$ of $\mathbb{R}$ that contains all these numbers, the countably many
-exceptional distances of~(c), the countably many offsets $h$ of~(b), and, for each of its elements $x >
+exceptional distances of~(c), the countably many offsets $h$ of~(b) and of~(g), and, for each of its elements $x >
 0$ and both colours, $g_\kappa(x)$, and also the distances $y$ at which $(\kappa, y)$ flips
 with $g_\kappa(y) = x$, if they are countably many, and those at which it keeps with
 $g_\kappa(y) = x$, if they are. Call a number \emph{generic} if it is not in $K$.
@@ -2690,8 +2700,13 @@ $g_{\ov\kappa}(|o|) \in K$. Call it \emph{blind to the flight} if at none of the
 at an offset $o$, some point at an offset $t$ between $0$ and $\beta$ is at a generic
 distance $e = |o - t|$ where $g_{\ov\kappa}(e)$ is generic, unless $o = \beta$ and
 $(\ov\kappa, e)$ flips; these points form the way of a robot that leaves the offset $0$
-for $\beta$. Call the snare of $\kappa$ \emph{bad} at $x$ if it is set there, $h$ is
-generic, and the solo run of $\ov\kappa$ from $h$ is astray and blind to the flight. A
+for $\beta$. Call it \emph{blind to its own flights} if at none of its steps whose
+flight shows the colour $\ov\kappa$, from an offset $o$ to an offset $o' \neq \beta$, some
+point at an offset $p$ between $o$ and $o'$ is at a generic distance $e = |\beta - p|$
+from $\beta$ where $g_{\ov\kappa}(e)$ is generic; a robot that lands at the offset $\beta$
+while the run flies there reads these points with the colour $\ov\kappa$. Call the snare
+of $\kappa$ \emph{bad} at $x$ if it is set there, $h$ is generic, and the solo run of
+$\ov\kappa$ from $h$ is astray, blind to the flight and blind to its own flights. A
 colour that satisfies~(b) has no bad snare, since the offsets $h$ of~(b) lie in $K$;
 countably many snare distances give countably many offsets, and so does a countable set
 of points $x - h$ where the keep-run starts, since that run, and so its end $h$, depends
@@ -2712,12 +2727,20 @@ length, and $A$ fails. Otherwise, as $t$ goes from $0$ to $\beta$, the distance 
 goes from $|o|$ to $|o - \beta|$, so it fills the interval between them, or $(0, |o|]$ if
 they are equal, as $o = \beta/2$ then. By~(f) the entries of $\ov\kappa$ take
 uncountably many lengths there, so one of these lengths is generic and taken at a generic
-distance $e$; as $o \neq \beta$, the run is not blind to the flight.
+distance $e$; as $o \neq \beta$, the run is not blind to the flight. Nor has a colour
+that satisfies~(g). Let the snare of $\kappa$ be bad at a generic $x$. As the run never
+ends and $h$ is generic, $h$ is not one of the offsets of~(g) at which $\ov\kappa$ flips,
+which lie in $K$; so $\ov\kappa$ keeps at $|h|$. It moves there, since $\kappa$ reaches
+there (Corollary~\ref{thm:fixed}(3)), so the first step of the run is a flight with
+colour $\ov\kappa$ from $h$ to an offset $h - g$ with $g \neq 0$, and $g \in K$ as the
+run is astray. The distances from $h$ to the points of this flight fill $(0, |g|]$, and
+by~(g) the entries of $\ov\kappa$ take uncountably many lengths there; one of them is
+generic and taken at a generic distance, so the run is not blind to its own flights.
 
 \emph{The forms.} The adversary comes back to one of three forms.
 \begin{itemize}
 \item \emph{Flight}: one robot flies from $s$ to $l \neq s$, with a colour $\kappa$ that
-  satisfies~(a), (b), (d), (e) or~(f). The other is idle at $x$ with colour $\kappa$, and $x - l$ is
+  satisfies~(a), (b), (d), (e), (f) or~(g). The other is idle at $x$ with colour $\kappa$, and $x - l$ is
   generic.
 \item \emph{Open window}: the same, but the robot is still in its write window at $s$,
   about to change from $\ov\kappa$ to $\kappa$, and $\kappa$ is any colour.
@@ -2727,7 +2750,7 @@ distance $e$; as $o \neq \beta$, the run is not blind to the flight.
   Moreover $\kappa$ satisfies~(c), or it does not satisfy~(a).
 \end{itemize}
 A colour kept at some generic distance does not satisfy~(c), so it satisfies~(a), (b),
-(d), (e) or~(f).
+(d), (e), (f) or~(g).
 The claim is that from each form the adversary reaches a form after the first robot,
 frozen or in flight, has completed a move; and if this robot is again the frozen or
 flying one, then the other robot has completed a move too. Applied twice, the claim gives
@@ -2758,8 +2781,8 @@ owes a move to another point.
   \emph{unless the snare of $\kappa$ is bad at $e$}.
 \end{itemize}
 Call this last case \emph{dead}. It does not occur for a colour that satisfies~(a),
-(b), (d), (e) or~(f), as $e$ is generic. So the claim holds from a flight, and from an
-open window if $\kappa$ satisfies~(a), (b), (d), (e) or~(f), or if the case is not dead,
+(b), (d), (e), (f) or~(g), as $e$ is generic. So the claim holds from a flight, and from an
+open window if $\kappa$ satisfies~(a), (b), (d), (e), (f) or~(g), or if the case is not dead,
 since the robot may first take off.
 
 \emph{From an open window, dead case.} Here $\kappa$ satisfies~(c). The snare set at $e$
@@ -2858,7 +2881,8 @@ from $w$, and to offset~$o$.
 change from $\kappa$ to $\ov\kappa$ and to move exactly onto the other robot, which is
 idle with colour $\ov\kappa$ at a generic offset $\beta$ from $w$; that $\ov\kappa$
 does not reach at $|\beta|$; and that the solo run of $\ov\kappa$ from $\beta$ is not
-both astray and blind to the flight. If it is not astray, the idle robot completes the
+at the same time astray, blind to the flight and blind to its own flights. If it is not
+astray, the idle robot completes the
 cycles of this run, up to the first step at which the definition of astray fails, at an
 offset~$o$.
 \begin{itemize}
@@ -2876,7 +2900,7 @@ offset~$o$.
   $w$, keeps, and heads for a point at a generic offset from where it stands; the first
   lands: a flight. If it flips, cross, as above.
 \end{itemize}
-If the run is astray, it is not blind to the flight. The idle robot completes its cycles
+If the run is astray and not blind to the flight, the idle robot completes its cycles
 up to a step, with colour $\ov\kappa$ and at an offset $o$ with $\beta - o \in K$, at which
 a point at an offset $t$ between $0$ and $\beta$ is at a generic distance $e = |o - t|$
 where $g_{\ov\kappa}(e)$ is generic, and $o \neq \beta$ if $(\ov\kappa, e)$ flips. The
@@ -2888,6 +2912,23 @@ $K$ from the place that the idle robot left, so at a generic one from its destin
 flight, since $\ov\kappa$ is kept at the generic distance $e$. If it flips, the idle robot
 stops in its window, the first one lands at the offset $\beta \neq o$, and the rest goes
 as in the cross.
+
+If the run is astray and blind to the flight, it is not blind to its own flights: at some
+step its flight shows the colour $\ov\kappa$, goes from an offset $o$ to an offset $o'
+\neq \beta$, and passes a point $p$ at a generic distance $e = |\beta - p|$ from $\beta$
+where $g_{\ov\kappa}(e)$ is generic. As the run is astray, $\beta - o' \in K$, so $p \neq
+o'$. The idle robot completes the cycles of the run before this step, Looks, and takes
+off. The frozen robot completes its move to $\beta$, where it is idle with colour
+$\ov\kappa$, and reads the flight at $p$, with the colour $\ov\kappa$: it heads for a
+point at the generic offset $\pm g_{\ov\kappa}(e)$ from $\beta$, so at a generic offset
+from $o'$. If its entry keeps, it takes off, and the other robot lands at $o'$: a flight,
+since $\ov\kappa$ is kept at the generic distance $e$. If it flips, it stays in its
+window, and the other robot lands at $o'$, at an offset of $K$, not $0$, from it. As in
+the cross, this robot completes cycles by lengths of $K$, reading $\ov\kappa$ in the
+window, until its entry flips, and Looks once more; if this last entry stays, it
+completes the cycle, and if not, the robot at $\beta$ completes its move first. In both
+cases we have an open window, since the two destinations, or a destination and a place,
+differ by a generic number.
 
 \emph{The start.} Put both robots idle with a common colour $b$ at a generic distance
 $x$. If, for some such $b$ and $x$, the entry $(b, x)$ moves and does not both flip and
@@ -2913,7 +2954,8 @@ way out may close. Another one remains: when the snare closes, the robot left be
 alone next to the frozen one, and the adversary escapes unless this run never ends, never
 leaves the class of its start modulo $K$ with its first colour, moves there by lengths
 of $K$ only, and, with that colour, sees the frozen robot take off and fly at no generic
-distance where its length of move is generic; and then the run repeats a length unless the other colour, on flipping, takes
+distance where its length of move is generic, nor flies, with that colour, at such a
+distance from its start, where the frozen robot lands and reads it; and then the run repeats a length unless the other colour, on flipping, takes
 infinitely many lengths, each at uncountably many distances. We know no third way.
 
 \paragraph{The swap game.} The adversary of the repeated lengths is a case of a simpler
@@ -2999,8 +3041,9 @@ a common known unit would have all of the following:
   distances where $\kappa$ flips in place; and the entries of $\ov\kappa$ that flip
   take infinitely many lengths, each at uncountably many distances, and so uncountably
   many fractions; below some distance, the entries of $\ov\kappa$ that keep take
-  countably many lengths only; and, on some interval, the entries of $\ov\kappa$ take
-  countably many lengths only (Theorem~\ref{thm:zones}(3));
+  countably many lengths only, and so do all the entries of $\ov\kappa$ unless it flips
+  at uncountably many of the offsets $h$; and, on some interval, the entries of
+  $\ov\kappa$ take countably many lengths only (Theorem~\ref{thm:zones}(3));
 \item no play of the swap game that goes on for ever, and in particular no ping-pong
   (Section~\ref{sec:beyond});
 \item a halve-and-flip entry, and no endless simple run;
@@ -3035,9 +3078,10 @@ and forth, and the frozen one cannot complete its move: for these passages the
 state is lost without being blocked. With fractions in $[0, 1]$ a robot that steps off moves closer to
 the frozen one for good. The adversary of case~3 avoids these states by its choice of
 generic points, and all that stops it is the dead case: a snare followed by an endless
-solo run that never repeats a length and is blind to the flight, and a colour that can
-be kept. Conditions~(e) and~(f) rule it out unless the lengths of move of the other
-colour take countably many values where the run reads the flight: there the moves are
+solo run that never repeats a length and is blind to the flight and to its own flights,
+and a colour that can be kept. Conditions~(e), (f) and~(g) rule it out when the other
+colour takes uncountably many lengths of move at the distances where the run reads the
+flight, or where the frozen robot, landing, reads the run; otherwise the moves there are
 step functions, they keep the robots in one class modulo~$K$, and genericity gives the
 adversary nothing. An adversary for
 arbitrary moves has to deal with it, and we do not know whether it always can. Moreover distances can grow when moves leave $[0, 1]$, so that hypotheses
@@ -3102,8 +3146,9 @@ this can be read from the entries, and refutes each one by the first of the foll
 that applies: the closing runs of the snares, followed as affine functions of the distance
 on each interval, end at all but countably many distances, so that~(b) holds where the
 other conditions fail; the explorer finds a cycle; each colour flips at every irrational
-distance or has no bad snare at an irrational distance, which the program decides on the
-same affine runs, so that the proof of case~3 applies with $K = \mathbb{Q}$, since here the
+distance or has no snare at an irrational distance whose run is astray and blind to the
+flight, and so no bad snare there, which the program decides on the same affine runs, so
+that the proof of case~3 applies with $K = \mathbb{Q}$, since here the
 poor distances and lengths are rational and a rational distance gives a rational length
 (\texttt{no\_rendezvous\_of\_rational} in Lean); a simple run never ends
 (Lemma~\ref{lem:simple}), or a robot that reads the other one stays and keeps its colour
@@ -3124,7 +3169,7 @@ all are accepted. The static conditions, the closing runs and the check with $K 
 \mathbb{Q}$ are not checked again by a second program. Up to these parts, no table of the
 family solves rendezvous with these moves for $P = 1$, for $P = 2$ and $M = 1$, or for
 $P = 3$ and $M = 1$. Most tables fall to a cycle, and most of the others to the proof of
-case~3 with $K = \mathbb{Q}$, which asks for none of the conditions (a)--(f), only that no
+case~3 with $K = \mathbb{Q}$, which asks for none of the conditions (a)--(g), only that no
 snare at an irrational distance be bad.
 
 A second variant keeps each robot's \emph{orientation} as well as its unit.
@@ -3338,8 +3383,14 @@ theorem no_rendezvous_of_no_snare
         len A (!c) x = s}.Countable}.Finite ∨
       (∀ r, 0 < r → ¬ (len A (!c) ''
         {e | 0 < e ∧ e < r ∧ ncU A (!c) e = !c}).Countable) ∨
-      ∀ p q, 0 ≤ p → p < q →
-        ¬ (len A (!c) '' Set.Ioo p q).Countable) :
+      (∀ p q, 0 ≤ p → p < q →
+        ¬ (len A (!c) '' Set.Ioo p q).Countable) ∨
+      ((∀ r, 0 < r →
+          ¬ (len A (!c) '' Set.Ioo 0 r).Countable) ∧
+        ((fun x => x * lamU A (!c) x) '' {x | 0 < x ∧
+          Snare A c x ∧
+          SoloEndless A (x * lamU A (!c) x, !c) ∧
+          ncU A (!c) |x * lamU A (!c) x| = c}).Countable)) :
     ¬ SolvesRendezvousUnitOne δ A
 
 theorem no_rendezvous_of_keep_fractions {F : Set ℝ}
@@ -3380,20 +3431,23 @@ set, \texttt{len A c o} is the signed length $o\,\lambda_c(|o|)$, and
 \texttt{SoloEndless} says that a solo run, \texttt{soloRun}, never ends.
 In \texttt{AnyMovesBase.lean}, \texttt{exc} is the set of poor distances and lengths,
 \texttt{exists\_closed} gives the field, closed under any map with countable values,
-\texttt{Astray}, \texttt{FlightBlind} and \texttt{BadSnare} are the astray runs, the runs blind to the flight and the bad snares, and (ii) is \texttt{exists\_near}, used through
+\texttt{Astray}, \texttt{FlightBlind}, \texttt{RevBlind} and \texttt{BadSnare} are the astray runs, the runs blind to the flight, those blind to their own flights and the bad snares, and (ii) is \texttt{exists\_near}, used through
 \texttt{pick}; \texttt{Gen} collects the facts on $K$, and \texttt{KRun} is the run by
 lengths of $K$. The forms are \texttt{Lv}, with \texttt{fly}, \texttt{opn} and \texttt{nul};
 the claim is \texttt{lv\_step}, from \texttt{fly\_core}, \texttt{opn\_step} and
 \texttt{nul\_step}. The dead case is \texttt{Dead}, its walk \texttt{walk\_K}, the snare
 start \texttt{snare\_start}, the crossing \texttt{s2\_flip}, the closing run
-\texttt{run\_exit}, with the reads of the flight \texttt{read\_seg}, \texttt{s2\_keep\_at}
-and \texttt{s2\_flip\_at}, the interval of distances read under~(f)
-\texttt{exists\_dist\_interval}, the generic length under~(e) and~(f)
-\texttt{exists\_gen\_of\_image}, and the start \texttt{start\_step}. \texttt{SoloRuns.lean}
-plays a solo run (\texttt{soloRun\_go}) and proves the repeated lengths,
-\texttt{no\_rendezvous\_of\_repeat}, that an astray run repeats a length under~(d),
-\texttt{Astray.repeats}, and that an endless run that comes back to its start does,
-\texttt{repeat\_of\_return}. The swap game is \texttt{Swap} and \texttt{SwapStep}, with
+\texttt{run\_exit} and \texttt{run\_exit'}, with the reads of the flight \texttt{read\_seg}, \texttt{s2\_keep\_at}
+and \texttt{s2\_flip\_at}, the read of the run by the robot that lands \texttt{s2\_rev},
+the interval of distances read under~(f)
+\texttt{exists\_dist\_interval}, the generic length under~(e), (f) and~(g)
+\texttt{exists\_gen\_of\_image}, the first flight under~(g)
+\texttt{not\_revBlind\_of\_keep}, and the start \texttt{start\_step}.
+
+In \texttt{SoloRuns.lean}, \texttt{soloRun\_go} plays a solo run,
+\texttt{no\_rendezvous\_of\_repeat} proves the repeated lengths, \texttt{repeat\_of\_return}
+that an endless run that comes back to its start repeats a length, and
+\texttt{Astray.repeats} that an astray run does under~(d). The swap game is \texttt{Swap} and \texttt{SwapStep}, with
 \texttt{no\_rendezvous\_of\_swap} and \texttt{no\_rendezvous\_of\_ping\_pong}. The
 rational case of the field theorems states genericity with Mathlib's
 \texttt{Irrational}:
