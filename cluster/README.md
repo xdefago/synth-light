@@ -356,7 +356,13 @@ the second.
 * A YES is a theorem about rigid motion only. The non-rigid column is reported
   measured and is empty; nothing here is a non-rigid theorem.
 * The first deployment directory is no longer on the cluster. A copy of it,
-  with its 7.3 GB results file, is archived off the cluster.
+  with its 7.3 GB results file, is archived off the cluster. On 2026-12-18 that
+  file was re-audited offline with `runs/audit-cover-checkpoints.py` and the
+  build of the same fingerprint (`bd9eeaf46342c481`): its 503 complete parts
+  re-check (counts summing to 9^9, the 127 706 recorded replays of borrowed
+  refutations, none failed) and all 794 of its certificates replay under
+  `scripts/check_certificate_n.py --light regular`. With the second job's 272,
+  1 066 certificates in all, none failed.
 
 ## Work still absent from the executable campaign
 

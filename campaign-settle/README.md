@@ -630,8 +630,9 @@ fillings of the residue are classified: **206 128 327 932 NO**, of which only
 20 726 199 at the state budget, 295 245 at the successor cap). Parts 77 and
 278, the two that did not fit in one 1000-hour job, took 87 and 163
 thread-days. They hold no YES: every filling a checker had to look at there
-stopped at the state budget. `cluster/README.md`, "Outcome", gives the figures
-per job. This settles open question 4 as a three-way classification. It is not
+stopped at the state budget. The first job's results file, re-audited offline
+after the run, re-checks too: 127 706 recorded replays and 794 certificates, none
+failed. `cluster/README.md`, "Outcome", gives the figures per job. This settles open question 4 as a three-way classification. It is not
 a complete one in the sense of the note's "completely classified" spaces,
 because UNDECIDED is non-empty.
 

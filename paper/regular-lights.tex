@@ -97,16 +97,16 @@ exactly $324$ are certified with atomic ones. At three colours the seven
 class-$\mathcal{L}$ solutions above are \emph{all} there are, each of the
 remaining $387\,420\,447$ algorithms of that class carrying an explicit
 counter-example. So three colours is optimal for regular lights, and no
-three-colour class-$\mathcal{L}$ algorithm tolerates safe lights. Beyond
-class~$\mathcal{L}$, a sweep on a computing cluster classifies the whole
-three-colour distance-aware space with regular lights, $9^{18}$ algorithms: all
-but $2.08\times10^{11}$ are refuted through their rules for robots that stand
-apart, and of the rest $1.89\times10^{9}$ are certified for rigid motion,
-$2.3\times10^{7}$ are left undecided and the others are refuted. At four
+three-colour class-$\mathcal{L}$ algorithm tolerates safe lights. At four
 colours and at five, the same procedure refutes every algorithm the first three
 clauses of the cyclic phase rule admit --- all $136\,048\,896$
 colour-permutation classes at four and all $10\,896\,201\,253\,125$ at five,
 again with safe lights.
+Beyond class~$\mathcal{L}$, a sweep on a computing cluster classifies the whole
+three-colour distance-aware space with regular lights, $9^{18}$ algorithms: all
+but $2.08\times10^{11}$ are refuted through their rules for robots that stand
+apart, and of the rest $1.89\times10^{9}$ are certified for rigid motion,
+$2.3\times10^{7}$ are left undecided and the others are refuted.
 
 Safe lights are therefore ruled out wherever we have looked, and what is left is
 what we did not enter: the rule reaches $1.8\times10^{-8}$ of the four-colour
@@ -1831,11 +1831,13 @@ cluster at each backup, each copy was verified byte for byte to extend the
 previous one, and every finished part was re-audited offline with a build of
 the same fingerprint, which re-checks its accounting --- every part's counts
 must sum to $9^9$ --- and its pattern coverage; after the run, its $503$ parts
-were re-audited in the same way from the archived results file. The job of the
-second run audits its result itself when the sweep ends. Both runs also emit a refutation
+were re-audited in the same way from the archived results file, again with no
+failure. The job of the second run audits its result itself when the sweep
+ends. Both runs also emit a refutation
 certificate at regular intervals, including for fillings refuted by coverage
-alone. All @@CERTS@@ replay to a fair gather-free execution in the separate
-exact-rational checker of Section~\ref{sec:dual}.
+alone. All $1\,066$ of them, $794$ from the first run and $272$ from the
+second, replay to a fair gather-free execution in the separate exact-rational
+checker of Section~\ref{sec:dual}.
 
 \paragraph{Cost.} All campaigns of the abstraction except the exhaustive
 five-colour one were run with the checker of Section~\ref{sec:checker} on an
