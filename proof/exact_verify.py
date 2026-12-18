@@ -20,7 +20,16 @@ segment, with its two ends, represent every choice.
 ESC lists the pairs own+read for which a Look at a non-integer distance is an escape,
 reported as a failure: "00,11" (both same-colour pairs), "11@2" (only at distances > 2).
 
-usage: python3 exact_verify.py TABLE N STARTS [ESC]
+Option simple: first check Lemma lem:simple inside the table. A simple run is a sequence
+of synchronous steps (allowed when lambda != 1/2: the distance x becomes |x - 2m|, the
+colour the entry's) and solo steps (allowed when the entry keeps and lambda != 1: x
+becomes |x - m|), with m = x lambda the length of the entry (c, c, x). The states (c, x)
+with 0 < x <= N, x an integer or a half-integer (which stands for its open interval, as
+moves are whole lengths), form a finite graph; a run is not followed through an escape.
+A cycle is an endless simple run, reported as a failure. Corollary thm:fixed(2) and (3)
+are cycles of length 1 or 2 of this graph, at a distance that does not change.
+
+usage: python3 exact_verify.py TABLE N STARTS [ESC] [simple]
        (N: largest distance in the table; STARTS: comma-separated initial distances)
 """
 import sys
@@ -133,14 +142,58 @@ def shift(c):
     return tuple((r[0] - a, r[1], r[2], r[3], r[4] - a, r[5] - a) for r in c)
 
 
+def endless_simple_run(t, N):
+    """a cycle of simple steps (Lemma lem:simple) inside the table, or None"""
+    states = [(c, F(k, 2)) for c in (0, 1) for k in range(1, 2 * N + 1)]
+
+    def steps(c, x):
+        if x != floor(x) and any(x > lo for (a, b, lo) in ESCAPES if (a, b) == (c, c)):
+            return []                                  # an escape: the run is not followed
+        nc, m = t[(c, c, doubled(x))]
+        out = []
+        if 2 * m != x:                                 # synchronous step, lambda != 1/2
+            out.append((nc, abs(x - 2 * m)))
+        if nc == c and m != x:                         # solo step at a keep, lambda != 1
+            out.append((c, abs(x - m)))
+        return [(c2, y) for c2, y in out if 0 < y <= N]
+
+    colour = {s: 0 for s in states}                    # 0 new, 1 on the stack, 2 done
+    for s0 in states:
+        if colour[s0]:
+            continue
+        path, stack = [s0], [iter(steps(*s0))]
+        colour[s0] = 1
+        while stack:
+            nxt = next(stack[-1], None)
+            if nxt is None:
+                colour[path.pop()] = 2
+                stack.pop()
+            elif colour[nxt] == 1:
+                return path[path.index(nxt):] + [nxt]
+            elif colour[nxt] == 0:
+                colour[nxt] = 1
+                path.append(nxt)
+                stack.append(iter(steps(*nxt)))
+    return None
+
+
 def main():
     t = load(sys.argv[1])
     N = int(sys.argv[2])
     starts = [F(s) for s in sys.argv[3].split(',') if s]
-    if len(sys.argv) > 4:
-        for pr in sys.argv[4].split(','):
+    opts = sys.argv[4:]
+    for arg in opts:
+        if arg == 'simple':
+            continue
+        for pr in arg.split(','):
             lo = int(pr.split('@')[1]) if '@' in pr else 0     # "11@2": only at distances > 2
             ESCAPES.add((int(pr[0]), int(pr[1]), lo))
+    if 'simple' in opts:
+        cyc = endless_simple_run(t, N)
+        if cyc:
+            print("ENDLESS SIMPLE RUN:", " -> ".join(f"({'WB'[c]}, {x})" for c, x in cyc))
+            return
+        print("no endless simple run inside the table")
     init = []
     for d in starts:
         for c0 in (0, 1):

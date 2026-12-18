@@ -197,9 +197,11 @@ safe lights, since all $387\,420\,489$ of them are; and no algorithm of the
 cyclic phase rule does either at four or at five colours, since all
 $136\,048\,896$ and all $10\,896\,201\,253\,125$ classes of it are;
 \item \textbf{a precise account of what is still open} --- which is everything
-outside the cyclic phase rule above three colours, the distance-aware spaces,
-and six colours and beyond (Section~\ref{sec:negative}); for safe lights the
-companion note has since closed all of class $\mathcal{L}$.
+outside the cyclic phase rule above three colours, the distance-aware spaces
+(at three colours with regular lights, the $23\,304\,672$ algorithms that a
+completed sweep leaves \textsc{undecided}), and six colours and beyond
+(Section~\ref{sec:negative}); for safe lights the companion note has since
+closed all of class $\mathcal{L}$.
 \end{enumerate}
 
 \section{The verification model}
@@ -1327,11 +1329,11 @@ proof (see the paragraph on safe lights below); for regular lights it does.
 The three-colour \emph{safe}-light result now covers the whole distance-aware
 space, for the reason given in Section~\ref{sec:classified}; the regular-light
 one does not, being over class $\mathcal{L}$, which is $9^9$ of the $9^{18}$.
-A sweep of the whole three-colour regular-light distance-aware space is under
-way and about three-quarters done (Section~\ref{sec:status}). It will not
-close the question on its own: $11\,731\,068$ of the algorithms it has
-finished are left \textsc{undecided}. Above three colours nothing has been
-run. This is open question~4.
+A sweep of the whole three-colour regular-light distance-aware space is now
+complete (Section~\ref{sec:status}). It does not close the question on its
+own: $23\,304\,672$ algorithms are left \textsc{undecided}, and its
+$1\,893\,169\,989$ certificates are for rigid motion. Above three colours
+nothing has been run. This is open question~4.
 \item \emph{Regular lights inside the rule, above three colours.} The bullets
 of Table~\ref{tab:status} are all safe-light rows. At four colours with regular
 lights the abstraction certifies $39\,762$ of the $136\,048\,896$
@@ -1638,8 +1640,8 @@ model & lights & space & status & outcome & cl. \\
 5 colours, rule (clauses 1--4)      & regular & $5\,904\,900\,000$  & sample of $2\times10^7$   & $299\,538^{*}$ & \\
 5 colours, rule (clauses 1--4)      & safe    & $5\,904\,900\,000$  & exhaustive, subsumed below & none & $\bullet$ \\
 5 colours, rule (clauses 1--3)      & safe    & $1.09\times10^{13}$ & exhaustive, $59$ core-days both ways & none & $\bullet$ \\
+3 colours, distance-aware           & regular & $2.08\times10^{11}$ & exhaustive, $2.3\times10^{7}$ undecided & $1.89\times10^{9}$ & \\
 \midrule
-3 colours, distance-aware           & regular & $2.08\times10^{11}$ & in progress, $396$ of $537$ parts & $\geq 1.14\times10^{9}$ & \\
 5 colours, rule (clauses 1--3)      & regular & $1.09\times10^{13}$ & not run --- a census, not an answer & --- & \\
 \bottomrule
 \end{tabular}
@@ -1670,12 +1672,13 @@ row. The five-colour
 safe-light row over clauses~1--3 is the campaign of
 Section~\ref{sec:fourcolour}; it subsumes the clause-4 row above it, which is why
 that row is marked exhaustive although only a sample of it was ever drawn
-directly. The three-colour distance-aware row with regular lights is still
-running: its space is the $537 \times 9^9$ algorithms that apart-independence
-leaves of the $9^{18}$ --- every co-located filling of each of $537$
-apart-rule classes, which is also its unit --- and its outcome counts the
-algorithms certified in the $396$ parts finished as of 20 November 2026, so it
-is a lower bound until the sweep ends (see below). The last row is not run and is unlikely to be worth running: over that
+directly. The three-colour distance-aware row with regular lights is the sweep
+described below. Its space is the $537 \times 9^9$ algorithms that
+apart-independence leaves of the $9^{18}$ --- every co-located filling of each
+of $537$ apart-rule classes, which is also its unit. Every one of them is
+classified, but the row carries no bullet, since $23\,304\,672$ of them are
+\textsc{undecided}; its outcome is the $1\,893\,169\,989$ algorithms
+certified for rigid motion. The last row is not run and is unlikely to be worth running: over that
 space regular lights are known to be richly solvable, so it would produce a
 census of order $10^8$ algorithms rather than an answer.}
 \label{tab:status}
@@ -1759,9 +1762,9 @@ counter. The solutions file is the only other witness, and the copy we have
 carries no payload --- consistent with the zero, and what an empty file would
 look like, but an empty file cannot corroborate the number it is empty of.
 
-\paragraph{The three-colour distance-aware sweep with regular lights.} This is
-the one campaign still running, and we record where it stood on 20 November
-2026. It starts from the collapse of Section~\ref{sec:classified}, applied
+\paragraph{The three-colour distance-aware sweep with regular lights.} This
+campaign ran on the LIP6 cluster from October to December 2026 and is finished.
+It starts from the collapse of Section~\ref{sec:classified}, applied
 where it does not settle everything. Re-run with co-located \Look{}s forbidden,
 the regular-light dual refutes all but $537$ of the $64\,580\,166$ apart-rule
 classes --- $1\,879$ survive its first pass, $576$ a larger budget, and $537$
@@ -1779,55 +1782,55 @@ the other robot at the looker's own position --- one to three of the nine in
 practice --- so it refutes every filling that agrees with it there, $9^6$ to
 $9^8$ fillings at once. The sweep walks a part's $9^9$ fillings as a tree,
 prunes every subtree a collected refutation already covers, and runs the two
-procedures only on what is left, which so far is $0.75\%$ of the fillings. Each
+procedures only on what is left, $0.92\%$ of the fillings in the end. Each
 filling ends \textsc{no} (an explicit execution, its own or one that covers it),
 \textsc{yes} (certified by the corrected abstraction, so for rigid motion;
 Section~\ref{sec:defect}), or \textsc{undecided}. The last is split three ways,
 because they are different statements: the dual exhausted the quotient graph,
 or it stopped at its state budget, or it stopped at a cap on successors.
 
-On 20 November $396$ of the $537$ parts were finished. Over their
-$153\,418\,513\,644$ fillings:
+All $537$ parts are finished. Over their $208\,044\,802\,593$ fillings:
 
 \begin{center}
 \begin{tabular}{@{}lr@{}}
 \toprule
-\textsc{no}, by coverage or by an execution of their own & $152\,270\,935\,695$ \\
-\textsc{yes} & $1\,135\,846\,881$ \\
+\textsc{no}, by coverage or by an execution of their own & $206\,128\,327\,932$ \\
+\textsc{yes} (rigid motion) & $1\,893\,169\,989$ \\
 \textsc{undecided}, quotient graph exhausted & $2\,283\,228$ \\
-\textsc{undecided}, state budget reached & $9\,152\,595$ \\
+\textsc{undecided}, state budget reached & $20\,726\,199$ \\
 \textsc{undecided}, successor cap reached & $295\,245$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\noindent Only $497\,288$ of the refutations needed a run of their own; the rest
-were covered. Two things follow already. Certified fillings occur in $395$ of
-the $396$ finished parts. Only seven of the $537$ residue classes are the apart
-rules of the class-$\mathcal{L}$ solutions of Section~\ref{sec:sols}, so apart
-rules whose class-$\mathcal{L}$ algorithm is refuted are routinely completed
-into certified algorithms by different co-located rules: the co-located rules
-matter almost everywhere. And \textsc{undecided} is non-empty, in $22$ of the
-finished parts, so unless those are settled the finished sweep will be a
+\noindent Only $517\,843$ of the refutations needed a run of their own; the rest
+were covered. Three things follow. Certified fillings occur in $534$ of the
+$537$ parts. Only seven of the $537$ residue classes are the apart rules of the
+class-$\mathcal{L}$ solutions of Section~\ref{sec:sols}, so apart rules whose
+class-$\mathcal{L}$ algorithm is refuted are routinely completed into certified
+algorithms by different co-located rules: the co-located rules matter almost
+everywhere. The three parts without a certified filling are part~$22$ and the
+two most expensive ones, parts~$77$ and~$278$, where every filling left to the
+two procedures, $2\,834\,352$ and $4\,960\,116$ of them, stopped at the state
+budget. And \textsc{undecided} is non-empty, in $30$ parts, so the sweep is a
 three-way classification of the space, not a complete one in the sense of
 Section~\ref{sec:classified}.
 
 Coverage is the step that needs watching, since it issues a \textsc{no} without
 running anything on the filling. The run tests it as it goes: it replays each
 borrowed refutation against fillings that agree with it where it read and
-differ everywhere else, and it records $100\,128$ such replays, with no
-failure. It is also checked at each backup rather than trusted. The checkpoint
-is copied off the cluster, each copy is verified byte for byte to extend the
-previous one, and every finished part is re-audited offline with a build of
+differ everywhere else, and it records $159\,082$ such replays, $127\,706$ in
+the first run and $31\,376$ in the second, with no failure. It is also checked
+rather than trusted. During the first run the checkpoint was copied off the
+cluster at each backup, each copy was verified byte for byte to extend the
+previous one, and every finished part was re-audited offline with a build of
 the same fingerprint, which re-checks its accounting --- every part's counts
-must sum to $9^9$ --- and its pattern coverage. The run also emits a refutation
-certificate at regular intervals, including for fillings it refuted by
-coverage alone. All $626$ emitted so far replay to a fair gather-free
-execution in the separate exact-rational checker of Section~\ref{sec:dual}.
-None of this says anything about the $141$ unfinished parts, which include the
-most expensive: a single part runs on one thread, finished parts have taken
-from $15$ minutes to $24$ days, and one unfinished part had been running for
-$32$ days.
+must sum to $9^9$ --- and its pattern coverage; after the run, its $503$ parts
+were re-audited in the same way from the archived results file. The job of the
+second run audits its result itself when the sweep ends. Both runs also emit a refutation
+certificate at regular intervals, including for fillings refuted by coverage
+alone. All @@CERTS@@ replay to a fair gather-free execution in the separate
+exact-rational checker of Section~\ref{sec:dual}.
 
 \paragraph{Cost.} All campaigns of the abstraction except the exhaustive
 five-colour one were run with the checker of Section~\ref{sec:checker} on an
@@ -1849,12 +1852,15 @@ $3.6\times$, and memory is $6$\,MB per thread with regular lights and $12$\,MB
 with safe lights, so campaigns on this scale are bounded by cores rather than by
 memory. The census re-run after the repair used the program of
 \texttt{campaign-settle/} on a twenty-four-core node of the LIP6 cluster, as
-$96$ checkpointed shards per search. The distance-aware sweep runs the same
-program on a single twelve-core node of that cluster, and unlike every campaign
-above its cost is dominated by a few parts. The median finished part
-took four hours of one thread, the longest $24$ days. Because an interrupted
-part is recomputed from its start, the completion date cannot be read off the
-part count.
+$96$ checkpointed shards per search. The distance-aware sweep ran the same
+program on the same cluster, first on a twelve-core node, one part per thread,
+until its $1000$-hour walltime stopped it with $503$ parts finished; then, for
+the $34$ others, with each part cut into $9^5$ units that the threads share, on
+a node of $24$ hardware threads, in $408$ hours. Unlike every campaign above,
+its cost is dominated by a few parts: the median part of the first run took
+four hours of one thread, and parts~$77$ and~$278$ took $87$ and $163$
+thread-days. The two runs are two builds of the program and wrote two results
+files; the figures above add them.
 
 \section{Open questions}
 
@@ -1889,19 +1895,22 @@ enumerate?
 \item \emph{Distance-aware three-colour algorithms.} Settled for safe lights:
 all $9^{18} = 1.5\times10^{17}$ of them are refuted, because the refutations of
 the $9^9$ apart-rule assignments never consult a co-located rule
-(Section~\ref{sec:classified}). For \emph{regular} lights the space is being
+(Section~\ref{sec:classified}). For \emph{regular} lights the space has been
 swept (Section~\ref{sec:status}). The same collapse cannot settle it outright,
 since the seven solutions are certified rather than refuted and a certificate
 does not transport across the co-located rules. Nor does it reduce the question
 to the apart rules of those seven, as it would have if the refutations all
 avoided co-located \Look{}s. They avoid them for all but $537$ apart-rule
-classes, and in those the co-located rules matter almost everywhere: $395$ of
-the first $396$ swept contain certified algorithms. What the sweep does instead
-is cover each of these parts' $9^9$ fillings with the refutations it collects,
-leaving under $1\%$ of them to check one by one. With $396$ of the $537$ parts
-done it has certified $1.1\times10^9$ algorithms and left $1.2\times10^7$
-\textsc{undecided}. What is open is what the remaining $141$ parts hold, and
-whether the \textsc{undecided} ones can be settled.
+classes, and in those the co-located rules matter almost everywhere: $534$ of
+the $537$ contain certified algorithms. What the sweep did instead is cover each
+of these parts' $9^9$ fillings with the refutations it collected, leaving under
+$1\%$ of them to check one by one. It has classified all
+$2.08\times10^{11}$ algorithms of the residue: $1.89\times10^9$ are certified
+for rigid motion, $2.3\times10^7$ are \textsc{undecided}, and the rest are
+refuted. What is open is whether the \textsc{undecided} ones can be settled ---
+$2\,283\,228$ of them because the dual explored their whole quotient graph
+without finding a refutation, the others because a budget ran out --- and
+whether the certified ones survive non-rigid motion.
 \item \emph{Counter-example validation.} The dual procedure supplies one half of
 this: its counter-examples are realisable by construction. It does not decide
 whether a \emph{given} abstract counter-example is realisable, and it is

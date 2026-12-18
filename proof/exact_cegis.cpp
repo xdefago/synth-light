@@ -16,7 +16,8 @@
 // option mono: only at a point that advances monotonically; option noflight: no Look while
 // the other robot flies.
 //
-// Starts: both robots idle, any colours, at lattice distance S, 2S, ... <= N (step=S).
+// Starts: both robots idle, any colours, at lattice distance S, 2S, ... <= N (step=S), or
+// only up to K with smax=K.
 // The adversary wins by a Look at a distance > N (outside the table), by an escape (below),
 // or by a fair cycle: a strongly connected set of non-gathered states with events of both
 // robots. Gathered = both robots at one point and settled there (Definition def:gathered).
@@ -34,12 +35,24 @@
 //   escd=c,g,D        the same at doubled distance D only
 // (colours: 0 = W, 1 = B). An escape stands for a move by a length outside the field K.
 //
+// Option simple: the necessary conditions that every algorithm of the open case meets.
+// Corollary thm:fixed(2): no same-colour entry keeps and stays, or keeps and reaches (left
+// out of the domains); (3): at no doubled distance do both colours stay or reach (a
+// constraint given to z3 once). Lemma lem:simple: before each exploration the simple run
+// from every colour and doubled distance is followed (a solo step where the entry keeps, a
+// synchronous step where it flips) while it stays in the table, does not reach 0 and meets
+// no escape; if it comes back to a colour and distance already seen, the run is endless and
+// its entries become the constraint. Option multi: explore each start on its own and add a
+// constraint for every start refuted (same verdict, fewer iterations); with simple, every
+// endless simple run found is added at once. Environment FD=1 asks z3 for the finite-domain
+// logic, which is faster on these problems.
+//
 // Output: the table found, also written to out=FILE (default survivor.txt) as lines
 // "own read D next m"; proof/exact_verify.py checks such a file independently.
 //
 //   c++ -O2 -std=c++17 -o exact_cegis exact_cegis.cpp
-//   ./exact_cegis N [step=S] [atomic] [mono|noflight] [ignore] [iv=..] [inpl=..] [esc=..]
-//                   [escd=..] [out=FILE] [maxit=K]
+//   ./exact_cegis N [step=S] [smax=K] [atomic] [mono|noflight] [ignore] [iv=..] [inpl=..]
+//                   [esc=..] [escd=..] [simple] [multi] [out=FILE] [maxit=K]
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -54,10 +67,14 @@
 using namespace std;
 
 enum { LOOK, BW, EW, BM, EM };
-static int N, DMAX, STEP = 1;
+static int N, DMAX, STEP = 1, SMAX = 0;
+static int ONLYC0 = -1, ONLYC1 = -1, ONLYD = -1;   // multi: explore one start at a time
+static bool MULTI = false;   // smax=K (SMAX): starts only up to K (default N)
 static bool ATOMIC = false, NOFLIGHT = false, FREE = true;
 static string OUTF = "survivor.txt";
 static bool IGNORE = false;                         // ignore
+static bool SIMPLE = false;                         // simple: Corollary thm:fixed and Lemma lem:simple at every distance
+static long long nSimple = 0;
 static bool ESC[2][2];                              // esc=c,g
 static bool ESCD[2][2][256];                        // escd=c,g,D
 static bool INPL[2][2][256];                        // inpl=c,g,D
@@ -182,7 +199,8 @@ static vector<int> comp;
 static int explore() {
     order.clear(); idx.clear(); adj.clear(); par.clear(); parEnt.clear();
     oob = false; oobState = -1;
-    for (int c0 = 0; c0 < 2; c0++) for (int c1 = 0; c1 < 2; c1++) for (int d = STEP; d <= N; d += STEP) {
+    for (int c0 = 0; c0 < 2; c0++) for (int c1 = 0; c1 < 2; c1++) for (int d = STEP; d <= (SMAX ? SMAX : N); d += STEP) {
+        if (ONLYD >= 0 && (c0 != ONLYC0 || c1 != ONLYC1 || d != ONLYD)) continue;
         State s;
         s.r[0] = {0, 0, 0, (int8_t)c0, LOOK, (int8_t)c0};
         s.r[1] = {(int16_t)(2 * d), (int16_t)(2 * d), (int16_t)(2 * d), (int8_t)c1, LOOK, (int8_t)c1};
@@ -271,6 +289,47 @@ static bool path_in(int a, int b, int c, vector<int> &ents) {
     return false;
 }
 
+// Lemma lem:simple: the simple run from every distance halts. Followed while it stays in the
+// box and meets no escape (a move of a length outside K there, which the lattice cannot follow);
+// a repeated (colour, distance) is an endless simple run: its entries are returned.
+static vector<int> simple_check() {
+    for (int c0 = 0; c0 < 2; c0++) for (int D0 = 1; D0 <= DMAX; D0++) {
+        int c = c0, D = D0; vector<int> ents; vector<pair<int,int>> seen;
+        while (D != 0 && D <= DMAX) {
+            if ((D % 2) && (ESC[c][c] || ESCD[c][c][D])) break;
+            if (find(seen.begin(), seen.end(), make_pair(c, D)) != seen.end()) {
+                sort(ents.begin(), ents.end()); ents.erase(unique(ents.begin(), ents.end()), ents.end());
+                return ents;
+            }
+            seen.push_back({c, D});
+            int id = eid(c, c, D); ents.push_back(id);
+            auto [nc, m] = dom[id][val[id]];
+            D = nc == c ? abs(D - 2 * m) : abs(D - 4 * m);
+            c = nc;
+        }
+    }
+    return {};
+}
+static vector<vector<int>> simple_all() {
+    vector<vector<int>> res;
+    for (int c0 = 0; c0 < 2; c0++) for (int D0 = 1; D0 <= DMAX; D0++) {
+        int c = c0, D = D0; vector<int> ents; vector<pair<int,int>> seen;
+        while (D != 0 && D <= DMAX) {
+            if ((D % 2) && (ESC[c][c] || ESCD[c][c][D])) break;
+            if (find(seen.begin(), seen.end(), make_pair(c, D)) != seen.end()) {
+                sort(ents.begin(), ents.end()); ents.erase(unique(ents.begin(), ents.end()), ents.end());
+                if (find(res.begin(), res.end(), ents) == res.end()) res.push_back(ents);
+                break;
+            }
+            seen.push_back({c, D});
+            int id = eid(c, c, D); ents.push_back(id);
+            auto [nc, m] = dom[id][val[id]];
+            D = nc == c ? abs(D - 2 * m) : abs(D - 4 * m);
+            c = nc;
+        }
+    }
+    return res;
+}
 static vector<int> witness(int r) {
     vector<int> best;
     if (r == 2) { chain(oobState, best); }
@@ -356,7 +415,7 @@ static void print_table() {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) { fprintf(stderr, "usage: exact_cegis N [step=S] [atomic] [mono|noflight] [ignore] [iv=c,g,nc,m] [inpl=c,g,D] [esc=c,g] [escd=c,g,D] [out=FILE] [maxit=K]\n"); return 1; }
+    if (argc < 2) { fprintf(stderr, "usage: exact_cegis N [step=S] [smax=K] [atomic] [mono|noflight] [ignore] [iv=c,g,nc,m] [inpl=c,g,D] [esc=c,g] [escd=c,g,D] [simple] [multi] [out=FILE] [maxit=K]\n"); return 1; }
     N = atoi(argv[1]); DMAX = 2 * N;
     long long maxit = 0;
     for (int a = 2; a < argc; a++) {
@@ -366,12 +425,15 @@ int main(int argc, char **argv) {
         else if (o == "mono") FREE = false;
         else if (o == "free") FREE = true;
         else if (o == "ignore") IGNORE = true;
+        else if (o == "simple") SIMPLE = true;
+        else if (o == "multi") MULTI = true;
         else if (o.rfind("escd=", 0) == 0) { int c, g, D; sscanf(o.c_str() + 5, "%d,%d,%d", &c, &g, &D); ESCD[c][g][D] = true; }
         else if (o.rfind("inpl=", 0) == 0) { int c, g, D; sscanf(o.c_str() + 5, "%d,%d,%d", &c, &g, &D); INPL[c][g][D] = true; }
         else if (o.rfind("esc=", 0) == 0) { int c, g; sscanf(o.c_str() + 4, "%d,%d", &c, &g); ESC[c][g] = true; }
         else if (o.rfind("iv=", 0) == 0) { int c, g, nc, m; sscanf(o.c_str() + 3, "%d,%d,%d,%d", &c, &g, &nc, &m); FORCED[c][g] = true; FORCE[c][g][0] = nc; FORCE[c][g][1] = m; }
         else if (o.rfind("out=", 0) == 0) OUTF = o.substr(4);
         else if (o.rfind("step=", 0) == 0) STEP = atoi(o.c_str() + 5);
+        else if (o.rfind("smax=", 0) == 0) SMAX = atoi(o.c_str() + 5);
         else if (o.rfind("maxit=", 0) == 0) maxit = atoll(o.c_str() + 6);
         else { fprintf(stderr, "unknown option %s\n", o.c_str()); return 1; }
     }
@@ -386,12 +448,14 @@ int main(int argc, char **argv) {
             if (IGNORE && (D % 2)) { if (nc == c) d.push_back({nc, 0}); continue; }
             for (int m = -4 * N; m <= 4 * N; m++) {
                 if (abs(2 * m - D) > DMAX) continue;
+                if (SIMPLE && c == g && nc == c && (m == 0 || 2 * m == D)) continue;   // keeps and stays or reaches
                 d.push_back({nc, m});
             }
         }
     }
     val.assign(nEnt, 0);
     z3_start();
+    if (getenv("FD")) fprintf(zin, "(set-logic QF_FD)\n");
     fprintf(zin, "(set-option :produce-models true)\n");
     for (int id = 0; id < nEnt; id++) {
         int k = dom[id].size();
@@ -399,6 +463,15 @@ int main(int argc, char **argv) {
         for (int v = 0; v < k; v++) { fprintf(zin, "(declare-const x%d_%d Bool)\n", id, v); ex += " x" + to_string(id) + "_" + to_string(v); }
         fprintf(zin, "(assert ((_ at-most 1)%s))\n(assert (or%s))\n", ex.c_str(), ex.c_str());
     }
+    if (SIMPLE)   // Corollary thm:fixed(3): at no distance do both colours stay or reach
+        for (int D = 1; D <= DMAX; D++) {
+            string a[2];
+            for (int c = 0; c < 2; c++) {
+                int id = eid(c, c, D);
+                for (size_t v = 0; v < dom[id].size(); v++) { int m = dom[id][v].second; if (m == 0 || 2 * m == D) a[c] += " x" + to_string(id) + "_" + to_string(v); }
+            }
+            if (!a[0].empty() && !a[1].empty()) fprintf(zin, "(assert (not (and (or%s) (or%s))))\n", a[0].c_str(), a[1].c_str());
+        }
     fflush(zin);
     auto t0 = chrono::steady_clock::now();
     long long it = 0, sumlen = 0;
@@ -411,6 +484,7 @@ int main(int argc, char **argv) {
             printf("N=%d step=%d%s%s: NO SURVIVOR (unsat after %lld refutations, avg nogood %.1f, %.0fs)\n",
                    N, STEP, ATOMIC ? " atomic" : "", NOFLIGHT ? " noflight" : (FREE ? "" : " mono"),
                    it - 1, it > 1 ? (double)sumlen / (it - 1) : 0.0, sec);
+            if (SIMPLE) printf("  %lld of them by an endless simple run\n", nSimple);
             return 0;
         }
         if (r != "sat") { fprintf(stderr, "z3 said: %s\n", r.c_str()); return 1; }
@@ -433,6 +507,66 @@ int main(int argc, char **argv) {
             int id, v; char tv[8];
             if (sscanf(all.c_str() + pos, "(x%d_%d %5s", &id, &v, tv) == 3 && tv[0] == 't') val[id] = v;
             pos += 2;
+        }
+        if (SIMPLE && MULTI) {
+            auto ws = simple_all();
+            if (!ws.empty()) {
+                nSimple++;
+                for (auto &w : ws) {
+                    sumlen += w.size();
+                    fprintf(zin, "(assert (or");
+                    for (int id : w) fprintf(zin, " (not x%d_%zu)", id, (size_t)val[id]);
+                    fprintf(zin, "))\n");
+                }
+                continue;
+            }
+        } else if (SIMPLE) {
+            vector<int> w = simple_check();
+            if (!w.empty()) {
+                nSimple++; sumlen += w.size();
+                fprintf(zin, "(assert (or");
+                for (int id : w) fprintf(zin, " (not x%d_%zu)", id, (size_t)val[id]);
+                fprintf(zin, "))\n");
+                continue;
+            }
+        }
+        if (MULTI) {
+            // one start at a time: a fair cycle or an exit is reachable from some single start
+            vector<vector<int>> ws;
+            for (int c0 = 0; c0 < 2; c0++) for (int c1 = 0; c1 < 2; c1++) for (int d = STEP; d <= (SMAX ? SMAX : N); d += STEP) {
+                ONLYC0 = c0; ONLYC1 = c1; ONLYD = d;
+                int r1 = explore();
+                if (r1 == 0) continue;
+                vector<int> w = witness(r1);
+                if (w.empty()) { printf("refuted by a table-free counterexample\n"); return 0; }
+                if (find(ws.begin(), ws.end(), w) == ws.end()) ws.push_back(w);
+            }
+            ONLYD = -1;
+            if (ws.empty()) {
+                int res = explore();   // joint check (same verdict), for the printout
+                double sec = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+                printf("N=%d step=%d: SURVIVOR after %lld refutations (%zu states, res %d, %.0fs)\n", N, STEP, it - 1, order.size(), res, sec);
+                print_table();
+                FILE *tf = fopen(OUTF.c_str(), "w");
+                for (int c = 0; c < 2; c++) for (int g = 0; g < 2; g++) for (int D = 0; D <= DMAX; D++) {
+                    auto [nc, m] = dom[eid(c, g, D)][val[eid(c, g, D)]];
+                    fprintf(tf, "%d %d %d %d %d\n", c, g, D, nc, m);
+                }
+                fclose(tf);
+                return 0;
+            }
+            for (auto &w : ws) {
+                sumlen += w.size();
+                fprintf(zin, "(assert (or");
+                for (int id : w) fprintf(zin, " (not x%d_%d)", id, val[id]);
+                fprintf(zin, "))\n");
+            }
+            if (it % (getenv("EVERY") ? atoi(getenv("EVERY")) : 2000) == 0) {
+                double sec = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+                fprintf(stderr, "  it=%lld avg nogood %.1f %.0fs\n", it, (double)sumlen / it, sec);
+            }
+            if (maxit && it >= maxit) { printf("stopped after %lld iterations\n", it); return 0; }
+            continue;
         }
         int res = explore();
         if (res == 0) {
@@ -459,7 +593,7 @@ int main(int argc, char **argv) {
         fprintf(zin, "(assert (or");
         for (int id : w) fprintf(zin, " (not x%d_%d)", id, val[id]);
         fprintf(zin, "))\n");
-        if (it % 2000 == 0) {
+        if (it % (getenv("EVERY") ? atoi(getenv("EVERY")) : 2000) == 0) {
             double sec = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
             fprintf(stderr, "  it=%lld avg nogood %.1f states %zu %.0fs\n", it, (double)sumlen / it, order.size(), sec);
         }

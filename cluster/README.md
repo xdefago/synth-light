@@ -316,9 +316,47 @@ five minutes, the line the old sweep printed from inside a part, now about the
 units of it that are in the file, with `units done/59049` at the end; its
 seconds are core-seconds. A finished part prints its `[k/34] apart ...` line.
 
-The first deployment directory stays as it is: it holds the 503 parts of build
+The first deployment directory holds the 503 parts of build
 `bd9eeaf46342c481`. The final statement is over the two results files, of two
-builds, and is to be reported as such. Nothing merges them yet.
+builds, and is to be reported as such.
+
+### Outcome (2026-12-18)
+
+The second cover job (1422988, build `8a7c78a2f8f325d8`, 24 hardware threads on
+`big6`, `--cover-split 5`) ended normally on 2026-12-18 at 14:48 CET after
+408 hours (exit code 0), well inside its walltime. All 34 parts are complete,
+with 2 007 666 units of 2 007 666, and the sweep reports `SPACE EXHAUSTED`. The
+job's own audit re-checked 31 376 recorded replays of borrowed refutations, with
+no failure. Its 272 certificates all replay under
+`scripts/check_certificate_n.py --light regular`; 136 of them are against
+fillings that the sweep refuted by coverage alone.
+
+With the first job, every one of the 537 × 9^9 algorithms of the residue is now
+accounted for. Nothing merges the two files: the figures below add the
+`COUNTS` records of the 503 complete parts of the first file to the summary of
+the second.
+
+| | first job (1414150) | second job (1422988) | both |
+|---|---:|---:|---:|
+| apart parts | 503 | 34 | 537 |
+| fillings | 194 872 505 967 | 13 172 296 626 | 208 044 802 593 |
+| NO (refuted) | 193 271 904 090 | 12 856 423 842 | 206 128 327 932 |
+| … of them by a run of their own | 504 293 | 13 550 | 517 843 |
+| YES (rigid motion) | 1 586 981 241 | 306 188 748 | 1 893 169 989 |
+| UNDECIDED, quotient graph exhausted | 2 283 228 | 0 | 2 283 228 |
+| UNDECIDED, state budget reached | 11 042 163 | 9 684 036 | 20 726 199 |
+| UNDECIDED, successor cap reached | 295 245 | 0 | 295 245 |
+
+* Certified fillings occur in 534 of the 537 parts. The exceptions are part 22
+  (first job) and parts 77 and 278: every filling of the last two that a
+  checker had to look at, 2 834 352 and 4 960 116 of them, stopped at the state
+  budget. They were also the costliest parts, at 87 and 163 thread-days.
+* UNDECIDED is non-empty in 30 parts. It is not evidence that an algorithm
+  works (§2.2 of the campaign README), and it is never added to YES.
+* A YES is a theorem about rigid motion only. The non-rigid column is reported
+  measured and is empty; nothing here is a non-rigid theorem.
+* The first deployment directory is no longer on the cluster. A copy of it,
+  with its 7.3 GB results file, is archived off the cluster.
 
 ## Work still absent from the executable campaign
 

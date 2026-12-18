@@ -471,8 +471,13 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   rendezvous from the initial distances 2 / 2, 4 / 2, 4, 6, also when every read at a
   non-integer distance stays and keeps the colour; none when a read of the reader's own
   colour at a non-integer distance is an *escape* (a win for the adversary) for both
-  colours. `exact_verify.py`, written from the paper's definitions with exact fractions
-  and no code in common, re-checks every table found.
+  colours. Option `simple` adds the conditions that every algorithm of the open case
+  meets (Corollary 24(2), (3) and Lemma 23: no endless simple run inside the table).
+  With it no table survives for `N = 2`, but some do for `N = 4, 6`; with `W` escaping
+  everywhere none does, nor, for `N = 6`, with a plateau of `B` on `(0, 2)` or `(2, 4)`
+  and escapes of `W` there (the model of the open case). `exact_verify.py`, written from
+  the paper's definitions with exact fractions and no code in common, re-checks every
+  table found, and with its own option `simple` tests Lemma 23 on it.
 * **`octave_cegis.cpp`**, **`octave_verify.py`**, **`octave_endless_verify.py`** —
   infinitely many bands (paper, Section 9, paragraph "Infinitely many bands"). Tables that
   repeat at every scale: period `P` octaves, `M` breakpoints per octave, moves measured in
@@ -516,7 +521,9 @@ python3 hand_proof_check.py       # everything in HAND_PROOF.md, ~9 s
 c++ -O2 -std=c++17 -o exact_cegis exact_cegis.cpp
 ./exact_cegis 6 step=2 out=t6.txt         # exact distances: a table for starts 2, 4, 6 (~20 s)
 python3 exact_verify.py t6.txt 6 2,4,6    # its independent check
-./exact_cegis 6 step=2 ignore esc=0,0 esc=1,1   # escapes for both colours: no table
+python3 exact_verify.py t6.txt 6 2,4,6 simple   # but it has an endless simple run
+./exact_cegis 6 step=2 esc=0,0 esc=1,1   # escapes for both colours: no table
+FD=1 ./exact_cegis 4 step=2 esc=0,0 simple       # W escapes, Lemma 23 imposed: no table
 c++ -O2 -std=c++17 -o octave_cegis octave_cegis.cpp
 ./octave_cegis 2 1 burst=3                       # infinitely many bands: no table at all
 ./octave_cegis 3 1 burst=3 cert=25 out=s31.txt   # no survivor (4.6 hours)

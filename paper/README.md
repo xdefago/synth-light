@@ -52,14 +52,20 @@ of the snares close, and, on some interval of distances, countably many lengths 
 one robot runs alone next to the other one frozen and they take turns, would have to end
 in such a snare (`RegularLights.no_rendezvous_of_swap`,
 `RegularLights.no_rendezvous_of_ping_pong`); whether one exists is open. The adversary
-cannot win once the robots stand at exact distances (Section 9, paragraph "Exact
+need not win once the robots stand at exact distances (Section 9, paragraph "Exact
 distances"): on a lattice, with regular lights, reads in flight anywhere on the path and
 rigid moves, a search (`../proof/exact_cegis.cpp`, each table checked again by
 `../proof/exact_verify.py`) finds two-colour tables that solve rendezvous from the
 initial distances 2, 4 and 6, and from 2 and 4 even when every read at a distance that
-is not an integer changes nothing. So a proof has to act before the robots reach such distances, or through
-the reads in flight at generic distances: if both colours lose there no table survives,
-and if only one does, tables survive in the shape that the open case allows. Nor does a
+is not an integer changes nothing; and some still do, with tables up to distance 4 or 6,
+when they must have no endless simple run (Lemma 23), as every algorithm of the open case.
+So a proof has to act before the robots reach such distances, or through the reads in
+flight at generic distances (escapes, counted as wins for the adversary). If both
+colours lose there no table survives; if only `W` does, none survives without endless
+simple runs; and none survives a model of the open case, `B` flipping in place on `(0, 2)`
+or on `(2, 4)` with escapes of `W` there (tables up to distance 6, initial distances 2, 4
+and 6; other intervals and a box of 8 still running). These boxes are small, so this is
+evidence, not a proof. Nor does a
 search find a solution among the tables that repeat at every scale, with infinitely many
 bands of distances (Section 9, paragraph "Infinitely many bands";
 `../proof/octave_cegis.cpp`, checked again by `../proof/octave_verify.py` and
@@ -216,7 +222,11 @@ Headline result: **three colours suffice** in ASYNC with regular lights, with th
 complete three-colour solution set (seven algorithms up to colour renaming) and a
 design rule that generates them. For safe lights it reports exhaustive
 refutations at two and three colours and, inside the design rule, at four and
-five; the other note now proves the general statement for class `L`.
+five; the other note now proves the general statement for class `L`. Its status table
+also records the finished three-colour distance-aware sweep with regular lights (LIP6
+cluster, `../cluster/README.md`): 1,893,169,989 algorithms certified for rigid motion,
+206,128,327,932 refuted and 23,304,672 undecided, so a three-way classification, not a
+complete one.
 
 ## Building
 

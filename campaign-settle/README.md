@@ -620,6 +620,21 @@ in its own results file, under the build that wrote them, and the 34 others are
 swept by this build into a second file. The two files are two builds' results
 and are to be reported as such.
 
+**How it ended.** The second LIP6 job swept the 34 remaining parts at
+`--split 5` on 24 hardware threads and ended normally after 408 hours, with
+`SPACE EXHAUSTED`, a clean audit (31 376 replays, no failure) and 272 of 272
+certificates replayed. Over the two files, all 537 × 9^9 = 208 044 802 593
+fillings of the residue are classified: **206 128 327 932 NO**, of which only
+517 843 needed a run of their own, **1 893 169 989 rigid YES** and
+**23 304 672 UNDECIDED** (2 283 228 with the quotient graph exhausted,
+20 726 199 at the state budget, 295 245 at the successor cap). Parts 77 and
+278, the two that did not fit in one 1000-hour job, took 87 and 163
+thread-days. They hold no YES: every filling a checker had to look at there
+stopped at the state budget. `cluster/README.md`, "Outcome", gives the figures
+per job. This settles open question 4 as a three-way classification. It is not
+a complete one in the sense of the note's "completely classified" spaces,
+because UNDECIDED is non-empty.
+
 ---
 
 ## 8. (D) `src/promela/Robots.pml` — a patch plus a plan; the SPIN run is a server job
