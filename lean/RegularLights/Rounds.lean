@@ -5,7 +5,10 @@ import RegularLights.SoloRuns
 
 Each robot keeps one unit for the whole execution, as in `FixedUnit.lean`, and here the
 two units `u 0` and `u 1` are **any** positive reals: robot `i` reads the distance `d` as
-`d / u i`. This file is not in the paper (2026-12-23).
+`d / u i`. With a common unit this gives case 2 of Theorem `thm:zones` of the paper
+(`no_rendezvous_of_flip_zone_reach`) and the second half of its Corollary `cor:zones`
+(`no_rendezvous_of_flip_no_reach`). The statements for two different units are not in the
+paper (2026-12-23).
 
 **The round lemma** (`round_or_locked`). Let both robots be idle with one colour `c`, at
 different points. The adversary lets a robot complete a move and comes back to such a
@@ -54,9 +57,11 @@ keep-run of the other robot, which ends.
   colour flips up to `d / 2` and reaches there. This strengthens
   `no_rendezvous_of_no_halve_flip`.
 * `no_rendezvous_of_flip_zone_reach`: so an algorithm in which no colour reaches at the
-  top of a zone where it always flips fails with a common known unit. This is
-  `no_rendezvous_of_flip_zones` (case 2 of Theorem `thm:zones` in the paper) without its
-  second hypothesis, on the other colour flipping in place there.
+  top of a zone where it always flips fails with a common known unit. This is case 2 of
+  Theorem `thm:zones` in the paper. Its earlier form, `no_rendezvous_of_flip_zones`
+  (`Zones.lean`), has a second hypothesis, on the other colour flipping in place there.
+* `no_rendezvous_of_flip_no_reach`: in particular an algorithm in which no entry that
+  flips reaches fails with a common known unit (Corollary `cor:zones` in the paper).
 
 The passages `GoU` and the steps `su_look`, `su_move`, `su_cyc` are those of
 `AnyMovesBase.lean` (`Go`, `st_look`, ...) with a unit for each robot; `soloRunU_go` plays
@@ -1061,6 +1066,13 @@ zone where it always flips, the algorithm fails, even with a common known unit. 
 theorem no_rendezvous_of_flip_zone_reach
     (h : ∀ κ x, 0 < x → FlipZone A κ x → lamU A κ x ≠ 1) : ¬ SolvesRendezvousUnitOne δ A :=
   no_rendezvous_of_no_halve_reach fun c _ hd _ _ hz => h (!c) _ (half_pos hd) hz
+
+/-- **Flips that do not reach.** If no entry that changes the colour sends the robot to
+the other robot's position, the algorithm fails, even with a common known unit. This
+strengthens `no_rendezvous_of_flip_partway`. -/
+theorem no_rendezvous_of_flip_no_reach
+    (h : ∀ κ x, 0 < x → ncU A κ x ≠ κ → lamU A κ x ≠ 1) : ¬ SolvesRendezvousUnitOne δ A :=
+  no_rendezvous_of_flip_zone_reach fun κ x hx hZ => h κ x hx (hZ x hx le_rfl)
 
 end
 

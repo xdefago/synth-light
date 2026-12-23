@@ -1028,7 +1028,7 @@ every Look reads the other robot at its position.
 
 \begin{center}
 \small
-\renewcommand{\arraystretch}{0.98}
+\renewcommand{\arraystretch}{0.962}
 \begin{tabular}{l>{\raggedright\arraybackslash}p{8.9cm}r}
 \toprule
 file & content & lines \\
@@ -1040,7 +1040,7 @@ file & content & lines \\
 \texttt{Main.lean} & Section~\ref{sec:proof} & $57$ \\
 \texttt{NoFlight.lean} & Theorem~\ref{thm:main}$'$ & $513$ \\
 \texttt{FixedUnit.lean} & Section~\ref{sec:fixed}: fixed units, unit Looks, Corollary~\ref{thm:fixed}(1) & $316$ \\
-\texttt{Zones.lean} & Theorem~\ref{thm:zones}(2), Corollary~\ref{cor:zones}, Theorem~\ref{thm:window}(1) & $656$ \\
+\texttt{Zones.lean} & Theorem~\ref{thm:zones}(2), first form; Corollary~\ref{cor:zones}; Theorem~\ref{thm:window}(1) & $656$ \\
 \texttt{Uniform.lean} & Theorem~\ref{thm:window}(2), Corollary~\ref{cor:const} & $160$ \\
 \texttt{Chains.lean} & Lemmas~\ref{lem:simple} and~\ref{lem:chain} & $289$ \\
 \texttt{Relay.lean} & Lemma~\ref{lem:relay}, Theorem~\ref{thm:threeMoves} & $510$ \\
@@ -1057,6 +1057,7 @@ file & content & lines \\
 \texttt{Convex.lean} & Theorem~\ref{thm:zones}(1) & $543$ \\
 \texttt{AnyMovesBase.lean} & the same, case~(3): the field, the choice of a read point & $739$ \\
 \texttt{SoloRuns.lean} & the same: solo runs, repeated lengths, the swap game & $389$ \\
+\texttt{Rounds.lean} & Theorem~\ref{thm:zones}(2), Corollary~\ref{cor:zones}; a unit for each robot & $1079$ \\
 \texttt{AnyMoves.lean} & Theorem~\ref{thm:zones}(3) & $1608$ \\
 \texttt{Oriented.lean} & Section~\ref{sec:oriented}: fixed frames, mirror Looks, Lemma~\ref{lem:osimple} & $388$ \\
 \texttt{OrientedZones.lean} & Theorem~\ref{thm:noreach} & $485$ \\
@@ -1109,7 +1110,7 @@ like the other files.
 
 The first five files prove Theorem~\ref{thm:main}, in $965$ lines, and
 \texttt{NoFlight.lean} proves Theorem~\ref{thm:main}$'$. The next
-nineteen prove the results of Section~\ref{sec:fixed}, in $19\,253$ lines, and the
+twenty prove the results of Section~\ref{sec:fixed}, in $20\,332$ lines, and the
 next twenty-five those of Section~\ref{sec:oriented}: $25\,865$ lines, of
 which $12\,469$ are generated proof trees, and the two files of bytes.
 \texttt{ClassL.lean} derives Corollary~\ref{cor:framefree} from
@@ -1722,10 +1723,12 @@ Theorem~\ref{thm:zones}(2) in which the idle robot stands on the destination of
 the frozen one, describes this execution, but meets two cases it cannot get
 past: the robot on the destination, with a colour that flips up to its
 distance to the frozen robot, heads straight for it, or later comes back to
-the destination and flips in place. The two conditions of
-Theorem~\ref{thm:zones}(2) exclude these cases, and the hypothesis
+the destination and flips in place. The hypothesis of
+Theorem~\ref{thm:zones}(2) excludes the first case. In the second one the robot
+goes round for ever next to the frozen one, and the algorithm fails for another
+reason, the repeated lengths of Section~\ref{sec:beyond}. The hypothesis
 \texttt{Clear} of \texttt{no\_rendezvous\_of\_clear} in Lean excludes exactly
-them; under either, the adversary of that theorem applies directly, without
+these two cases. Without them the adversary of that theorem applies directly, without
 countability, so the third form adds nothing to it. With fractions in $[0, 1]$ the
 second case does not occur, and two more passages get past the first
 (Theorem~\ref{thm:zones}(1)). When the fractions lie in
@@ -2391,7 +2394,7 @@ Let $A$ be a two-colour algorithm. Suppose that one of the following holds.
 \item For some $X > 0$, $0 \le \lambda_\kappa(x) \le 1$ for both colours
   $\kappa$ and every $0 < x \le X$.
 \item Whenever a colour $\kappa$ flips up to $x$, the entry $(\kappa, x)$ does
-  not reach, and the entry $(\ov\kappa, x)$ does not both flip and stay.
+  not reach.
 \item Each colour $\kappa$ satisfies one of these conditions:
   \begin{enumerate}
   \item there is no interval in which $\kappa$ flips in place at all distances but
@@ -2434,6 +2437,10 @@ of fixed length are. So case~1 contains Theorem~\ref{thm:threeMoves}, case~1 of
 Theorems~\ref{thm:countable}, \ref{thm:field}, \ref{thm:reach}
 and~\ref{thm:stepoff}, and case~2 of Theorem~\ref{thm:lattice}.
 
+Case~2 looks only at the colours that flip at every distance up to some $x$, and
+asks that they do not head exactly for the other robot at $x$. The other entries
+are arbitrary.
+
 Case~3 puts no condition at all on the moves: a robot may stay, step by a fixed
 length, reach the other robot, pass it or move away from it, by a function of the
 distance as irregular as one likes. Conditions~(e) and~(f) ask only for uncountably
@@ -2473,11 +2480,17 @@ Theorem~\ref{thm:countable} and Theorem~\ref{thm:stepoff} allow some snares, cas
 Theorem~\ref{thm:lattice} assumes nothing at most distances, and several of these
 adversaries carry over to fixed frames (Section~\ref{sec:oriented}), which we do not
 know for those of cases~1 and~3. We prove case~2 first, since case~1 uses it through
-Corollary~\ref{cor:zones}.
+Corollary~\ref{cor:zones}. Its proof borrows one paragraph from that of case~3, on
+repeated lengths, which uses nothing but Lemma~\ref{lem:rounds}.
 
 \begin{proof}[Proof sketch, case~2]
 By Lemma~\ref{lem:simple} we may assume that every simple run of solo steps
-ends at an entry that flips. The invariant is: both robots idle and apart with
+ends at an entry that flips. We may also assume that no solo run comes back to
+its start, with the same colour at the same offset, before it ends: such a run
+would never end; by the first assumption it would flip, again and again with the
+same colour at the same offset, and $A$ would fail by the paragraph on repeated
+lengths in the proof of case~3. The
+invariant is: both robots idle and apart with
 a common colour, or one robot frozen in a flipping write window while the other
 stands idle \emph{on its destination} $V$, with the colour the frozen robot is
 about to take. From both idle, the adversary takes a simple step if one is
@@ -2491,16 +2504,22 @@ distance $y$. It keeps its colour and owes a move away from $V$, so the other
 may land; both end idle with colour $\kappa$. Otherwise $\kappa$ flips up to
 $x$. By hypothesis the robot on $V$ can complete a cycle without landing on
 the frozen robot. It then runs solo cycles, reading its own colour through the
-window, until an entry flips, and Looks. If its destination is not $V$, both
-robots complete their moves and end idle with a common colour. If it is $V$,
-the frozen robot lands on $V$ and the roles are exchanged, in the second form
-again. The hypothesis excludes the one bad case: a robot standing
-on $V$ whose flipping entry sends it nowhere.
+window, until an entry flips, and Looks. Its destination is not $V$: there it
+would have the colour $\kappa$ again, and its solo run, which started on $V$ with
+this colour, would have come back to its start. So the frozen robot lands on
+$V$, where the other one, if it stands there, owes a move away; then that one
+completes its move, and both end idle with the colour $\kappa$. The second form
+thus always leads back to the first, after a cycle of each robot.
 \end{proof}
+
+The hypothesis is used in the second form only, which follows a halve-and-flip
+entry. So an algorithm that solves rendezvous with a common known unit has a
+distance $d$ at which one colour flips and halves, while the other colour flips up
+to $d/2$ and reaches at $d/2$.
 
 \begin{corollary}\label{cor:zones}
 $A$ does not solve rendezvous with a common known unit if each colour is kept
-at arbitrarily small distances, or if no entry that flips stays or reaches.
+at arbitrarily small distances, or if no entry that flips reaches.
 \end{corollary}
 
 \begin{proof}[Proof of Theorem~\ref{thm:zones}, case~1]
@@ -3048,10 +3067,10 @@ a common known unit would have all of the following:
   $\ov\kappa$ take countably many lengths only (Theorem~\ref{thm:zones}(3));
 \item no play of the swap game that goes on for ever, and in particular no ping-pong
   (Section~\ref{sec:beyond});
-\item a halve-and-flip entry, and no endless simple run;
+\item no endless simple run, and a distance $d$ at which one colour flips and
+  halves while the other colour flips up to $d/2$ and reaches at $d/2$
+  (Theorem~\ref{thm:zones}(2) and the remark after its proof);
 \item same-colour entries that depend on the distance;
-\item a colour $\kappa$ that flips up to some $x$, such that $(\kappa, x)$
-  reaches or $(\ov\kappa, x)$ flips and stays;
 \item a length $\ell \neq 0$ that $g_\kappa$ takes at uncountably many distances,
   or else both a fraction outside $[0, 2)$ and a colour that stays at all distances but
   countably many of some interval (Theorems~\ref{thm:countable}
@@ -3280,8 +3299,8 @@ Theorem~\ref{thm:lattice}(2) & \texttt{no\_rendezvous\_of\_quantized\_octaves} \
  & \texttt{\_period3\_*}, \texttt{\_period4\_*} \\
 \quad double relays, the patterns $P_k$ & \texttt{no\_rendezvous\_of\_lattice\_relay}, \texttt{\_Pk} \\
 Theorem~\ref{thm:zones}(1) & \texttt{no\_rendezvous\_of\_convex\_near} \\
-Theorem~\ref{thm:zones}(2) & \texttt{no\_rendezvous\_of\_flip\_zones} \\
-\quad in $[0, 1]$, first condition & \texttt{no\_rendezvous\_of\_convex} \\
+Theorem~\ref{thm:zones}(2) & \texttt{no\_rendezvous\_of\_flip\_zone\_reach} \\
+\quad first form; in $[0, 1]$ & \texttt{no\_rendezvous\_of\_flip\_zones}, \texttt{\_convex} \\
 Theorem~\ref{thm:zones}(3) & \texttt{no\_rendezvous\_of\_no\_snare} \\
 \quad both colours always flip & \texttt{no\_rendezvous\_of\_always\_flips} \\
 \quad with fixed units & \texttt{no\_fixedUnit\_of\_always\_flips} \\
@@ -3294,7 +3313,7 @@ Theorem~\ref{thm:zones}(3) & \texttt{no\_rendezvous\_of\_no\_snare} \\
 \quad the swap game, the ping-pong & \texttt{no\_rendezvous\_of\_swap}, \texttt{\_ping\_pong} \\
 \quad Theorem~\ref{thm:reach}(2) again & \texttt{no\_rendezvous\_of\_field\_reach'} \\
 Corollary~\ref{cor:zones} & \texttt{no\_rendezvous\_of\_keeps\_nearby} \\
- & \texttt{no\_rendezvous\_of\_flip\_partway} \\
+ & \texttt{no\_rendezvous\_of\_flip\_no\_reach} \\
 Theorem~\ref{thm:window}(1) & \texttt{no\_rendezvous\_of\_always\_flip} \\
 Theorem~\ref{thm:window}(2) & \texttt{no\_rendezvous\_of\_reach\_and\_halve} \\
 Corollary~\ref{cor:const} & \texttt{no\_rendezvous\_of\_distance\_independent} \\
@@ -3488,6 +3507,36 @@ the interval of distances read under~(f)
 \texttt{exists\_gen\_of\_image}, the first flight under~(g)
 \texttt{not\_revBlind\_of\_keep}, and the start \texttt{start\_step}.
 
+\texttt{Rounds.lean} proves case~2 and the remark after its proof sketch:
+\begin{lstlisting}[language={}]
+theorem no_rendezvous_of_flip_zone_reach
+    (h : ∀ κ x, 0 < x → FlipZone A κ x → lamU A κ x ≠ 1) :
+    ¬ SolvesRendezvousUnitOne δ A
+
+theorem exists_halve_reach_of_unitOne
+    (h : SolvesRendezvousUnitOne δ A) :
+    ∃ c d, 0 < d ∧ ncU A c d = !c ∧ lamU A c d = 1 / 2 ∧
+      FlipZone A (!c) (d / 2) ∧ lamU A (!c) (d / 2) = 1
+\end{lstlisting}
+Here \texttt{FlipZone A c x} says that the colour $c$ flips up to $x$. The file is written
+for robots that keep a unit each, the same or not (\texttt{SolvesRendezvousUnits},
+with the passages \texttt{GoU}); the theorem uses it with a common unit. The facts
+on $A$ that the adversary uses are \texttt{Wary}, and \texttt{wary\_of\_solves}
+derives them from Lemma~\ref{lem:simple}, Corollary~\ref{thm:fixed} and the repeated
+lengths. From two idle robots with one colour, \texttt{round\_or\_locked} lets a robot
+complete a move and comes back to such a state, by \texttt{keep\_go} and
+\texttt{flip\_go}, the simple steps, and, after a halve-and-flip entry, by
+\texttt{closing\_go}, the run of solo cycles, from \texttt{Wary.closing}, or by
+\texttt{flight\_go}, the read in flight. It tries them in this order, so the read in
+flight serves only when the robot on $V$ would reach. What is left is \texttt{Locked}:
+with a common unit, a halve-and-flip entry at $d$ while the other colour reaches at
+$d/2$ and flips at every shorter distance (\texttt{locked\_one\_iff}).
+\texttt{round\_step} gives the move to a robot of the adversary's choice. The first
+form of case~2, in \texttt{Zones.lean}, asks in addition that $(\ov\kappa, x)$ does not
+both flip and stay (\texttt{no\_rendezvous\_of\_flip\_zones}). Its proof exchanges the roles of the two
+robots when the destination is $V$, and its hypothesis \texttt{Clear} excludes the one
+case where it cannot: a robot standing on $V$ whose flipping entry sends it nowhere.
+
 In \texttt{SoloRuns.lean}, \texttt{soloRun\_go} plays a solo run,
 \texttt{no\_rendezvous\_of\_repeat} proves the repeated lengths, \texttt{repeat\_of\_return}
 that an endless run that comes back to its start repeats a length, and
@@ -3680,7 +3729,9 @@ moves at the powers of $2$ form one of the patterns of period~$3$ and~$4$ of
 both colours staying or reaching at some distance
 (Corollary~\ref{thm:fixed}(3)), each colour kept at arbitrarily small
 distances (Corollary~\ref{cor:zones}), or the hypothesis of
-Theorem~\ref{thm:zones}(2). So every table explored has a quantized move and a
+Theorem~\ref{thm:zones}(2) together with the second condition of its first
+form, that $(\ov\kappa, x)$ does not both flip and stay
+(\texttt{no\_rendezvous\_of\_flip\_zones}). So every table explored has a quantized move and a
 colour that, on flipping, stays in one band and heads for the other robot in
 another, where the other colour stays, heads for the other robot or moves by
 $Q$ or $q$, and, at the powers of $2$, a colour that flips both ways in
@@ -3945,8 +3996,11 @@ algorithm fails with fixed frames. The next colour and the fraction may depend
 in any way on the colour, the distance and the side.
 
 \begin{proof}[Proof sketch]
-This is case~2 of Theorem~\ref{thm:zones} for fractions in $[0, 1]$, where its
-first condition suffices, with the same invariant and the same adversary. Each of its steps consults an entry at the coordinate at
+This is case~2 of Theorem~\ref{thm:zones} for fractions in $[0, 1]$, with the
+same invariant and the same adversary. The repeated lengths are not needed here:
+a robot that has stepped off $V$ towards the frozen robot does not come back to
+$V$, and one that has flipped in place on $V$ does not flip in place again
+(Corollary~\ref{cor:osimple}(3)). Each of its steps consults an entry at the coordinate at
 which a robot actually sees the other, standing or in flight. So the argument
 goes through with signed coordinates in place of distances, and ``$\kappa$
 flips up to $x$'' becomes ``$\kappa$ flips at every coordinate between $0$ and
@@ -6313,6 +6367,7 @@ echo 'import RegularLights
 #print axioms RegularLights.no_rendezvous_of_quantized_octaves
 #print axioms RegularLights.no_rendezvous_of_convex_near
 #print axioms RegularLights.no_rendezvous_of_flip_zones
+#print axioms RegularLights.no_rendezvous_of_flip_zone_reach
 #print axioms RegularLights.no_rendezvous_of_no_snare
 #print axioms RegularLights.no_rendezvous_of_fractions_or_lengths
 #print axioms RegularLights.no_rendezvous_of_keep_fractions

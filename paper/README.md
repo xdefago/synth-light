@@ -27,7 +27,11 @@ that reads its own colour heads for a point between itself and the other robot,
 both included, however the fraction of the way and the next colour depend on the
 distance (Theorem 32(1), `RegularLights.no_rendezvous_of_convex_near`;
 `../proof/convex_check.py` replays its adversary). So a solution would have to move,
-at arbitrarily small distances, away from the other robot or past it. And with no
+at arbitrarily small distances, away from the other robot or past it. It would also have
+a distance `d` at which one colour changes and heads for the midpoint, while the other
+colour changes at every distance up to `d/2` and, at `d/2`, heads exactly for the other
+robot (Theorem 32(2), `RegularLights.no_rendezvous_of_flip_zone_reach` and
+`RegularLights.exists_halve_reach_of_unitOne`). And with no
 assumption at all on the moves, every algorithm fails in which a robot that reads its
 own colour always changes colour (Theorem 32(3),
 `RegularLights.no_rendezvous_of_always_flips`), and so does every algorithm whose

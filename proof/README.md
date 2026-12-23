@@ -496,7 +496,8 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   robot (experiments of 2026-12-22 and 23, not in the paper). The definition of fixed units
   lets the two units differ, and with a ratio outside the countable field `K` of
   Theorem 32(3) no distance is exact for both robots. `hub_check.py` replays the round
-  lemma, proved in `lean/RegularLights/Rounds.lean`: with any units, from both robots idle
+  lemma, proved in `lean/RegularLights/Rounds.lean` (with a common unit, the adversary of
+  Theorem 32(2)): with any units, from both robots idle
   with one colour the adversary lets a robot complete a cycle and comes back to such a
   state, except at a locked meeting (both flip and head for one point where neither stands,
   and each of them, at that point, reaches the place that the other one left and flips at

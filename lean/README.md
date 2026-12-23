@@ -68,6 +68,18 @@ The fraction of the way and the next colour depend on the measured distance in a
 way. So a solution with fixed units would have to move, at arbitrarily small
 distances, away from the other robot or past it.
 
+`RegularLights.exists_halve_reach_of_unitOne` (in `RegularLights/Rounds.lean`, from
+Theorem 32(2) of the note) says what else a solution with a common unit contains: a
+distance `d` at which one colour changes and heads for the midpoint, while the other
+colour changes at every distance up to `d / 2` (`FlipZone`) and, at `d / 2`, heads
+exactly for the other robot:
+
+```lean
+theorem exists_halve_reach_of_unitOne (h : SolvesRendezvousUnitOne δ A) :
+    ∃ c d, 0 < d ∧ ncU A c d = !c ∧ lamU A c d = 1 / 2 ∧
+      FlipZone A (!c) (d / 2) ∧ lamU A (!c) (d / 2) = 1
+```
+
 With **no assumption on the moves**, `RegularLights.no_rendezvous_of_always_flips` (in
 `RegularLights/AnyMoves.lean`, Theorem 32(3) of the note) proves the impossibility for
 every algorithm in which a robot that reads its own colour always changes colour,
@@ -352,7 +364,7 @@ frames").
 | `Convex.lean` | Fixed units: same-colour fractions in `[0, 1]` at small distances, depending on the distance in any way, with any next colours. One form (`Fr`), five passages (`fr_freeze` ... `fr_escape`), the states to avoid (`Fatal`), and the step from a good state to a good state (`prog_good`). |
 | `AnyMovesBase.lean` | Fixed units, tools for the next files: a countable field closed under a countable-valued map, here the moves (`exists_closed`), the choice of a read point near a distance outside it (`exists_near`, `pick`), states and steps (`Cf`, `st_look` ... `st_cyc`), the snare (`Snare`), solo runs (`soloRun`) and bad snares (`Astray`, `FlightBlind`, `RevBlind`, `BadSnare`). |
 | `SoloRuns.lean` | Fixed units: a robot runs alone next to a frozen one that shows both colours (`soloRun_go`); an endless run in which a colour flips infinitely often with one length makes the algorithm fail (`no_rendezvous_of_repeat`); an astray run repeats a length when that colour, while it flips, moves by finitely many lengths of `K` (`Astray.repeats`), and so does an endless run that comes back to its start (`repeat_of_return`); the swap game (`Swap`, `SwapStep`, `no_rendezvous_of_swap`) and its ping-pong case (`no_rendezvous_of_ping_pong`). |
-| `Rounds.lean` | A unit for each robot, any two units (not in the paper): the round lemma. From both robots idle with one colour, the adversary lets a robot complete a move and comes back to such a state (`round_or_locked`; `keep_go`, `flip_go`, `closing_go` from the closing run `Wary.closing`, and `flight_go`, a read in flight), except at a locked meeting (`Locked`): both flip and head for one point where neither stands, and each of them, at that point, heads exactly for the place that the other one left and flips at every shorter distance that it can read; with one unit, a colour flips and halves at `d` and the other one flips up to `d / 2` and reaches at `d / 2` (`locked_one_iff`). It uses three properties that every solution with a common unit has (`Wary`, `wary_of_solves`). For a prescribed robot: `round_step`. Consequences: an algorithm that solves rendezvous with given units reaches a locked meeting from every start with one colour (`exists_locked_of_solves`, `no_rendezvous_units_of_noLock`); with fixed units it has a locked meeting for every pair of units (`exists_locked_of_fixedUnit`); with a common unit it has a locked halving (`exists_halve_reach_of_unitOne`, `no_rendezvous_of_no_halve_reach`, which strengthens `no_rendezvous_of_no_halve_flip`), so it fails if no colour reaches at the top of a zone where it always flips (`no_rendezvous_of_flip_zone_reach`: `no_rendezvous_of_flip_zones`, case 2 of Theorem 32, without its condition on the other colour). Passages and steps with a unit for each robot: `GoU`, `su_look`, `su_move`, `su_cyc`, `soloRunU_go`. |
+| `Rounds.lean` | A unit for each robot, any two units: the round lemma. With a common unit it proves Theorem 32(2) of the note and the second half of its Corollary 33; the statements for different units are not in the note. From both robots idle with one colour, the adversary lets a robot complete a move and comes back to such a state (`round_or_locked`; `keep_go`, `flip_go`, `closing_go` from the closing run `Wary.closing`, and `flight_go`, a read in flight), except at a locked meeting (`Locked`): both flip and head for one point where neither stands, and each of them, at that point, heads exactly for the place that the other one left and flips at every shorter distance that it can read; with one unit, a colour flips and halves at `d` and the other one flips up to `d / 2` and reaches at `d / 2` (`locked_one_iff`). It uses three properties that every solution with a common unit has (`Wary`, `wary_of_solves`). For a prescribed robot: `round_step`. Consequences: an algorithm that solves rendezvous with given units reaches a locked meeting from every start with one colour (`exists_locked_of_solves`, `no_rendezvous_units_of_noLock`); with fixed units it has a locked meeting for every pair of units (`exists_locked_of_fixedUnit`); with a common unit it has a locked halving (`exists_halve_reach_of_unitOne`, `no_rendezvous_of_no_halve_reach`, which strengthens `no_rendezvous_of_no_halve_flip`), so it fails if no colour reaches at the top of a zone where it always flips (`no_rendezvous_of_flip_zone_reach`, Theorem 32(2): `no_rendezvous_of_flip_zones` without its condition on the other colour), and in particular if no entry that flips reaches (`no_rendezvous_of_flip_no_reach`). Passages and steps with a unit for each robot: `GoU`, `su_look`, `su_move`, `su_cyc`, `soloRunU_go`. |
 | `AnyMoves.lean` | Fixed units, moves and next colours that depend on the distance in any way, without restriction: three forms (`Lv`), the step from a form to a form (`lv_step`), the run where a snare closes (`run_exit`, `run_exit'`), with the reads of a flight at any point of its way (`read_seg`, `s2_keep_at`, `s2_flip_at`), the read of the run by the robot that lands at its start (`s2_rev`, `not_revBlind_of_keep`) and the distances from a later phase to that way (`exists_dist_interval`), the dead case (`Dead`) and its ways out when a colour always flips (`walk_K`, `snare_start`); `no_rendezvous_of_no_snare`, `no_rendezvous_of_fractions_or_lengths`, `no_rendezvous_of_keep_fractions`, `no_rendezvous_of_countable_lengths_any`, `no_rendezvous_of_continuous_lengths`, `no_rendezvous_of_always_flips`, and `no_rendezvous_of_rational`, the core of the proof with `K = ℚ`. |
 | `LengthsReach.lean` | Fixed units: the same with `ToOther`, unless a colour flips both in place and with `ToOther` where the robot of the other colour does not end its walk (flips in place and moves by lengths of `K`, then a fraction of `K`, or an escape: a keep by a fraction of `K` read in flight) at a good exit; a restart (land, keep-run, cross) replaces the read in flight when the landing robot would head for the reader, and the walk ends with `od_leave` modulo `K`. |
 | `LengthsNull.lean` | Fixed units: the walk of `LengthsReach.lean` need only end well outside a null set of distances; the adversary on a countable `K`-subspace of positions that meets the null set only inside `K`, spanned by points chosen outside null sets. |
@@ -1129,7 +1141,10 @@ distance in `(0, x]`.
 | `no_rendezvous_of_ping_pong` (`SoloRuns.lean`) | `κ` flips in place on a nonempty set `G`, and from each distance of `G` the solo run of the other colour comes back with `κ` to a distance of `G`, without reaching the frozen robot |
 | `no_rendezvous_of_always_flips` (`AnyMoves.lean`) | every same-colour entry flips, countably many distances aside |
 | `no_rendezvous_of_rational` (`AnyMoves.lean`) | the poor distances and lengths (`exc`) are rational, a rational distance gives a rational length, and each colour flips at every irrational distance or has no bad snare at one (`Tame`, `Flips` with `K = ℚ`); used by `proof/octave_cegis.cpp` |
-| `no_rendezvous_of_flip_zones` | whenever `κ` flips up to `x`: `κ` does not head for the other robot at `x`, and the other colour does not flip in place at `x` |
+| `no_rendezvous_of_flip_zone_reach` (`Rounds.lean`) | whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x` (Theorem 32(2) of the note) |
+| `no_rendezvous_of_no_halve_reach` (`Rounds.lean`) | the same hypothesis, asked only where the other colour flips and heads for the midpoint at `2x`; `exists_halve_reach_of_unitOne` states it for a solution |
+| `no_rendezvous_of_flip_no_reach` (`Rounds.lean`) | no entry that flips heads for the other robot |
+| `no_rendezvous_of_flip_zones` | the earlier form of `no_rendezvous_of_flip_zone_reach`: whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x`, and the other colour does not flip in place at `x` |
 | `no_rendezvous_of_convex` | every same-colour move has `0 ≤ λ ≤ 1`, and whenever `κ` flips up to `x`, `κ` does not head for the other robot at `x` (a special case of `no_rendezvous_of_convex_near`) |
 | `no_rendezvous_of_keeps_nearby` | each colour is kept at arbitrarily small distances |
 | `no_rendezvous_of_flip_partway` | a robot that flips never stays put and never goes all the way |
@@ -1143,7 +1158,11 @@ halve-and-flip Looks lead to: one robot stands on the destination of the
 other, frozen one. The robot standing there escapes by reading the other **in
 flight** at a distance where it keeps its colour (`escapeSeg`), or by a run of
 cycles inside the frozen robot's window (`window_run`, by induction on the
-keep-run).
+keep-run). `no_rendezvous_of_flip_zone_reach` (`Rounds.lean`) has the same two ways
+out (`flight_go`, `closing_go`) and comes back to `BothIdle` each time. It needs no
+hypothesis on the other colour: if the run of cycles brought the robot back onto the
+destination, its solo run would come back to its start, which no solution allows
+(`repeat_of_return`, `no_rendezvous_of_repeat`).
 
 ### What is not covered
 
@@ -1155,10 +1174,10 @@ keep-run).
 
 - Algorithms with other moves that satisfy none of the hypotheses above. By
   the theorems, such an algorithm moves, at arbitrarily small distances, away from
-  the other robot or past it, it has a halve-and-flip entry, its same-colour
-  entries depend on the distance, some colour flips in place on an interval and has its
-  snare set at uncountably many distances, some entries keep, and some colour `κ` flips up to some `x`
-  where `κ` heads for the other robot or the other colour flips in place.
+  the other robot or past it, at some distance `d` one colour flips and heads for the
+  midpoint while the other colour flips up to `d/2` and heads for the other robot at
+  `d/2`, its same-colour entries depend on the distance, some colour flips in place on an
+  interval and has its snare set at uncountably many distances, and some entries keep.
 - Robots that also keep their **orientation**: the adversaries above choose the
   orientation at every Look. The next section treats that model.
 
