@@ -492,6 +492,27 @@ see exactly-repeating cycles says nothing even when it is unbounded.
   have no table at all; `(3, 1)` has no survivor (210,312 tables, 4.6 hours).
   `octave_verify.py` replays the cycle certificates (every `cert=`-th cycle) and
   `octave_endless_verify.py` the endless runs, with exact fractions and no code in common.
+* **`exact_units_cegis.cpp`**, **`straddle_check.py`**, **`hub_check.py`** — a unit for each
+  robot (experiments of 2026-12-22 and 23, not in the paper). The definition of fixed units
+  lets the two units differ, and with a ratio outside the countable field `K` of
+  Theorem 32(3) no distance is exact for both robots. `hub_check.py` replays the round
+  lemma, proved in `lean/RegularLights/Rounds.lean`: with any units, from both robots idle
+  with one colour the adversary lets a robot complete a cycle and comes back to such a
+  state, except at a locked meeting (both flip and head for one point where neither stands,
+  and each of them, at that point, reaches the place that the other one left and flips at
+  every shorter reading). It draws 4,000 tables entry by entry from a hostile designer, who
+  may declare such a zone of flips: no run gathers, 2,213 moves are reads in flight, 118
+  runs stop at a locked meeting. `straddle_check.py` shows why the proof of Theorem 32(3) does not carry over to
+  two units as it stands: a table fragment where one robot moves by two thirds and the
+  other by one third, and where each of the two colours reaches at the reading of one
+  robot. From both robots idle with the plateau colour, every schedule that reads own
+  colours ends gathered or with two idle robots of different colours (five unit ratios, 4 to
+  37 read points per flight); with one unit Corollary 24(3) forbids such a fragment.
+  `exact_units_cegis.cpp` is `exact_cegis.cpp` with a unit for each robot (`units=a,b`): in
+  box 4, with `simple` and `FILL=1`, it finds a table with equal units and none with units
+  5:4. The round lemma explains this: a lattice robot reaches only at an exact reading, so
+  with units 5:4 a locked meeting needs a distance that the robot of unit 4 reads as 5 or
+  more, outside the box.
 * `atomic_search.py` — the still-open question: atomic lights, atomic moves,
   non-rigid motion. Mixed starts close with no cycle; same-colour starts run
   past the cap.
@@ -529,6 +550,10 @@ c++ -O2 -std=c++17 -o octave_cegis octave_cegis.cpp
 ./octave_cegis 3 1 burst=3 cert=25 out=s31.txt   # no survivor (4.6 hours)
 python3 octave_verify.py s31.txt.certs           # replays every 25th cycle
 python3 octave_endless_verify.py s31.txt.endless # replays every endless run
+python3 hub_check.py              # the round lemma against 4,000 random tables (~2 min)
+python3 straddle_check.py         # two units: a lock with unequal shares (a few seconds)
+c++ -O2 -std=c++17 -o exact_units_cegis exact_units_cegis.cpp
+FILL=1 FD=1 ./exact_units_cegis 4 step=2 simple units=5,4   # units 5:4: no table (~10 min)
 ```
 
 ## The cycle, symbolically
